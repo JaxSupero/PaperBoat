@@ -1,0 +1,19 @@
+{
+  "verifiedAt": "2026-12-09T14:21:38.204Z",
+  "file": "entry-default-unsigned.hap",
+  "bytes": 632584,
+  "sha256": "e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47",
+  "bundleName": "com.example.harmonyreader",
+  "versionName": "0.1.0",
+  "moduleName": "entry",
+  "deviceTypes": [
+    "phone"
+  ],
+  "targetApiVersion": 260001026,
+  "minApiVersion": 50000012,
+  "compiledArktsBytes": 222928,
+  "verifiedReaderAssets": 19,
+  "noInternetPermission": true,
+  "signing": "unsigned; no matching debug profile configured",
+  "packageEntries": 27
+}

@@ -1,0 +1,389 @@
+// Exercise the actual adapter with a minimal host; browser layout is tested separately.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { sanitizeCSS, sanitizeDocument, restrictPublication, PUBLICATION_CSP } from '../entry/src/main/resources/rawfile/reader/security.js';
+
+const browserSource = await readFile(new URL('./engine-browser.mjs', import.meta.url), 'utf8');
+const fixtureStart = browserSource.indexOf('  const txtChapters = ');
+const fixtureEnd = browserSource.indexOf('\n  const manifest = ', fixtureStart);
+assert.ok(fixtureStart >= 0 && fixtureEnd > fixtureStart, 'Browser TXT fixture setup exists');
+let generatedFixture;
+vm.runInNewContext(browserSource.slice(fixtureStart, fixtureEnd).replace('await evaluate(', 'evaluate('), { evaluate: expression => { generatedFixture = expression; } });
+const fixtureContext = {};
+vm.runInNewContext(generatedFixture, fixtureContext);
+assert.ok(fixtureContext.__chapters[0].includes('\n'), 'CDP TXT fixture JavaScript parses and preserves real paragraph breaks');
+
+const source = (await readFile(new URL('../entry/src/main/resources/rawfile/reader/reader.js', import.meta.url), 'utf8')).replace(/^import .*;\r?\n/gm, '');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const deferred = () => {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+};
+function createHost({ lateBridge = false } = {}) {
+  const events = [];
+  const fallbackEvents = [];
+  const views = [];
+  const listeners = new Map();
+  const openGate = deferred();
+  const navigationGate = deferred();
+  let waitOnFirstOpen = true;
+  const element = () => ({ style: { setProperty() {} }, addEventListener() {}, replaceChildren() {}, close() {}, showModal() {}, remove() {} });
+  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close'].map(id => [id, element()]));
+  class TestView extends EventTarget {
+    constructor() {
+      super();
+      this.renderer = { setAttribute() {}, setStyles() {}, getContents: () => [] };
+      this.closed = false;
+      views.push(this);
+    }
+    async open(book) {
+      this.book = book;
+      if (waitOnFirstOpen) { waitOnFirstOpen = false; await openGate.promise; }
+    }
+    async init() {}
+    async next() {
+      await navigationGate.promise;
+      const event = new Event('relocate');
+      Object.defineProperty(event, 'detail', { value: { cfi: 'epubcfi(/6/2!/4/2:5)', fraction: 0.25, section: { current: 0 }, range: { toString: () => 'Saved excerpt' } } });
+      this.dispatchEvent(event);
+    }
+    resolveNavigation() { return { index: 0 }; }
+    close() { this.closed = true; }
+    remove() {}
+  }
+  class DetailEvent extends Event { constructor(type, { detail }) { super(type); this.detail = detail; } }
+  const nativeBridge = { postMessage: text => events.push(JSON.parse(text)) };
+  const context = vm.createContext({
+    console, performance, EventTarget, setTimeout, clearTimeout, Uint8Array, CustomEvent: DetailEvent,
+    ...(!lateBridge ? { NativeReader: nativeBridge } : {}),
+    document: {
+      dispatchEvent: event => { fallbackEvents.push(event.detail); return true; },
+      getElementById: id => nodes.get(id),
+      documentElement: element(),
+      createElement: name => { assert.equal(name, 'foliate-view'); return new TestView(); },
+    },
+    addEventListener: (name, listener) => listeners.set(name, listener),
+    makeTextBook: manifest => ({ metadata: { title: manifest.title }, sections: [{ id: 'chapter-0' }], toc: [{ label: manifest.title, href: 'txt:0' }], resolveHref: () => ({ index: 0 }), destroy() {} }),
+  });
+  vm.runInContext(source, context, { filename: 'reader.js' });
+  return {
+    command: command => context.Reader.command({ sessionId: context.currentSession, ...command }), events, views, openGate, navigationGate,
+    begin: bookId => { context.currentSession = `${bookId}-session`; return context.Reader.command({ type: 'begin', format: 'txt', bookId, sessionId: context.currentSession, title: bookId, chapters: [{ title: 'Chapter' }] }); },
+    rawCommand: command => context.Reader.command(command),
+    injectBridge: () => { context.NativeReader = nativeBridge; },
+    fallbackEvents,
+    error: event => listeners.get('error')(event),
+  };
+}
+{
+  const host = createHost({ lateBridge: true });
+  assert.equal(host.events.length, 0, 'Module initialization cannot send through a bridge that has not been injected');
+  assert.equal(host.fallbackEvents[0].type, 'ready');
+  assert.equal(host.rawCommand({ type: 'handshake', requestId: 'late-session' }), 'bridge-pending');
+  host.injectBridge();
+  assert.equal(host.rawCommand({ type: 'handshake', requestId: 'late-session' }), 'ready');
+  assert.equal(host.events.find(event => event.type === 'ready').requestId, 'late-session');
+  host.begin('late-bridge-book');
+  host.openGate.resolve();
+  await tick();
+  assert.equal(host.events.filter(event => event.type === 'opened').length, 1, 'Delayed bridge still receives the opening acknowledgement');
+}
+const bootstrapSource = await readFile(new URL('../entry/src/main/resources/rawfile/reader/bootstrap.js', import.meta.url), 'utf8');
+for (const failureKind of ['resource', 'rejection']) {
+  const sessionId = '5c563b45-d5d0-42ac-a8d6-58d6ef7a8b6d';
+  const nextSessionId = 'd38005a3-4ba7-4f34-b212-7456de74404b';
+  const handlers = new Map();
+  const status = { hidden: true, textContent: '' };
+  const context = vm.createContext({
+    URLSearchParams, location: { search: '?session=' + sessionId },
+    document: { getElementById: id => { assert.equal(id, 'status'); return status; } },
+    addEventListener: (type, handler) => handlers.set(type, handler),
+  });
+  vm.runInContext(bootstrapSource, context, { filename: 'bootstrap.js' });
+  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'loading');
+  assert.equal(context.ReaderBoot.probe(nextSessionId).phase, 'stale-document');
+  if (failureKind === 'resource') handlers.get('error')({ target: { src: 'https://reader.local.invalid/reader/vendor/foliate/view.js' } });
+  else handlers.get('unhandledrejection')({ reason: new Error('module parse failure') });
+  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'error');
+  assert.match(context.ReaderBoot.probe(sessionId).message, failureKind === 'resource' ? /view\.js/ : /module parse failure/);
+  assert.equal(context.ReaderBoot.probe(nextSessionId).phase, 'stale-document', 'Old failure must not fail the new document before navigation commits');
+  assert.equal(status.hidden, false);
+  assert.match(status.textContent, /未能启动.*重试/);
+}
+{
+  const calls = [];
+  const sessionId = 'd38005a3-4ba7-4f34-b212-7456de74404b';
+  let connected = false;
+  const context = vm.createContext({
+    URLSearchParams, location: { search: '?session=' + sessionId },
+    document: { getElementById() { throw new Error('Healthy startup must not display an error'); } },
+    addEventListener() {},
+    Reader: { command(message) { calls.push(message); return connected ? 'ready' : 'bridge-pending'; } },
+  });
+  vm.runInContext(bootstrapSource, context, { filename: 'bootstrap.js' });
+  assert.equal(context.ReaderBoot.probe('old-session').phase, 'stale-document');
+  assert.equal(calls.length, 0, 'Stale document check happens before calling handshake');
+  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'bridge-pending');
+  connected = true;
+  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'ready');
+  assert.equal(calls.at(-1).requestId, sessionId);
+}
+{
+  const host = createHost();
+  assert.equal(host.begin('closed-book'), 'accepted');
+  await tick();
+  assert.equal(host.views.length, 1);
+  host.command({ type: 'close' });
+  host.openGate.resolve();
+  await tick();
+  assert.equal(host.events.filter(event => event.type === 'opened' || event.type === 'error').length, 0, 'An asynchronous open must not emit stale opened/error after close');
+}
+{
+  const host = createHost();
+  host.begin('old-book');
+  await tick();
+  host.begin('new-book');
+  await tick();
+  assert.equal(host.events.filter(event => event.type === 'opened' && event.bookId === 'new-book').length, 1, 'A new book must open without waiting for an abandoned old open');
+  host.openGate.resolve();
+  await tick();
+  assert.equal(host.events.filter(event => event.type === 'opened').length, 1, 'An abandoned open must not announce the new book a second time');
+  assert.equal(host.events.filter(event => event.type === 'error').length, 0);
+  const staleLocation = new Event('relocate');
+  Object.defineProperty(staleLocation, 'detail', { value: { cfi: 'epubcfi(/6/2)', section: { current: 0 } } });
+  host.views[0].dispatchEvent(staleLocation);
+  assert.equal(host.events.filter(event => event.type === 'relocate').length, 0, 'An old renderer must not emit a relocation for the replacement book');
+}
+{
+  const host = createHost();
+  host.begin('snapshot-book');
+  host.openGate.resolve();
+  await tick();
+  assert.equal(host.rawCommand({ type: 'next' }), 'stale', 'Book commands require sessionId');
+  assert.equal(host.command({ type: 'close', sessionId: 'old-session' }), 'stale');
+  assert.equal(host.command({ type: 'next' }), 'accepted');
+  assert.equal(host.command({ type: 'snapshot', requestId: 'queued' }), 'null', 'The old synchronous snapshot return remains available');
+  await tick();
+  assert.equal(host.events.filter(event => event.type === 'snapshot').length, 0, 'Snapshot acknowledgement waits behind pending navigation');
+  host.navigationGate.resolve();
+  await tick();
+  const confirmation = host.events.find(event => event.type === 'snapshot' && event.requestId === 'queued');
+  assert.equal(confirmation.location, 'epubcfi(/6/2!/4/2:5)');
+  assert.equal(confirmation.sessionId, 'snapshot-book-session');
+  assert.equal(confirmation.excerpt, 'Saved excerpt');
+  assert.equal(JSON.parse(host.command({ type: 'snapshot' })).location, confirmation.location);
+  host.command({ type: 'close' });
+  host.command({ type: 'snapshot', requestId: 'after-close' });
+  await tick();
+  assert.equal(host.events.find(event => event.type === 'snapshot' && event.requestId === 'after-close').location, '', 'A closed book still confirms an empty snapshot');
+}
+{
+  const host = createHost();
+  host.begin('cancel-snapshot');
+  host.command({ type: 'snapshot', requestId: 'cancelled' });
+  await tick();
+  host.command({ type: 'close' });
+  assert.equal(host.events.filter(event => event.type === 'snapshot' && event.requestId === 'cancelled').length, 1, 'Closing confirms pending snapshots immediately');
+  host.openGate.resolve();
+  await tick();
+  assert.equal(host.events.filter(event => event.type === 'snapshot' && event.requestId === 'cancelled').length, 1, 'A cancelled snapshot confirms only once');
+}
+{
+  const host = createHost();
+  let prevented = false;
+  host.error({ message: 'ResizeObserver loop completed with undelivered notifications.', error: null, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(host.events.filter(event => event.type === 'error').length, 0);
+  host.error({ message: 'Actual engine failure', error: null });
+  assert.equal(host.events.find(event => event.type === 'error').message, 'Actual engine failure');
+  host.error({ message: 'ResizeObserver loop completed with undelivered notifications.', error: new Error('Thrown exception must be reported') });
+  assert.equal(host.events.filter(event => event.type === 'error').length, 2, 'Thrown exceptions must never be filtered as resize notifications');
+}
+{
+  const hostile = String.raw`@import "https://blocked.invalid/import.css" screen;
+    @import url(//blocked.invalid/import-url.css) layer(foo);
+    @\69mport '\68ttps://blocked.invalid/escaped-import.css';
+    p {background:url(https://blocked.invalid/leak);mask:u\72l("https://blocked.invalid/escaped");
+      cursor:URL('https://blocked.invalid/a)b'),auto;
+      list-style-image:url(/**/"https://blocked.invalid/comment"/**/);
+      background-image:image-set("https://blocked.invalid/image-set" 1x, url(https://blocked.invalid/image-set-url) 2x);
+      --nested:paint(custom, src("https://blocked.invalid/src"));
+      content:"url(https://example.invalid/text-only)"; color:red}`;
+  const safe = sanitizeCSS(hostile);
+  assert.ok(!safe.includes('blocked.invalid'), 'Remote URL functions/imports/image-set candidates, including escapes, are removed');
+  assert.ok(safe.includes('content:"url(https://example.invalid/text-only)"'), 'Ordinary CSS strings are preserved');
+  assert.ok(safe.includes('color:red'), 'Ordinary declarations are preserved');
+  for (const resource of ['blob:http://127.0.0.1/local', 'data:image/png;base64,AA==', 'data:font/woff2;base64,AA==', '#local-filter']) {
+    assert.ok(sanitizeCSS(`p{background:url("${resource}")}`).includes(resource), 'Local CSS resource is preserved: ' + resource);
+  }
+  assert.ok(sanitizeCSS('@import "blob:local-css"; @import url("data:text/css,p%7Bcolor:red%7D");').includes('@import "blob:local-css";'));
+  assert.ok(sanitizeCSS(String.raw`p{background:u\72l(\62lob:local);filter:url(#local)}`).includes('url("blob:local")'));
+  assert.ok(!sanitizeCSS('@import "relative.css"; p{background:url(../missing.png)}').includes('relative.css'), 'Unresolved relative assets fail closed after the foliate rewrite');
+  assert.equal(sanitizeCSS('p{content:"/* not a comment */"}'), 'p{content:"/* not a comment */"}');
+  assert.equal(sanitizeCSS(safe), safe, 'CSS cleanup is idempotent');
+  const target = new EventTarget();
+  const book = { transformTarget: target };
+  assert.equal(restrictPublication(book), book);
+  const dispatch = (type, detail) => {
+    const event = new Event(type); Object.defineProperty(event, 'detail', { value: detail }); target.dispatchEvent(event); return detail;
+  };
+  const fullCSS = dispatch('data', { type: 'text/css', data: Promise.resolve(hostile) });
+  assert.equal(await fullCSS.data, safe, 'A complete asynchronous text/css resource is sanitized before Blob creation');
+  assert.equal(dispatch('load', { isScript: true, allow: true }).allow, false, 'Publication scripts remain denied');
+  const untouched = dispatch('data', { type: 'image/png', data: 'binary' });
+  assert.equal(untouched.data, 'binary');
+
+  // Adapter-only DOM: exercise the actual document sanitizer without claiming
+  // to emulate parsing, CSS layout or browser network enforcement.
+  const element = (name, attrs = {}, textContent = '') => ({
+    localName: name, attributes: Object.entries(attrs).map(([localName, value]) => ({ localName, value })), textContent, removed: false,
+    hasAttribute(key) { return this.attributes.some(attr => attr.localName === key); },
+    removeAttributeNode(attr) { this.attributes.splice(this.attributes.indexOf(attr), 1); },
+    remove() { this.removed = true; },
+  });
+  const inline = element('p', { style: 'background:url(https://blocked.invalid/inline);color:blue', onclick: 'attack()' });
+  const style = element('style', {}, '@import "https://blocked.invalid/inline-import";p{background:url(blob:local)}');
+  const script = element('script');
+  const frame = element('iframe');
+  const remoteImage = element('img', { src: 'https://blocked.invalid/pixel', onerror: 'attack()' });
+  const localImage = element('img', { src: 'blob:local' });
+  const remoteLink = element('link', { rel: 'stylesheet', href: 'https://blocked.invalid/style.css' });
+  const pi = { removed: false, remove() { this.removed = true; } };
+  let nextPI = pi;
+  const meta = [];
+  const doc = {
+    head: { prepend: value => meta.push(value) },
+    createTreeWalker: () => ({ nextNode() { const value = nextPI; nextPI = null; return value; } }),
+    querySelectorAll: () => [inline, style, script, frame, remoteImage, localImage, remoteLink],
+    createElementNS: () => ({ setAttribute(key, value) { this[key] = value; } }),
+  };
+  const previousNodeFilter = globalThis.NodeFilter;
+  globalThis.NodeFilter = { SHOW_PROCESSING_INSTRUCTION: 64 };
+  try { assert.equal(sanitizeDocument(doc), doc); }
+  finally { if (previousNodeFilter === undefined) delete globalThis.NodeFilter; else globalThis.NodeFilter = previousNodeFilter; }
+  assert.ok(!inline.attributes.find(attr => attr.localName === 'style').value.includes('blocked.invalid'));
+  assert.equal(inline.hasAttribute('onclick'), false);
+  assert.ok(!style.textContent.includes('blocked.invalid') && style.textContent.includes('blob:local'));
+  assert.ok(script.removed && frame.removed && pi.removed);
+  assert.equal(remoteImage.hasAttribute('src'), false); assert.equal(remoteImage.hasAttribute('onerror'), false);
+  assert.equal(remoteLink.hasAttribute('href'), false); assert.equal(localImage.hasAttribute('src'), true);
+  assert.equal(meta[0].content, PUBLICATION_CSP, 'The publication CSP remains unchanged');
+}
+
+const paginatorSource = (await readFile(new URL('../entry/src/main/resources/rawfile/reader/vendor/foliate/paginator.js', import.meta.url), 'utf8')).replace('export class Paginator', 'class Paginator');
+function createPaginatorHost() {
+  const observers = [], frames = [], raf = [];
+  let reads = 0;
+  const rect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 });
+  class Element extends EventTarget {
+    constructor(name = 'div') {
+      super(); this.localName = name; this.nodeType = 1; this.style = { setProperty() {} }; this.children = []; this.attributes = new Map();
+      this.classList = { toggle() {} }; this.scrollLeft = 0; this.scrollTop = 0;
+    }
+    append(...nodes) { this.children.push(...nodes); }
+    prepend(...nodes) { this.children.unshift(...nodes); }
+    removeChild(node) { this.children.splice(this.children.indexOf(node), 1); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    setAttribute(key, value) { this.attributes.set(key, value); }
+    getAttribute(key) { return this.attributes.get(key) ?? null; }
+    hasAttribute(key) { return this.attributes.has(key); }
+    getBoundingClientRect() { return rect(); }
+    attachShadow() {
+      const elements = new Map(['top', 'background', 'container', 'header', 'footer'].map(id => [id, new Element()]));
+      return { innerHTML: '', getElementById: id => elements.get(id) };
+    }
+  }
+  const computed = () => { reads++; return { writingMode: 'horizontal-tb', direction: 'ltr', backgroundColor: 'white', backgroundImage: 'none', background: 'white', getPropertyValue: key => ({ '--_max-inline-size': '720', '--_max-column-count-spread': '1', '--_margin': '24', '--_gap': '8' })[key] }; };
+  const makeDocument = (body = true) => {
+    const fontGate = deferred();
+    const document = {
+      body: body ? Object.assign(new Element('body'), { querySelectorAll: () => [] }) : null,
+      documentElement: new Element('html'), head: new Element('head'), fonts: { ready: fontGate.promise }, fontGate,
+      addEventListener() {},
+      defaultView: { getComputedStyle: computed, focus() {} },
+      createElement: name => new Element(name), createTreeWalker: () => ({ nextNode: () => null }),
+      createRange: () => ({ setStart() {}, setEnd() {} }), hasFocus: () => false,
+    };
+    if (document.body) document.body.ownerDocument = document;
+    return document;
+  };
+  class Observer {
+    constructor(callback) { this.callback = callback; this.targets = new Set(); this.disconnected = false; observers.push(this); }
+    observe(target) { assert.ok(target, 'ResizeObserver observes a valid node'); this.targets.add(target); this.disconnected = false; }
+    disconnect() { this.targets.clear(); this.disconnected = true; }
+    fire() { this.callback([]); } // A notification may already be queued at disconnect.
+  }
+  const document = {
+    hidden: false,
+    createElement(name) { const node = new Element(name); if (name === 'iframe') frames.push(node); return node; },
+    createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: rect }),
+  };
+  class DetailEvent extends Event { constructor(type, { detail }) { super(type); this.detail = detail; } }
+  const context = vm.createContext({
+    console, document, HTMLElement: Element, ResizeObserver: Observer, Event, CustomEvent: DetailEvent,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, SHOW_CDATA_SECTION: 8, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
+    matchMedia: () => ({ addEventListener() {}, removeEventListener() {} }), getComputedStyle: computed,
+    requestAnimationFrame: callback => { raf.push(callback); return raf.length; },
+    setTimeout, clearTimeout, innerWidth: 800, innerHeight: 600,
+    customElements: { define() {} },
+  });
+  vm.runInContext(paginatorSource + '\nglobalThis.TestView = View; globalThis.TestPaginator = Paginator;', context, { filename: 'paginator.js' });
+  return { context, observers, frames, raf, makeDocument, get reads() { return reads; }, flushRAF() { for (const callback of raf.splice(0)) callback(); } };
+}
+{
+  const host = createPaginatorHost();
+  let expands = 0, loads = 0;
+  const view = new host.context.TestView({ container: {}, onExpand: () => expands++ });
+  const layout = { flow: 'scrolled', gap: 10, columnWidth: 500, margin: 20 };
+  const frame = host.frames[0];
+  frame.contentDocument = host.makeDocument(false);
+  const loading = view.load('blob:chapter', () => loads++, () => layout);
+  view.render(layout); view.expand(); host.observers[0].fire();
+  assert.equal(expands, 0, 'A body-less/loading iframe must not render or expand');
+  const doc = host.makeDocument(); frame.contentDocument = doc;
+  frame.dispatchEvent(new Event('load'));
+  assert.equal(await loading, true); assert.equal(loads, 1); assert.ok(expands > 0);
+  const count = expands;
+  view.destroy(); view.destroy();
+  assert.equal(host.observers[0].disconnected, true);
+  host.observers[0].fire(); view.render(layout); view.expand(); doc.fontGate.resolve(); await tick();
+  assert.equal(expands, count, 'Queued ResizeObserver/font callbacks cannot expand a destroyed view');
+}
+{
+  const host = createPaginatorHost();
+  const view = new host.context.TestView({ container: {}, onExpand: () => assert.fail('A cancelled load cannot expand') });
+  let loads = 0;
+  const loading = view.load('blob:abandoned', () => loads++, () => ({}));
+  view.destroy();
+  assert.equal(await loading, false, 'Destroy settles an abandoned iframe load');
+  host.frames[0].contentDocument = host.makeDocument(); host.frames[0].dispatchEvent(new Event('load'));
+  assert.equal(loads, 0, 'Destroy removes the pending iframe load callback');
+}
+{
+  const host = createPaginatorHost();
+  const paginator = new host.context.TestPaginator();
+  paginator.open({ sections: [{ load: async () => 'blob:first' }, { load: async () => 'blob:second' }] });
+  paginator.addEventListener('load', () => paginator.setStyles('body{color:blue}'));
+  const first = paginator.goTo({ index: 0 }); await tick();
+  host.frames[0].contentDocument = host.makeDocument(false);
+  host.observers[0].fire(); paginator.render();
+  const firstDoc = host.makeDocument(); host.frames[0].contentDocument = firstDoc;
+  host.frames[0].dispatchEvent(new Event('load')); await first;
+  assert.ok(host.raf.length > 0, 'Actual setStyles queues a RAF callback');
+  const second = paginator.goTo({ index: 1 }); await tick();
+  const reads = host.reads;
+  host.flushRAF(); firstDoc.fontGate.resolve(); await tick();
+  assert.equal(host.reads, reads, 'RAF and font callbacks cannot use a replaced view/document');
+  const secondDoc = host.makeDocument(); host.frames[1].contentDocument = secondDoc;
+  host.frames[1].dispatchEvent(new Event('load')); await second;
+  paginator.setStyles('body{color:red}');
+  paginator.destroy(); paginator.destroy();
+  const afterDestroy = host.reads;
+  host.flushRAF(); secondDoc.fontGate.resolve(); await tick();
+  for (const observer of host.observers) { assert.equal(observer.disconnected, true); observer.fire(); }
+  assert.equal(host.reads, afterDestroy, 'RAF/fonts/ResizeObserver do not touch destroyed documents');
+  assert.equal(paginator.getContents().length, 0);
+}
+console.log('PASS: delayed native bridge injection and handshake; actual bootstrap document/session/error ordering; existing adapter/session/snapshot/ResizeObserver checks; CSS URL/import/inline/full-resource cleanup; paginator loading/replacement/destroy with queued ResizeObserver, fonts and RAF');

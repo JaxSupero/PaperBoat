@@ -1,0 +1,84 @@
+﻿{
+    "foliate":  {
+                    "commit":  "78914aef4466eb960965702401634c2cb348e9b1",
+                    "repository":  "https://github.com/johnfactotum/foliate-js",
+                    "files":  [
+                                  {
+                                      "path":  "foliate/view.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/view.js",
+                                      "sourceSha256":  "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945",
+                                      "sha256":  "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+                                  },
+                                  {
+                                      "path":  "foliate/epub.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epub.js",
+                                      "sourceSha256":  "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298",
+                                      "sha256":  "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298"
+                                  },
+                                  {
+                                      "path":  "foliate/epubcfi.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epubcfi.js",
+                                      "sourceSha256":  "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645",
+                                      "sha256":  "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+                                  },
+                                  {
+                                      "path":  "foliate/progress.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/progress.js",
+                                      "sourceSha256":  "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1",
+                                      "sha256":  "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1"
+                                  },
+                                  {
+                                      "path":  "foliate/overlayer.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/overlayer.js",
+                                      "sourceSha256":  "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb",
+                                      "sha256":  "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+                                  },
+                                  {
+                                      "path":  "foliate/text-walker.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/text-walker.js",
+                                      "sourceSha256":  "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92",
+                                      "sha256":  "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92"
+                                  },
+                                  {
+                                      "path":  "foliate/paginator.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/paginator.js",
+                                      "sourceSha256":  "51cec81572d5d182e231fe68ce9c3b5489a0976b36172060516336ba893565ea",
+                                      "sha256":  "4ce80a9740c05e15fac0f62097bb770846c986a158a427bb5f0c3004c5250d81"
+                                  },
+                                  {
+                                      "path":  "foliate/fixed-layout.js",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/fixed-layout.js",
+                                      "sourceSha256":  "7aee1d15d8e0479b8a6c59a20304b250dafc4c7dc158147a2b2c6bed9e180b4c",
+                                      "sha256":  "dbf256a5efea5417e60b68c12623fe34b438d5fc2c11d1830fd46ae696f0e13c"
+                                  },
+                                  {
+                                      "path":  "foliate/LICENSE",
+                                      "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/LICENSE",
+                                      "sourceSha256":  "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c",
+                                      "sha256":  "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c"
+                                  }
+                              ]
+                },
+    "fflate":  {
+                   "version":  "0.8.2",
+                   "repository":  "https://github.com/101arrowz/fflate",
+                   "files":  [
+                                 {
+                                     "path":  "fflate.js",
+                                     "url":  "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js",
+                                     "sourceSha256":  "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7",
+                                     "sha256":  "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7"
+                                 },
+                                 {
+                                     "path":  "fflate-LICENSE",
+                                     "url":  "https://cdn.jsdelivr.net/npm/fflate@0.8.2/LICENSE",
+                                     "sourceSha256":  "805f6cb28bb8b6d3a0badd83c93bccd9671fa01a3b4b92b7042b0743325ac243",
+                                     "sha256":  "805f6cb28bb8b6d3a0badd83c93bccd9671fa01a3b4b92b7042b0743325ac243"
+                                 }
+                             ]
+               },
+    "patches":  [
+                    "paginator/fixed-layout iframe sandbox drops allow-scripts (Chromium/ArkWeb target)",
+                    "paginator lifecycle guards cancel pending iframe loads and ignore stale or destroyed ResizeObserver, font and RAF callbacks"
+                ]
+}

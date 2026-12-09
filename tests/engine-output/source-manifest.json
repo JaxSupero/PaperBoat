@@ -1,0 +1,151 @@
+{
+  "recordedAt": "2026-12-09T14:21:38.204Z",
+  "hapSha256": "e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47",
+  "files": [
+    {
+      "path": "AppScope/app.json5",
+      "sha256": "c5b0a559bf54a293d37df267455782ef68d0652cd89e2fbc0e82e89505049d6a"
+    },
+    {
+      "path": "AppScope/resources/base/element/string.json",
+      "sha256": "33a246157a0e7742e0b01fbb4fb5b0cd6ff88d8005e613ffdf1500fb5557f5d0"
+    },
+    {
+      "path": "AppScope/resources/base/media/app_icon.svg",
+      "sha256": "d59381ef4d00668bf2cdf164ddb48bc6f7b480888f616b6e17f3ea683d0402f3"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderRuntime.ets",
+      "sha256": "53ff6257620b098ceab9fca4127e22de478a0f2aa523f25bd54f2b8764056ce1"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderStore.ets",
+      "sha256": "a4629e7df0217806ff96d91f2e18ab871fa7f298e641e0f29182ab9b31bcab7e"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderValidation.ets",
+      "sha256": "a21b733e7c84747a3ed32deb7b7cc0f13ca7043f3c269e3ceee09c1b6d63b1c8"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderWebAssets.ets",
+      "sha256": "ed4f0628b3b6e5147dbe3e05d893a0df63d1f3ac35bf5c0cf7883904d54790d8"
+    },
+    {
+      "path": "entry/src/main/ets/data/TxtEncoding.ets",
+      "sha256": "23432d81dd66c67a625a9943da2c2b3775a3da919041fd53f20e9943dfd1d587"
+    },
+    {
+      "path": "entry/src/main/ets/data/TxtText.ets",
+      "sha256": "e43921762934c86d6659db04f68563e9f377b46bf64b91186711b2637b018807"
+    },
+    {
+      "path": "entry/src/main/ets/entryability/EntryAbility.ets",
+      "sha256": "79924c0d07bb35033a6a98ebaab949f7a92a3347460aa4549b6c7925df12be54"
+    },
+    {
+      "path": "entry/src/main/ets/model/ReaderModels.ets",
+      "sha256": "9e6ea83ae01d22e7218a83b409ba23e9767e3eb73f59d5ce65703b5683c1c056"
+    },
+    {
+      "path": "entry/src/main/ets/pages/Index.ets",
+      "sha256": "e43e5e8482aaf0f2854469dcb7c6c17f1d50cb668419d3cec512a0ee9d1e9f2f"
+    },
+    {
+      "path": "entry/src/main/ets/workers/TxtImportWorker.ets",
+      "sha256": "965ab3a41c7bef59076dd154a292e5ecf9c546bd8e0234654e24c9c4cd56a6e4"
+    },
+    {
+      "path": "entry/src/main/module.json5",
+      "sha256": "85d3caca4aa815d4257212520e2f366adfd553db778935b68973943f70502e01"
+    },
+    {
+      "path": "entry/src/main/resources/base/element/color.json",
+      "sha256": "0f83de39b87e1735f70bfdefc85d1cb86d6b6815bd220bfce8f508d38a792109"
+    },
+    {
+      "path": "entry/src/main/resources/base/element/string.json",
+      "sha256": "33277b3486e412e4a987e7df590100987aa6f707e2218cd00d3ee0a60000b637"
+    },
+    {
+      "path": "entry/src/main/resources/base/profile/main_pages.json",
+      "sha256": "5308f930c5518fda4f244086266274cf6e1f09c8a3c1200830cfef22bbd7ae74"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/bootstrap.js",
+      "sha256": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/index.html",
+      "sha256": "2cb72f45a1c413e3f2fd4a6de4f51bd7fbe89250ea3b8bf8c9d52925cd934ba8"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/reader.css",
+      "sha256": "4cfde5da5fafb6e15b515f62019195e6016115bba6d158c52ffee3196992e015"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/reader.js",
+      "sha256": "e40fa99b13b0cafb55046c4ef459e7961b36e20447c2579af4da40d0fc25617a"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/security.js",
+      "sha256": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/text-book.js",
+      "sha256": "4cb1a8d6106af1c02604a36b9cb3ba7ca9f788dc921654b10938c6f6ef67e71c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/fflate-LICENSE",
+      "sha256": "805f6cb28bb8b6d3a0badd83c93bccd9671fa01a3b4b92b7042b0743325ac243"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/fflate.js",
+      "sha256": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js",
+      "sha256": "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epubcfi.js",
+      "sha256": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/fixed-layout.js",
+      "sha256": "dbf256a5efea5417e60b68c12623fe34b438d5fc2c11d1830fd46ae696f0e13c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/LICENSE",
+      "sha256": "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/overlayer.js",
+      "sha256": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/paginator.js",
+      "sha256": "4ce80a9740c05e15fac0f62097bb770846c986a158a427bb5f0c3004c5250d81"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/progress.js",
+      "sha256": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/text-walker.js",
+      "sha256": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/view.js",
+      "sha256": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/provenance.json",
+      "sha256": "54479335c470cec16406043c9b9b71ca256e6f9424acf2a27a899c2510b29b11"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/zip-loader.js",
+      "sha256": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    }
+  ],
+  "scope": "Hashes of runtime sources at verification; ArkTS compilation is established by the successful build log, not by a bytecode-to-source equivalence claim."
+}

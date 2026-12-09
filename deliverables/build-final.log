@@ -1,0 +1,250 @@
+install completed in 0s 60ms
+> hvigor Finished :entry:clean... after 2 ms 
+build.cmd : > hvigor WARN: The version number of the 'entry' module does not comply with the SemVer specification.
+所在位置 行:1 字符: 129
++ ... = [System.Text.UTF8Encoding]::new($false); & .\build.cmd *>&1 | Tee-O ...
++                                                ~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (> hvigor W... specification.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+               This will affect the installation and publication by ohpm.
+               Make sure the value of version in the oh-package.json5 file of the module complies with the SemVer speci
+fication.
+> hvigor Finished :entry:default@PreBuild... after 259 ms 
+> hvigor Finished :entry:default@CreateModuleInfo... after 1 ms 
+> hvigor Finished :entry:default@GenerateMetadata... after 5 ms 
+> hvigor Finished :entry:default@ConfigureCmake... after 1 ms 
+> hvigor Finished :entry:default@MergeProfile... after 5 ms 
+> hvigor Finished :entry:default@CreateBuildProfile... after 4 ms 
+> hvigor Finished :entry:default@PreCheckSyscap... after 1 ms 
+> hvigor Finished :entry:default@GeneratePkgContextInfo... after 12 ms 
+> hvigor Finished :entry:default@GeneratePkgSdkInfo... after 3 ms 
+> hvigor Finished :entry:default@ProcessIntegratedHsp... after 1 ms 
+> hvigor Finished :entry:default@BuildNativeWithCmake... after 1 ms 
+> hvigor Finished :entry:default@MakePackInfo... after 4 ms 
+> hvigor Finished :entry:default@SyscapTransform... after 3 ms 
+> hvigor Finished :entry:default@ProcessProfile... after 1 s 304 ms 
+> hvigor Finished :entry:default@ProcessRouterMap... after 5 ms 
+> hvigor Finished :entry:default@ProcessShareConfig... after 4 ms 
+> hvigor Finished :entry:default@ProcessStartupConfig... after 2 ms 
+> hvigor Finished :entry:default@BuildNativeWithNinja... after 2 ms 
+> hvigor Finished :entry:default@ProcessResource... after 6 ms 
+> hvigor Finished :entry:default@GenerateLoaderJson... after 11 ms 
+> hvigor Finished :entry:default@ProcessLibs... after 8 ms 
+> hvigor Finished :entry:default@CompileResource... after 990 ms 
+> hvigor Finished :entry:default@DoNativeStrip... after 5 ms 
+> hvigor Finished :entry:default@BuildJS... after 5 ms 
+> hvigor Finished :entry:default@CacheNativeLibs... after 10 ms 
+> hvigor WARN: WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/a
+nx-harmony-reader/entry/src/main/ets/data/TxtEncoding.ets:7:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/TxtEncoding.ets:10:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/TxtEncoding.ets:27:37
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/TxtEncoding.ets:44:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/TxtEncoding.ets:51:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/TxtEncoding.ets:58:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/TxtEncoding.ets:65:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/workers/TxtImportWorker.ets:14:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/workers/TxtImportWorker.ets:35:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/workers/TxtImportWorker.ets:39:37
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/workers/TxtImportWorker.ets:53:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:46:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:47:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:52:64
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:54:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:57:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:58:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:64:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:68:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:72:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:74:65
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:102:34
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:126:69
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:128:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:133:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:228:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:231:43
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:237:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:300:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:310:58
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:313:39
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:326:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:329:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:334:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:344:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:347:69
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:355:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:451:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:457:46
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:458:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:458:39
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:461:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:464:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:524:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:524:30
+> hvigor Finished :entry:default@CompileArkTS... after 8 s 69 ms 
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:528:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/data/ReaderStore.ets:528:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/pages/Index.ets:122:20
+ 'getContext' has been deprecated.
+
+> hvigor Finished :entry:default@GeneratePkgModuleJson... after 6 ms 
+> hvigor Finished :entry:default@ProcessCompiledResources... after 1 ms 
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/pages/Index.ets:572:53
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
+try/src/main/ets/pages/Index.ets:677:20
+ 'showToast' has been deprecated.
+
+
+> hvigor Finished :entry:default@PackageHap... after 1 s 410 ms 
+> hvigor Finished :entry:default@PackingCheck... after 7 ms 
+> hvigor WARN: No signingConfig found for product default
+> hvigor Finished :entry:default@SignHap... after 2 ms 
+> hvigor Finished :entry:default@CollectDebugSymbol... after 2 ms 
+> hvigor Finished :entry:assembleHap... after 1 ms 
+> hvigor BUILD SUCCESSFUL in 20 s 741 ms 
+
+34 tasks in total: 34 executed, 0 up-to-date

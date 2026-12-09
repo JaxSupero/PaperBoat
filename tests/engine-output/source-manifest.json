@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-12-09T14:21:38.204Z",
-  "hapSha256": "e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47",
+  "recordedAt": "2026-12-09T17:06:13.993Z",
+  "hapSha256": "2bfb6d54a1b6216460b707ed7663cf7f33864984391acf9fca94671480baaf2e",
   "files": [
     {
       "path": "AppScope/app.json5",
@@ -8,11 +8,15 @@
     },
     {
       "path": "AppScope/resources/base/element/string.json",
-      "sha256": "33a246157a0e7742e0b01fbb4fb5b0cd6ff88d8005e613ffdf1500fb5557f5d0"
+      "sha256": "5384c535577247090ca751ade4a49893546acfb3d8339a78af516391edad2121"
     },
     {
       "path": "AppScope/resources/base/media/app_icon.svg",
       "sha256": "d59381ef4d00668bf2cdf164ddb48bc6f7b480888f616b6e17f3ea683d0402f3"
+    },
+    {
+      "path": "AppScope/resources/en/element/string.json",
+      "sha256": "3da5f3086461e0dde985489ab3321a39c98fbae91ae6c97e2d20605796887203"
     },
     {
       "path": "entry/src/main/ets/data/ReaderRuntime.ets",
@@ -48,7 +52,7 @@
     },
     {
       "path": "entry/src/main/ets/pages/Index.ets",
-      "sha256": "e43e5e8482aaf0f2854469dcb7c6c17f1d50cb668419d3cec512a0ee9d1e9f2f"
+      "sha256": "c32c02b80301f1619efdfeac2452ce85489349b425aaacc19c4c107a1bcdf100"
     },
     {
       "path": "entry/src/main/ets/workers/TxtImportWorker.ets",
@@ -64,11 +68,15 @@
     },
     {
       "path": "entry/src/main/resources/base/element/string.json",
-      "sha256": "33277b3486e412e4a987e7df590100987aa6f707e2218cd00d3ee0a60000b637"
+      "sha256": "9e870ec0279101bb4301bc692c329037a372fafb4f1cd75c94f08ceefdc3a966"
     },
     {
       "path": "entry/src/main/resources/base/profile/main_pages.json",
       "sha256": "5308f930c5518fda4f244086266274cf6e1f09c8a3c1200830cfef22bbd7ae74"
+    },
+    {
+      "path": "entry/src/main/resources/en/element/string.json",
+      "sha256": "0aa3fc92f7965a7a4adcde6ae1e600525d83309042232a61738aa2320a137ec3"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/bootstrap.js",

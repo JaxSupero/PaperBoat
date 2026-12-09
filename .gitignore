@@ -1,4 +1,4 @@
-﻿.hvigor/
+.hvigor/
 oh_modules/
 entry/build/
 .idea/
@@ -11,3 +11,5 @@ local.properties
 *.keystore
 *.log
 tests/.tmp*/
+*.hap
+*.zip

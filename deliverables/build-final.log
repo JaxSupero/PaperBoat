@@ -1,42 +1,37 @@
-install completed in 0s 60ms
-> hvigor Finished :entry:clean... after 2 ms 
-build.cmd : > hvigor WARN: The version number of the 'entry' module does not comply with the SemVer specification.
+install completed in 0s 79ms
+> hvigor UP-TO-DATE :entry:default@PreBuild...  
+> hvigor Finished :entry:default@CreateModuleInfo... after 2 ms 
+> hvigor UP-TO-DATE :entry:default@GenerateMetadata...  
+> hvigor Finished :entry:default@ConfigureCmake... after 1 ms 
+> hvigor UP-TO-DATE :entry:default@MergeProfile...  
+> hvigor UP-TO-DATE :entry:default@CreateBuildProfile...  
+> hvigor Finished :entry:default@PreCheckSyscap... after 1 ms 
+> hvigor UP-TO-DATE :entry:default@GeneratePkgContextInfo...  
+> hvigor Finished :entry:default@GeneratePkgSdkInfo... after 5 ms 
+> hvigor Finished :entry:default@ProcessIntegratedHsp... after 1 ms 
+> hvigor Finished :entry:default@BuildNativeWithCmake... after 1 ms 
+> hvigor UP-TO-DATE :entry:default@MakePackInfo...  
+> hvigor Finished :entry:default@SyscapTransform... after 28 ms 
+> hvigor UP-TO-DATE :entry:default@ProcessProfile...  
+> hvigor UP-TO-DATE :entry:default@ProcessRouterMap...  
+> hvigor UP-TO-DATE :entry:default@ProcessShareConfig...  
+> hvigor Finished :entry:default@ProcessStartupConfig... after 4 ms 
+> hvigor Finished :entry:default@BuildNativeWithNinja... after 1 ms 
+> hvigor UP-TO-DATE :entry:default@ProcessResource...  
+> hvigor UP-TO-DATE :entry:default@GenerateLoaderJson...  
+> hvigor UP-TO-DATE :entry:default@ProcessLibs...  
+> hvigor Finished :entry:default@CompileResource... after 473 ms 
+> hvigor UP-TO-DATE :entry:default@DoNativeStrip...  
+> hvigor Finished :entry:default@BuildJS... after 7 ms 
+> hvigor UP-TO-DATE :entry:default@CacheNativeLibs...  
+build.cmd : > hvigor WARN: WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default
+-workspace/anx-harmony-reader/entry/src/main/ets/data/TxtEncoding.ets:7:36
 所在位置 行:1 字符: 129
 + ... = [System.Text.UTF8Encoding]::new($false); & .\build.cmd *>&1 | Tee-O ...
 +                                                ~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (> hvigor W... specification.:String) [], RemoteException
+    + CategoryInfo          : NotSpecified: (> hvigor W...coding.ets:7:36:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  
-               This will affect the installation and publication by ohpm.
-               Make sure the value of version in the oh-package.json5 file of the module complies with the SemVer speci
-fication.
-> hvigor Finished :entry:default@PreBuild... after 259 ms 
-> hvigor Finished :entry:default@CreateModuleInfo... after 1 ms 
-> hvigor Finished :entry:default@GenerateMetadata... after 5 ms 
-> hvigor Finished :entry:default@ConfigureCmake... after 1 ms 
-> hvigor Finished :entry:default@MergeProfile... after 5 ms 
-> hvigor Finished :entry:default@CreateBuildProfile... after 4 ms 
-> hvigor Finished :entry:default@PreCheckSyscap... after 1 ms 
-> hvigor Finished :entry:default@GeneratePkgContextInfo... after 12 ms 
-> hvigor Finished :entry:default@GeneratePkgSdkInfo... after 3 ms 
-> hvigor Finished :entry:default@ProcessIntegratedHsp... after 1 ms 
-> hvigor Finished :entry:default@BuildNativeWithCmake... after 1 ms 
-> hvigor Finished :entry:default@MakePackInfo... after 4 ms 
-> hvigor Finished :entry:default@SyscapTransform... after 3 ms 
-> hvigor Finished :entry:default@ProcessProfile... after 1 s 304 ms 
-> hvigor Finished :entry:default@ProcessRouterMap... after 5 ms 
-> hvigor Finished :entry:default@ProcessShareConfig... after 4 ms 
-> hvigor Finished :entry:default@ProcessStartupConfig... after 2 ms 
-> hvigor Finished :entry:default@BuildNativeWithNinja... after 2 ms 
-> hvigor Finished :entry:default@ProcessResource... after 6 ms 
-> hvigor Finished :entry:default@GenerateLoaderJson... after 11 ms 
-> hvigor Finished :entry:default@ProcessLibs... after 8 ms 
-> hvigor Finished :entry:default@CompileResource... after 990 ms 
-> hvigor Finished :entry:default@DoNativeStrip... after 5 ms 
-> hvigor Finished :entry:default@BuildJS... after 5 ms 
-> hvigor Finished :entry:default@CacheNativeLibs... after 10 ms 
-> hvigor WARN: WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/a
-nx-harmony-reader/entry/src/main/ets/data/TxtEncoding.ets:7:36
  Function may throw exceptions. Special handling is required.
 
 WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
@@ -209,11 +204,13 @@ try/src/main/ets/data/ReaderStore.ets:464:18
 
 WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
 try/src/main/ets/data/ReaderStore.ets:524:16
+> hvigor Finished :entry:default@CompileArkTS... after 10 s 496 ms 
+> hvigor Finished :entry:default@GeneratePkgModuleJson... after 6 ms 
+> hvigor Finished :entry:default@ProcessCompiledResources... after 1 ms 
  Function may throw exceptions. Special handling is required.
 
 WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
 try/src/main/ets/data/ReaderStore.ets:524:30
-> hvigor Finished :entry:default@CompileArkTS... after 8 s 69 ms 
  Function may throw exceptions. Special handling is required.
 
 WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
@@ -228,8 +225,6 @@ WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspa
 try/src/main/ets/pages/Index.ets:122:20
  'getContext' has been deprecated.
 
-> hvigor Finished :entry:default@GeneratePkgModuleJson... after 6 ms 
-> hvigor Finished :entry:default@ProcessCompiledResources... after 1 ms 
 WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
 try/src/main/ets/pages/Index.ets:572:53
  Function may throw exceptions. Special handling is required.
@@ -239,12 +234,12 @@ try/src/main/ets/pages/Index.ets:677:20
  'showToast' has been deprecated.
 
 
-> hvigor Finished :entry:default@PackageHap... after 1 s 410 ms 
-> hvigor Finished :entry:default@PackingCheck... after 7 ms 
+> hvigor Finished :entry:default@PackageHap... after 922 ms 
+> hvigor Finished :entry:default@PackingCheck... after 14 ms 
 > hvigor WARN: No signingConfig found for product default
-> hvigor Finished :entry:default@SignHap... after 2 ms 
-> hvigor Finished :entry:default@CollectDebugSymbol... after 2 ms 
+> hvigor Finished :entry:default@SignHap... after 4 ms 
+> hvigor Finished :entry:default@CollectDebugSymbol... after 3 ms 
 > hvigor Finished :entry:assembleHap... after 1 ms 
-> hvigor BUILD SUCCESSFUL in 20 s 741 ms 
+> hvigor BUILD SUCCESSFUL in 25 s 521 ms 
 
-34 tasks in total: 34 executed, 0 up-to-date
+33 tasks in total: 19 executed, 14 up-to-date

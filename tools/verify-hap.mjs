@@ -18,6 +18,15 @@ assert.equal(module.app.bundleName, 'com.example.harmonyreader');
 assert.equal(module.module.name, 'entry');
 assert.ok(module.module.deviceTypes.includes('phone'));
 assert.ok(!module.module.requestPermissions?.some(p => p.name === 'ohos.permission.INTERNET'));
+assert.equal(module.app.label, '$string:app_name');
+assert.equal(module.module.abilities.find(item => item.name === 'EntryAbility')?.labelId, module.app.labelId);
+const appNames = { base: '纸舟', en: 'PaperBoat' };
+for (const [locale, expected] of Object.entries(appNames)) {
+  const strings = JSON.parse(await readFile(path.join(root, 'AppScope/resources', locale, 'element/string.json'), 'utf8'));
+  assert.equal(strings.string.find(item => item.name === 'app_name')?.value, expected);
+  assert.ok(Buffer.from(files['resources.index']).includes(Buffer.from(expected, 'utf8')), 'Compiled app name: ' + locale);
+}
+assert.ok(!Buffer.from(files['resources.index']).includes(Buffer.from('鸿蒙阅读器', 'utf8')), 'Old app label is absent');
 const sourceAssets = path.join(root, 'entry/src/main/resources/rawfile/reader');
 let verified = 0;
 async function verifyDirectory(directory, relative = '') {
@@ -41,7 +50,7 @@ for (const item of [...provenance.foliate.files, ...provenance.fflate.files]) {
 }
 const report = {
   verifiedAt: new Date().toISOString(), file: path.basename(hapPath), bytes: bytes.length,
-  sha256: sha256(bytes), bundleName: module.app.bundleName, versionName: module.app.versionName,
+  sha256: sha256(bytes), bundleName: module.app.bundleName, versionName: module.app.versionName, appNames,
   moduleName: module.module.name, deviceTypes: module.module.deviceTypes,
   targetApiVersion: module.app.targetAPIVersion, minApiVersion: module.app.minAPIVersion,
   compiledArktsBytes: files['ets/modules.abc'].length, verifiedReaderAssets: verified,

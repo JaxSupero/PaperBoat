@@ -1,7 +1,7 @@
 {
   "string": [
     { "name": "module_desc", "value": "离线 TXT 和 EPUB 阅读器" },
-    { "name": "EntryAbility_desc", "value": "鸿蒙本地阅读器" },
-    { "name": "EntryAbility_label", "value": "鸿蒙阅读器" }
+    { "name": "EntryAbility_desc", "value": "纸舟离线阅读器" },
+    { "name": "EntryAbility_label", "value": "纸舟" }
   ]
 }

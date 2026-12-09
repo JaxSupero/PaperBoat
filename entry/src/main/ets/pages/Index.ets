@@ -789,7 +789,7 @@ struct Index {
     Column() {
       Row() {
         Column({ space: 4 }) {
-          Text('纸间').fontSize(13).fontColor('#769086').fontWeight(FontWeight.Medium);
+          Text($r('app.string.app_name')).fontSize(13).fontColor('#769086').fontWeight(FontWeight.Medium);
           Text('我的书架').fontSize(29).fontWeight(FontWeight.Bold).fontColor('#273A32');
         }.alignItems(HorizontalAlign.Start).layoutWeight(1);
         Button('＋ 导入书籍').fontSize(14).fontWeight(FontWeight.Medium)

@@ -1,13 +1,13 @@
-# 构建产物与验证资料
+# 纸舟 · PaperBoat 构建产物
 
-本目录提供鸿蒙阅读器 0.1.0 的已验证交付版本，构建日期为 2026-12-09。
+构建产物直接发布到 [GitHub Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)：
 
-| 文件 | 用途 | SHA-256 |
-| --- | --- | --- |
-| [entry-default-unsigned.hap](./entry-default-unsigned.hap) | 未签名调试 HAP，632,584 字节 | `e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47` |
-| [anx-harmony-reader-source.zip](./anx-harmony-reader-source.zip) | 原始完整交付源码包，包含 HAP、测试和验证记录 | `a032e14e725f453f6f09df628a93aeea21d249b425b7d11c2bf2388daf895275` |
-| [build-final.log](./build-final.log) | 实际成功构建日志 | 见 [SHA256SUMS.txt](./SHA256SUMS.txt) |
+- [PaperBoat-0.1.0-unsigned.hap](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-unsigned.hap)：未签名调试 HAP，中文名称“纸舟”，英文名称“PaperBoat”。
+- [PaperBoat-0.1.0-source.zip](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-source.zip)：完整交付快照，包含源码、测试、HAP 和验证资料，压缩包根目录为 `PaperBoat/`。
+- [SHA256SUMS.txt](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/SHA256SUMS.txt)：Release 资产校验值。
+- [build-final.log](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/build-final.log)：2026-12-10 实际成功构建记录。
+- [verification.md](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/verification.md)：名称、资源、构建与真机验证边界。
 
-HAP 需要为 `com.example.harmonyreader` 配置合法匹配的调试签名后安装。未完成真机安装、启动与交互验收，主机与浏览器验证不能代替设备结论。使用与验收步骤见 [README](../README.md)，具体测试结果和边界见 [验证记录](../docs/verification.md)。
+HAP 为 632,884 字节，SHA-256 为 `2bfb6d54a1b6216460b707ed7663cf7f33864984391acf9fca94671480baaf2e`。安装前需要为 `com.example.harmonyreader` 配置合法匹配的调试签名；未完成真机安装、语言切换或交互验收。
 
-[SHA256SUMS.txt](./SHA256SUMS.txt) 保留原始交付快照 74 项文件的校验值；源码压缩包另有 [独立校验文件](./anx-harmony-reader-source.zip.sha256)。仓库上传仅增加本页、压缩包及 Git 属性配置，原始源码、HAP 与验证文件均保持字节一致。
+仓库保留工程源码、测试及验证资料。原先进入 Git 的旧 HAP 与源码压缩包从当前分支移除，历史提交仍可追溯。[仓库内 SHA256SUMS.txt](./SHA256SUMS.txt)记录完整交付快照的文件哈希；其中 HAP 在 Release 或完整交付源码包中获取。

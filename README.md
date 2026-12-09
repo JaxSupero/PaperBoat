@@ -1,4 +1,6 @@
-# 鸿蒙阅读器 · 0.1.0
+# 纸舟 · PaperBoat · 0.1.0
+
+中文名称为“纸舟”，英文名称为“PaperBoat”；系统应用标签及书架品牌标题使用对应语言资源。
 
 仅面向 HarmonyOS 手机的本地阅读器首版，使用 ArkTS / ArkUI、Stage 模型和 ArkWeb + foliate-js。书架、导入、目录、设置和书签均由原生页面实现，Web 负责正文解析、排版与 CFI 位置。参考 Anx Reader 的阅读交互，没有引入 Flutter。
 
@@ -19,7 +21,10 @@
 
 ## 交付入口
 
-- [未签名调试 HAP](<deliverables/entry-default-unsigned.hap>)
+- [GitHub Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)
+- [纸舟未签名调试 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-unsigned.hap)
+- [完整交付源码包](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-source.zip)
+- [Release 校验值](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/SHA256SUMS.txt)
 - [最终构建日志](<deliverables/build-final.log>)
 - [测试和包内容验证记录](<docs/verification.md>)
 - [HAP 内容、SHA-256 与权限校验](<tests/engine-output/hap-verification.json>)
@@ -38,7 +43,7 @@
 
 [构建脚本](<build.cmd>)默认使用 `D:\DevEcoStudio`，只设置当前进程环境；如 IDE 安装位置不同，可先设置 `DEVECO_HOME`。阅读引擎及解压库已经固定版本放入源码，日常构建不用重新下载。首次构建仍需要 IDE 的 OHPM / Hvigor 缓存初始化条件。
 
-命令行产物位于 `entry/build/default/outputs/default/entry-default-unsigned.hap`。2026-12-09 本轮实际构建输出为 `BUILD SUCCESSFUL in 20 s 741 ms`、退出码 0，34 项任务全部执行。当前 HAP 为 632,584 字节，SHA-256 为 `e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47`，包含本轮启动与重试修复。
+命令行产物位于 `entry/build/default/outputs/default/entry-default-unsigned.hap`。2026-12-10 更名版实际构建输出为 `BUILD SUCCESSFUL in 25 s 521 ms`、退出码 0；33 项任务中 19 项执行、14 项缓存命中，资源编译、ArkTS 编译和 HAP 打包均实际执行。当前 HAP 为 632,884 字节，SHA-256 为 `2bfb6d54a1b6216460b707ed7663cf7f33864984391acf9fca94671480baaf2e`；SDK 资源表确认默认名称为“纸舟”、英文名称为“PaperBoat”。构建产物直接发布到上述 Release。
 
 ## 主机回归
 
@@ -49,7 +54,7 @@
 & 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-browser.mjs
 ```
 
-前四项分别验证页面 / 数据层 / 本地资源 / bootstrap 逻辑、引擎命令与生命周期、真实 ZIP 和实际 Edge 排版。宿主联合测试 46/46 通过，转译同一份 ArkTS 源码并使用真实临时文件、Node SQLite；它们不模拟真实 ArkUI、DocumentViewPicker 或设备 taskpool。Edge 回归 20/20 通过，在固定 HTTPS 源用 CDP 本地响应原始资源，涵盖模块缺失、错误 MIME、晚桥注入和文档会话隔离。可通过 `READER_BROWSER` 指定兼容 Chromium 的路径；测试字体及 OFL 许可已随资料保留，字体仅供测试，不随应用打包。
+前四项分别验证页面 / 数据层 / 本地资源 / bootstrap 逻辑、引擎命令与生命周期、真实 ZIP 和实际 Edge 排版。2026-12-09 的宿主联合测试 46/46、Edge 回归 20/20 已通过；本轮仅更改名称并重新构建、核验资源，没有重复执行这些功能测试。宿主测试转译同一份 ArkTS 业务代码并使用真实临时文件、Node SQLite，不模拟真实 ArkUI、DocumentViewPicker 或设备 taskpool。Edge 在固定 HTTPS 源用 CDP 本地响应原始资源，涵盖模块缺失、错误 MIME、晚桥注入和文档会话隔离。可通过 `READER_BROWSER` 指定兼容 Chromium 的路径；测试字体及 OFL 许可已随资料保留，字体仅供测试，不随应用打包。
 
 [包核验工具](<tools/verify-hap.mjs>)默认核验当前构建输出；未重新构建时可运行 `tools\verify-hap.mjs deliverables\entry-default-unsigned.hap` 来核对交付包。工具会比较全部 19 个阅读器资源与源码字节、依赖哈希、ArkTS 字节码、包名及 INTERNET 权限，并输出[运行源码哈希清单](<tests/engine-output/source-manifest.json>)。
 
@@ -67,7 +72,7 @@
 & 'D:\DevEcoStudio\sdk\default\openharmony\toolchains\hdc.exe' shell aa start -a EntryAbility -b com.example.harmonyreader
 ```
 
-上面是待执行方法，不是已经安装成功的记录。本次 `hdc list targets` 返回 `[Empty]`。
+上面是待执行方法，不是已经安装成功的记录。前次 2026-12-09 的 `hdc list targets` 返回 `[Empty]`；更名版本的真机语言切换和安装仍待验证。
 
 真机逐步验收：
 
@@ -86,6 +91,6 @@
 - EPUB2 / EPUB3 解析由引擎支持；本次浏览器 fixture 主要验证 EPUB3 重排书。复杂固定排版、SVG 章节、混淆字体及长篇压力需扩大设备样本。固定排版的字号 / 行距不保证生效。
 - 不支持受 DRM 保护的书籍、Big5 等额外编码自动识别、手动选择编码、重复书内容去重、缓存自动修复、EPUB 封面缩略图提取。
 - 编译有 API 弃用和可抛异常提示；签名配置为空有明确警告。未声称零警告或签名通过。
-- 未实现云同步、AI、在线书源、TTS、音频和商业发布。没有推送仓库、建立 fork 或发布应用。
+- 未实现云同步、AI、在线书源、TTS、音频和商业发布。源码与构建产物已按用户授权上传 [PaperBoat 仓库](https://github.com/JaxSupero/PaperBoat)，未建立 fork 或发布应用商店版本。
 
 下一步是配置新包名调试签名并完成上述真机验收，再按真实设备问题调整桥接时序、性能与交互。

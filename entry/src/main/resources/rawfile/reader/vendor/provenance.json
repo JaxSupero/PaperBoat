@@ -1,4 +1,4 @@
-﻿{
+{
     "foliate":  {
                     "commit":  "78914aef4466eb960965702401634c2cb348e9b1",
                     "repository":  "https://github.com/johnfactotum/foliate-js",
@@ -13,7 +13,7 @@
                                       "path":  "foliate/epub.js",
                                       "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epub.js",
                                       "sourceSha256":  "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298",
-                                      "sha256":  "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298"
+                                      "sha256":  "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
                                   },
                                   {
                                       "path":  "foliate/epubcfi.js",
@@ -79,6 +79,7 @@
                },
     "patches":  [
                     "paginator/fixed-layout iframe sandbox drops allow-scripts (Chromium/ArkWeb target)",
-                    "paginator lifecycle guards cancel pending iframe loads and ignore stale or destroyed ResizeObserver, font and RAF callbacks"
+                    "paginator lifecycle guards cancel pending iframe loads and ignore stale or destroyed ResizeObserver, font and RAF callbacks",
+                     "epub.js shares XHTML-to-HTML fallback between renderer and search; createSearchDocument bounds section bytes and structure before DOM parsing"
                 ]
 }

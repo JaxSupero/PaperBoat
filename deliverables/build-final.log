@@ -1,245 +1,206 @@
-install completed in 0s 79ms
-> hvigor UP-TO-DATE :entry:default@PreBuild...  
-> hvigor Finished :entry:default@CreateModuleInfo... after 2 ms 
-> hvigor UP-TO-DATE :entry:default@GenerateMetadata...  
+[PaperBoat] Source: F:\DSH\鸿蒙阅读工作区\anx-harmony-reader
+[PaperBoat] Build path: F:\DSH\.paperboat-build\paperboat-ESPuld
+[PaperBoat] Verified build inputs: 47
+install completed in 0s 57ms
+> hvigor Finished :entry:clean... after 2 ms 
+> hvigor WARN: The version number of the 'entry' module does not comply with the SemVer specification.
+               This will affect the installation and publication by ohpm.
+               Make sure the value of version in the oh-package.json5 file of the module complies with the SemVer specification.
+> hvigor Finished :entry:default@PreBuild... after 176 ms 
+> hvigor Finished :entry:default@CreateModuleInfo... after 1 ms 
+> hvigor Finished :entry:default@GenerateMetadata... after 6 ms 
 > hvigor Finished :entry:default@ConfigureCmake... after 1 ms 
-> hvigor UP-TO-DATE :entry:default@MergeProfile...  
-> hvigor UP-TO-DATE :entry:default@CreateBuildProfile...  
+> hvigor Finished :entry:default@MergeProfile... after 6 ms 
+> hvigor Finished :entry:default@CreateBuildProfile... after 4 ms 
 > hvigor Finished :entry:default@PreCheckSyscap... after 1 ms 
-> hvigor UP-TO-DATE :entry:default@GeneratePkgContextInfo...  
-> hvigor Finished :entry:default@GeneratePkgSdkInfo... after 5 ms 
+> hvigor Finished :entry:default@GeneratePkgContextInfo... after 11 ms 
+> hvigor Finished :entry:default@GeneratePkgSdkInfo... after 3 ms 
 > hvigor Finished :entry:default@ProcessIntegratedHsp... after 1 ms 
 > hvigor Finished :entry:default@BuildNativeWithCmake... after 1 ms 
-> hvigor UP-TO-DATE :entry:default@MakePackInfo...  
-> hvigor Finished :entry:default@SyscapTransform... after 28 ms 
-> hvigor UP-TO-DATE :entry:default@ProcessProfile...  
-> hvigor UP-TO-DATE :entry:default@ProcessRouterMap...  
-> hvigor UP-TO-DATE :entry:default@ProcessShareConfig...  
-> hvigor Finished :entry:default@ProcessStartupConfig... after 4 ms 
-> hvigor Finished :entry:default@BuildNativeWithNinja... after 1 ms 
-> hvigor UP-TO-DATE :entry:default@ProcessResource...  
-> hvigor UP-TO-DATE :entry:default@GenerateLoaderJson...  
-> hvigor UP-TO-DATE :entry:default@ProcessLibs...  
-> hvigor Finished :entry:default@CompileResource... after 473 ms 
-> hvigor UP-TO-DATE :entry:default@DoNativeStrip...  
-> hvigor Finished :entry:default@BuildJS... after 7 ms 
-> hvigor UP-TO-DATE :entry:default@CacheNativeLibs...  
-build.cmd : > hvigor WARN: WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default
--workspace/anx-harmony-reader/entry/src/main/ets/data/TxtEncoding.ets:7:36
-所在位置 行:1 字符: 129
-+ ... = [System.Text.UTF8Encoding]::new($false); & .\build.cmd *>&1 | Tee-O ...
-+                                                ~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (> hvigor W...coding.ets:7:36:String) [], RemoteException
-    + FullyQualifiedErrorId : NativeCommandError
- 
+> hvigor Finished :entry:default@MakePackInfo... after 8 ms 
+> hvigor Finished :entry:default@SyscapTransform... after 3 ms 
+> hvigor Finished :entry:default@ProcessProfile... after 211 ms 
+> hvigor Finished :entry:default@ProcessRouterMap... after 5 ms 
+> hvigor Finished :entry:default@ProcessShareConfig... after 5 ms 
+> hvigor Finished :entry:default@ProcessStartupConfig... after 2 ms 
+> hvigor Finished :entry:default@BuildNativeWithNinja... after 4 ms 
+> hvigor Finished :entry:default@ProcessResource... after 4 ms 
+> hvigor Finished :entry:default@GenerateLoaderJson... after 10 ms 
+> hvigor Finished :entry:default@ProcessLibs... after 7 ms 
+> hvigor Finished :entry:default@CompileResource... after 378 ms 
+> hvigor Finished :entry:default@DoNativeStrip... after 4 ms 
+> hvigor Finished :entry:default@BuildJS... after 4 ms 
+> hvigor Finished :entry:default@CacheNativeLibs... after 9 ms 
+> hvigor WARN: WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:7:36
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/TxtEncoding.ets:10:40
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:10:40
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/TxtEncoding.ets:27:37
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:27:37
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/TxtEncoding.ets:44:12
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:44:12
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/TxtEncoding.ets:51:36
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:51:36
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/TxtEncoding.ets:58:36
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:58:36
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/TxtEncoding.ets:65:12
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/TxtEncoding.ets:65:12
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/workers/TxtImportWorker.ets:14:10
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/workers/TxtImportWorker.ets:14:10
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/workers/TxtImportWorker.ets:35:38
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/workers/TxtImportWorker.ets:35:38
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/workers/TxtImportWorker.ets:39:37
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/workers/TxtImportWorker.ets:39:37
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/workers/TxtImportWorker.ets:53:12
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/workers/TxtImportWorker.ets:53:12
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:46:24
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:47:24
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:47:20
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:48:20
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:52:64
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:53:64
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:54:16
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:55:16
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:57:14
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:58:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:58:14
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:59:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:64:14
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:65:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:68:14
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:69:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:72:14
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:73:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:74:65
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:75:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:102:34
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:78:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:126:69
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:79:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:128:19
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:81:65
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:133:14
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:109:34
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:228:44
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:133:69
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:231:43
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:135:19
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:237:20
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:140:14
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:300:16
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:235:44
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:310:58
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:238:43
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:313:39
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:244:20
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:326:24
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:307:16
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:329:19
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:317:58
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:334:19
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:320:39
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:344:44
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:333:24
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:347:69
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:336:19
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:355:20
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:341:19
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:451:42
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:351:44
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:457:46
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:354:69
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:458:16
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:362:20
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:458:39
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:458:42
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:461:22
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:464:46
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:464:18
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:465:16
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:524:16
-> hvigor Finished :entry:default@CompileArkTS... after 10 s 496 ms 
-> hvigor Finished :entry:default@GeneratePkgModuleJson... after 6 ms 
-> hvigor Finished :entry:default@ProcessCompiledResources... after 1 ms 
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:465:39
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:524:30
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:468:22
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:528:16
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:471:18
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/data/ReaderStore.ets:528:30
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:619:16
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/pages/Index.ets:122:20
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:619:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:623:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/data/ReaderStore.ets:623:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/pages/Index.ets:156:20
  'getContext' has been deprecated.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/pages/Index.ets:572:53
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/pages/Index.ets:724:53
  Function may throw exceptions. Special handling is required.
 
-WARN: ArkTS:WARN File: C:/Users/WINGS/Documents/deepseek-harness/default-workspace/anx-harmony-reader/en
-try/src/main/ets/pages/Index.ets:677:20
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-ESPuld/entry/src/main/ets/pages/Index.ets:956:20
  'showToast' has been deprecated.
 
 
-> hvigor Finished :entry:default@PackageHap... after 922 ms 
-> hvigor Finished :entry:default@PackingCheck... after 14 ms 
+> hvigor Finished :entry:default@CompileArkTS... after 8 s 609 ms 
+> hvigor Finished :entry:default@GeneratePkgModuleJson... after 4 ms 
+> hvigor Finished :entry:default@ProcessCompiledResources... after 1 ms 
+> hvigor Finished :entry:default@PackageHap... after 697 ms 
+> hvigor Finished :entry:default@PackingCheck... after 10 ms 
 > hvigor WARN: No signingConfig found for product default
-> hvigor Finished :entry:default@SignHap... after 4 ms 
-> hvigor Finished :entry:default@CollectDebugSymbol... after 3 ms 
+> hvigor Finished :entry:default@SignHap... after 2 ms 
+> hvigor Finished :entry:default@CollectDebugSymbol... after 2 ms 
 > hvigor Finished :entry:assembleHap... after 1 ms 
-> hvigor BUILD SUCCESSFUL in 25 s 521 ms 
+> hvigor BUILD SUCCESSFUL in 18 s 219 ms 
 
-33 tasks in total: 19 executed, 14 up-to-date
+34 tasks in total: 34 executed, 0 up-to-date
+[PaperBoat] Source hashes rechecked; HAP: 781473 bytes, SHA-256 444ca174b3faad36b0b55b264898321cb89fe224ed62f3abd9c4fe932bbb796f

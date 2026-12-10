@@ -3,9 +3,10 @@ import { relationalStore, preferences } from '@kit.ArkData';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { taskpool, util } from '@kit.ArkTS';
 import {
-  Book, BookFormat, Chapter, Bookmark, ReaderSettings, TxtManifest, TxtImportResult,
-  defaultReaderSettings
+  Book, BookFormat, Chapter, Bookmark, ReaderSettings, ReadingStats, ReadingDay, ReadingActivityBatch,
+  ShelfSettings, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
 } from '../model/ReaderModels';
+import { defaultShelfSettings, normalizeShelfSettings } from './ShelfLibrary';
 import { boundedProgress, normalizeSettings } from './ReaderValidation';
 import { prepareTxtImport } from '../workers/TxtImportWorker';
 
@@ -50,7 +51,7 @@ export class ReaderStore {
       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
     };
     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
-    if (db.version > 1) {
+    if (db.version > 2) {
       await db.close();
       throw new Error('阅读数据版本较新，请使用更新版本的应用');
     }
@@ -70,7 +71,13 @@ export class ReaderStore {
       'excerpt TEXT NOT NULL DEFAULT \'\', progress REAL NOT NULL, created_at INTEGER NOT NULL, ' +
       'UNIQUE(book_id, location), FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
     await db.executeSql('CREATE INDEX IF NOT EXISTS bookmarks_book ON bookmarks(book_id, created_at DESC)');
-    db.version = 1;
+    // 版本 1 的书架、章节和书签原样保留，统计是独立的增量表。
+    await db.executeSql('CREATE TABLE IF NOT EXISTS reading_activity (' +
+      'batch_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, local_date TEXT NOT NULL, ' +
+      'duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0), last_read_at INTEGER NOT NULL)');
+    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_date ON reading_activity(local_date)');
+    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_session ON reading_activity(session_id)');
+    db.version = 2;
     const settings: preferences.Preferences = await preferences.getPreferences(context, { name: 'reader_settings' });
     this.db = db;
     this.settings = settings;
@@ -488,6 +495,94 @@ export class ReaderStore {
     return this.enqueue(async (): Promise<void> => {
       const store: preferences.Preferences = this.preferenceStore();
       await store.put('reading', JSON.stringify(safe));
+      await store.flush();
+    });
+  }
+
+  /** 幂等写入不可变批次；提交成功但回执丢失时可以安全重试。 */
+  saveReadingActivity(batch: ReadingActivityBatch): Promise<void> {
+    if (batch.batchId.trim().length === 0 || batch.batchId.length > 128 ||
+      batch.sessionId.trim().length === 0 || batch.sessionId.length > 128 ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(batch.date) ||
+      !Number.isSafeInteger(batch.durationMs) || batch.durationMs < 0 ||
+      !Number.isSafeInteger(batch.lastReadAt) || batch.lastReadAt < 0) {
+      return Promise.reject(new Error('无效的阅读统计批次'));
+    }
+    // 复制字段，避免调用者在排队期间修改批次内容。
+    const saved: ReadingActivityBatch = {
+      batchId: batch.batchId, sessionId: batch.sessionId, date: batch.date,
+      durationMs: batch.durationMs, lastReadAt: batch.lastReadAt
+    };
+    return this.enqueue(async (): Promise<void> => {
+      await this.database().executeSql('INSERT OR IGNORE INTO reading_activity ' +
+        '(batch_id,session_id,local_date,duration_ms,last_read_at) VALUES (?,?,?,?,?)',
+        [saved.batchId, saved.sessionId, saved.date, saved.durationMs, saved.lastReadAt]);
+    });
+  }
+
+  loadReadingStats(): Promise<ReadingStats> {
+    return this.enqueue(async (): Promise<ReadingStats> => {
+      const stats: ReadingStats = defaultReadingStats();
+      const total: relationalStore.ResultSet = await this.database().querySql(
+        'SELECT COALESCE(SUM(duration_ms),0) AS total_ms, COUNT(DISTINCT session_id) AS sessions, ' +
+        'COALESCE(MAX(last_read_at),0) AS last_read_at FROM reading_activity');
+      try {
+        if (total.goToNextRow()) {
+          stats.totalSeconds = Math.floor(this.numberValue(total, 'total_ms') / 1000);
+          stats.sessionCount = this.numberValue(total, 'sessions');
+          stats.lastReadAt = this.numberValue(total, 'last_read_at');
+        }
+      } finally {
+        total.close();
+      }
+      const now: number = Date.now();
+      const today: string = readingDateKey(now);
+      const first: Date = new Date(now);
+      first.setHours(0, 0, 0, 0);
+      first.setDate(first.getDate() - 6);
+      const days: ReadingDay[] = [];
+      for (let index: number = 0; index < 7; index++) {
+        days.push({ date: readingDateKey(first.getTime()), seconds: 0 });
+        first.setDate(first.getDate() + 1);
+      }
+      const daily: relationalStore.ResultSet = await this.database().querySql(
+        'SELECT local_date, SUM(duration_ms) AS total_ms FROM reading_activity ' +
+        'WHERE local_date >= ? AND local_date <= ? GROUP BY local_date', [days[0].date, today]);
+      try {
+        while (daily.goToNextRow()) {
+          const date: string = this.stringValue(daily, 'local_date');
+          for (const day of days) {
+            if (day.date === date) day.seconds = Math.floor(this.numberValue(daily, 'total_ms') / 1000);
+          }
+        }
+      } finally {
+        daily.close();
+      }
+      stats.days = days;
+      stats.todaySeconds = days[6].seconds;
+      return stats;
+    });
+  }
+
+  loadShelfSettings(): Promise<ShelfSettings> {
+    return this.enqueue(async (): Promise<ShelfSettings> => {
+      const fallback: ShelfSettings = defaultShelfSettings();
+      const stored: preferences.ValueType = await this.preferenceStore().get('shelf', JSON.stringify(fallback));
+      if (typeof stored !== 'string') return fallback;
+      try {
+        const parsed: ShelfSettings = JSON.parse(stored) as ShelfSettings;
+        return parsed === null ? fallback : normalizeShelfSettings(parsed);
+      } catch (_) {
+        return fallback;
+      }
+    });
+  }
+
+  saveShelfSettings(value: ShelfSettings): Promise<void> {
+    const safe: ShelfSettings = normalizeShelfSettings(value);
+    return this.enqueue(async (): Promise<void> => {
+      const store: preferences.Preferences = this.preferenceStore();
+      await store.put('shelf', JSON.stringify(safe));
       await store.flush();
     });
   }

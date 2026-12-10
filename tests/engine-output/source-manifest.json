@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-12-09T17:06:13.993Z",
-  "hapSha256": "2bfb6d54a1b6216460b707ed7663cf7f33864984391acf9fca94671480baaf2e",
+  "recordedAt": "2026-12-10T06:56:42.103Z",
+  "hapSha256": "444ca174b3faad36b0b55b264898321cb89fe224ed62f3abd9c4fe932bbb796f",
   "files": [
     {
       "path": "AppScope/app.json5",
@@ -20,11 +20,11 @@
     },
     {
       "path": "entry/src/main/ets/data/ReaderRuntime.ets",
-      "sha256": "53ff6257620b098ceab9fca4127e22de478a0f2aa523f25bd54f2b8764056ce1"
+      "sha256": "c5524bddb29e03dadd88b75ff14d66d1d32c2ded19803bcf1d67de4ff3026c14"
     },
     {
       "path": "entry/src/main/ets/data/ReaderStore.ets",
-      "sha256": "a4629e7df0217806ff96d91f2e18ab871fa7f298e641e0f29182ab9b31bcab7e"
+      "sha256": "ca0de587a7b4bb6fb8f26b63211612a316666c6ea53b2b202247ba5ed3cc85fd"
     },
     {
       "path": "entry/src/main/ets/data/ReaderValidation.ets",
@@ -32,7 +32,11 @@
     },
     {
       "path": "entry/src/main/ets/data/ReaderWebAssets.ets",
-      "sha256": "ed4f0628b3b6e5147dbe3e05d893a0df63d1f3ac35bf5c0cf7883904d54790d8"
+      "sha256": "c3a055e6dc3982635566ad40395d01b7438730c788080fae8ac0a6b04543b407"
+    },
+    {
+      "path": "entry/src/main/ets/data/ShelfLibrary.ets",
+      "sha256": "368984a915f69f56412829b521e0e1349db066ee06606bd3d42ddcb79476b475"
     },
     {
       "path": "entry/src/main/ets/data/TxtEncoding.ets",
@@ -44,15 +48,15 @@
     },
     {
       "path": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "sha256": "79924c0d07bb35033a6a98ebaab949f7a92a3347460aa4549b6c7925df12be54"
+      "sha256": "4720d17663956a7305394459ab335627841b3d1ac856add57436875a9cd221c5"
     },
     {
       "path": "entry/src/main/ets/model/ReaderModels.ets",
-      "sha256": "9e6ea83ae01d22e7218a83b409ba23e9767e3eb73f59d5ce65703b5683c1c056"
+      "sha256": "5a2dfa0dface1c3b9ba35a242a772636469c35fabb5b365eddc2e1b5649e29c8"
     },
     {
       "path": "entry/src/main/ets/pages/Index.ets",
-      "sha256": "c32c02b80301f1619efdfeac2452ce85489349b425aaacc19c4c107a1bcdf100"
+      "sha256": "4407477bcf275b6d695a3f554b635c6f2490be8b56c867dabf402bb6bfb68da1"
     },
     {
       "path": "entry/src/main/ets/workers/TxtImportWorker.ets",
@@ -92,7 +96,11 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/reader.js",
-      "sha256": "e40fa99b13b0cafb55046c4ef459e7961b36e20447c2579af4da40d0fc25617a"
+      "sha256": "4a4fabbb200c3e95c457c45a02dc4e3e363a6b08012c962d30ff39a016102e94"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/search.js",
+      "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/security.js",
@@ -100,7 +108,7 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/text-book.js",
-      "sha256": "4cb1a8d6106af1c02604a36b9cb3ba7ca9f788dc921654b10938c6f6ef67e71c"
+      "sha256": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/fflate-LICENSE",
@@ -112,7 +120,7 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js",
-      "sha256": "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298"
+      "sha256": "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epubcfi.js",
@@ -148,7 +156,7 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/provenance.json",
-      "sha256": "54479335c470cec16406043c9b9b71ca256e6f9424acf2a27a899c2510b29b11"
+      "sha256": "2201271044411748e1573fb55fa8ae8bb3a7c6d60a5484a3c05032b658f9e623"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/zip-loader.js",

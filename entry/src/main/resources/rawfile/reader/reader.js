@@ -2,8 +2,9 @@
 import './vendor/foliate/view.js';
 import { EPUB } from './vendor/foliate/epub.js';
 import { makeZipLoader } from './zip-loader.js';
-import { makeTextBook } from './text-book.js';
-import { restrictPublication } from './security.js';
+import { makeTextBook, textSourceOf, textRange } from './text-book.js';
+import { restrictPublication, sanitizeDocument } from './security.js';
+import { searchDocument, searchTextBoundary } from './search.js';
 
 // API 12 devices may ship an older ArkWeb than the SDK compiler version.
 if (!Object.groupBy) Object.groupBy = (items, key) => {
@@ -48,6 +49,12 @@ let settings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated
 let requestNumber = 0;
 const pendingChapters = new Map();
 const pendingSnapshots = new Set();
+let readyView = null;
+let activeSearch = null;
+let chapterSearch = null;
+const SEARCH_LIMIT = 200;
+const SEARCH_BATCH = 20;
+const SEARCH_CHARACTERS = 50 * 1024 * 1024;
 const MAX_BYTES = 100 * 1024 * 1024;
 const emit = (type, data = {}) => {
   const event = { version: 1, type, ...(current ? { bookId: current.bookId, sessionId: current.sessionId } : {}), ...data };
@@ -176,7 +183,132 @@ function setupView() {
     });
   });
 }
+function cancelSearch(requestId) {
+  const job = activeSearch;
+  if (!job || requestId !== undefined && requestId !== job.requestId) return;
+  activeSearch = null;
+  job.cancelled = true;
+  job.abort();
+  // Release only chapter requests created by this search. A renderer may be
+  // reading the same TXT section concurrently and must keep its own request.
+  for (const [id, request] of pendingChapters) if (request.search === job) {
+    clearTimeout(request.timeout);
+    pendingChapters.delete(id);
+    request.reject(new Error('搜索已取消'));
+  }
+}
+async function searchSection(job, section) {
+  const previous = chapterSearch;
+  chapterSearch = job;
+  let loading;
+  try { loading = Promise.resolve((section.createSearchDocument || section.createDocument)()); }
+  finally { chapterSearch = previous; }
+  return Promise.race([loading.then(doc => {
+    if (activeSearch !== job || current !== job.owner) return null;
+    return sanitizeDocument(doc);
+  }), job.aborted]);
+}
+async function runSearch(job) {
+  const active = () => activeSearch === job && current === job.owner
+    && book === job.book && view === job.view && !job.cancelled;
+  const stats = { characters: 0, limited: false };
+  let batch = [], sent = 0, scanned = 0, skipped = 0, lastProgress = performance.now();
+  let previousTxtDoc = null, previousTxtIndex = -1;
+  const send = (done = false, truncated = false, error) => {
+    if (!active()) return;
+    const results = batch;
+    batch = [];
+    // A per-section budget only excludes that section. Keep partial coverage
+    // explicit, but send its diagnostic only at the end so the host keeps scanning.
+    const skippedMessage = done && skipped > 0 ? `已跳过 ${skipped} 个超过搜索限制的章节` : '';
+    const message = [error, skippedMessage].filter(Boolean).join('；').slice(0, 512);
+    emit('searchResults', { requestId: job.requestId, results, offset: sent,
+      scanned, total: job.book.sections.length, done, truncated: truncated || skipped > 0, ...(message ? { error: message } : {}) });
+    sent += results.length;
+    lastProgress = performance.now();
+  };
+  // A long no-match section still sends a bounded heartbeat. It never changes
+  // the section count until that section has actually finished scanning.
+  stats.onProgress = () => { if (performance.now() - lastProgress >= 250) send(); };
+  try {
+    for (const [index, section] of job.book.sections.entries()) {
+      if (!active()) return;
+      if (typeof section.createDocument === 'function') {
+        let doc;
+        try { doc = await searchSection(job, section); }
+        catch (error) {
+          if (error?.code !== 'SEARCH_BUDGET') throw error;
+          if (!active()) return;
+          skipped++;
+          previousTxtDoc = null;
+          previousTxtIndex = -1;
+          send();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          continue;
+        }
+        if (!active()) return;
+        if (!doc) throw new Error('无法读取搜索章节');
+        const txtText = job.book.format === 'txt' ? textSourceOf(doc) : null;
+        if (previousTxtDoc && typeof txtText === 'string' && section.continuation) {
+          for (const match of searchTextBoundary(previousTxtDoc, doc, job.query)) {
+            if (!active()) return;
+            const cfi = job.view.getCFI(previousTxtIndex, match.range);
+            if (typeof cfi !== 'string' || cfi.length > 16384 || !cfi.startsWith('epubcfi(')) throw new Error('搜索位置超出安全限制');
+            const label = (plainName(job.view.getProgressOf(previousTxtIndex, match.range)?.tocItem?.label) || `第 ${previousTxtIndex + 1} 节`).slice(0, 512);
+            batch.push({ label, excerpt: match.excerpt, cfi });
+            if (sent + batch.length >= SEARCH_LIMIT) { send(true, true); return; }
+            if (batch.length >= SEARCH_BATCH) send();
+          }
+        }
+        for await (const match of searchDocument(doc, job.query, { active, stats, maxCharacters: SEARCH_CHARACTERS })) {
+          if (!active()) return;
+          const cfi = job.view.getCFI(index, match.range);
+          // Never truncate a CFI into an invalid navigation target.
+          if (typeof cfi !== 'string' || cfi.length > 16384 || !cfi.startsWith('epubcfi(')) throw new Error('搜索位置超出安全限制');
+          const label = (plainName(job.view.getProgressOf(index, match.range)?.tocItem?.label) || `第 ${index + 1} 节`).slice(0, 512);
+          batch.push({ label, excerpt: match.excerpt.slice(0, 240), cfi });
+          if (sent + batch.length >= SEARCH_LIMIT) { send(true, true); return; }
+          if (batch.length >= SEARCH_BATCH) {
+            send();
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        }
+        if (!active()) return;
+        if (stats.limited) { send(true, true); return; }
+        previousTxtDoc = typeof txtText === 'string' ? doc : null;
+        previousTxtIndex = index;
+      }
+      scanned++;
+      send();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    send(true);
+  } catch (error) {
+    if (active()) send(true, false, error instanceof Error ? error.message.slice(0, 512) : '搜索失败，请重试');
+  } finally {
+    if (activeSearch === job) activeSearch = null;
+  }
+}
+function startSearch(message) {
+  if (typeof message.requestId !== 'string' || !message.requestId || message.requestId.length > 128) return 'invalid';
+  cancelSearch();
+  const reply = error => emit('searchResults', { requestId: message.requestId, results: [], offset: 0,
+    scanned: 0, total: book?.sections.length || 0, done: true, truncated: false, ...(error ? { error } : {}) });
+  if (typeof message.query !== 'string' || message.query.length > 100) { reply('搜索词不能超过 100 字'); return 'accepted'; }
+  const query = message.query.trim();
+  if (!query) { reply(); return 'accepted'; }
+  if (!book || !view || readyView !== view) { reply('书籍尚未打开，请稍后重试'); return 'accepted'; }
+  const job = { requestId: message.requestId, query, owner: current, book, view, cancelled: false };
+  job.aborted = new Promise(resolve => { job.abort = () => resolve(null); });
+  activeSearch = job;
+  // Searching has its own task. Never await it from the navigation/snapshot
+  // queue: chapter IO, scanning and batches must not block turning a page.
+  void runSearch(job);
+  return 'accepted';
+}
 function clearCurrent() {
+  cancelSearch();
+  readyView = null;
   generation += 1;
   for (const confirm of Array.from(pendingSnapshots)) confirm(null);
   for (const request of pendingChapters.values()) { clearTimeout(request.timeout); request.reject(new Error('阅读已关闭')); }
@@ -194,7 +326,7 @@ const requestChapter = (index, owner = current) => new Promise((resolve, reject)
   if (current !== owner) { reject(new Error('阅读已关闭')); return; }
   const requestId = String(++requestNumber);
   const timeout = setTimeout(() => { pendingChapters.delete(requestId); reject(new Error('读取 TXT 章节超时，请重新打开书籍')); }, 20000);
-  pendingChapters.set(requestId, { resolve, reject, timeout, index, bookId: current.bookId, chunks: [] });
+  pendingChapters.set(requestId, { resolve, reject, timeout, index, bookId: current.bookId, chunks: [], search: chapterSearch });
   emit('chapterRequest', { index, requestId });
 });
 async function renderBook(newBook, owner = current) {
@@ -228,6 +360,7 @@ async function renderBook(newBook, owner = current) {
   if (discardIfStale()) return;
   showStatus();
   const toc = flattenTOC(newBook.toc);
+  readyView = sourceView;
   emit('opened', { metadata: { title: (plainName(newBook.metadata?.title) || owner.title).slice(0, 512), author: plainName(newBook.metadata?.author).slice(0, 512), language: plainName(newBook.metadata?.language).slice(0, 64) }, sectionCount: newBook.sections.length, fixedLayout: !!sourceView.isFixedLayout });
   if (last) emit('relocate', last);
   await emitDirectory(toc, owner);
@@ -290,6 +423,12 @@ function command(message) {
     }
     if (message.type === 'snapshot') return snapshot(message);
     if (message.type !== 'begin' && (current ? !matchesSession(message) : message.sessionId !== undefined)) return 'stale';
+    if (message.type === 'search') return startSearch(message);
+    if (message.type === 'searchCancel') {
+      if (typeof message.requestId !== 'string' || !message.requestId || message.requestId.length > 128) return 'invalid';
+      cancelSearch(message.requestId);
+      return 'accepted';
+    }
     if (message.type === 'chapter' || message.type === 'chapterChunk') {
       const request = pendingChapters.get(String(message.requestId));
       if (!request || message.index !== request.index || (message.bookId && message.bookId !== request.bookId)) return 'stale';

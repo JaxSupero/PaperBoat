@@ -3,7 +3,8 @@ import { util } from '@kit.ArkTS';
 import { picker } from '@kit.CoreFileKit';
 import { webview } from '@kit.ArkWeb';
 import { promptAction } from '@kit.ArkUI';
-import { Book, Bookmark, Chapter, ReaderSettings, TxtChapterManifest, TxtManifest, defaultReaderSettings } from '../model/ReaderModels';
+import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
+import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
 import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
 import { readerRuntime } from '../data/ReaderRuntime';
 import { READER_PAGE_URL, readerPageUrlForSession, allowReaderNavigation, readerAssetPath, readerResourceResponse } from '../data/ReaderWebAssets';
@@ -24,6 +25,12 @@ interface ReaderMetadata {
   title: string;
   author: string;
   language: string;
+}
+
+interface ReaderSearchResult {
+  label: string;
+  excerpt: string;
+  cfi: string;
 }
 
 interface ReaderEvent {
@@ -47,6 +54,11 @@ interface ReaderEvent {
   metadata?: ReaderMetadata;
   sectionCount?: number;
   engine?: string;
+  results?: ReaderSearchResult[];
+  scanned?: number;
+  done?: boolean;
+  truncated?: boolean;
+  error?: string;
 }
 
 interface ReaderCommand {
@@ -67,6 +79,7 @@ interface ReaderCommand {
   error?: string;
   target?: string | number;
   fraction?: number;
+  query?: string;
 }
 
 class NativeReaderBridge {
@@ -89,12 +102,33 @@ class NativeReaderBridge {
 struct Index {
   @State private route: string = 'shelf';
   @State private books: Book[] = [];
+  @State private shelfBooks: Book[] = [];
+  @State private shelfQuery: string = '';
+  @State private shelfSettings: ShelfSettings = defaultShelfSettings();
+  @State private shelfPageIndex: number = 0;
+  @State private pendingRemoval: Book | null = null;
+  @State private removingBook: boolean = false;
+  @State private searchQuery: string = '';
+  @State private searchedQuery: string = '';
+  @State private searchResults: ReaderSearchResult[] = [];
+  @State private searchRunning: boolean = false;
+  @State private searchTruncated: boolean = false;
+  @State private searchStatus: string = '';
+  @State private searchPage: number = 0;
+  private searchRequestId: string = '';
+  private searchDeadlineTimer: number = -1;
+  private searchScanned: number = 0;
+  private searchTotal: number = -1;
+  private searchReceived: number = 0;
   @State private settings: ReaderSettings = defaultReaderSettings();
+  @State private readingStats: ReadingStats = defaultReadingStats();
   @State private activeBook: Book | null = null;
   @State private toc: ReaderTocItem[] = [];
   @State private bookmarks: Bookmark[] = [];
   @State private panel: string = '';
   @State private isLoading: boolean = true;
+  @State private importingBooks: boolean = false;
+  @State private importCancelRequested: boolean = false;
   @State private readerLoading: boolean = false;
   @State private readerError: string = '';
   private engineReady: boolean = false;
@@ -126,6 +160,8 @@ struct Index {
   aboutToDisappear(): void {
     this.clearBootProbe();
     this.clearReaderDeadline();
+    this.cancelSearch();
+    readerRuntime.stopReading();
     this.activeSessionId = '';
     void readerRuntime.flush().catch((): void => {});
   }
@@ -137,6 +173,7 @@ struct Index {
       }
       await readerRuntime.init(this.context);
       this.settings = await this.store.loadSettings();
+      this.shelfSettings = await this.store.loadShelfSettings();
       await this.reloadBooks();
     } catch (error) {
       this.showNotice(this.errorText(error));
@@ -147,10 +184,81 @@ struct Index {
 
   private async reloadBooks(): Promise<void> {
     this.books = await this.store.listBooks();
+    this.refreshShelf();
+  }
+
+  private refreshShelf(): void {
+    this.shelfBooks = filterShelf(this.books, this.shelfQuery, this.shelfSettings);
+    this.shelfPageIndex = 0;
+  }
+
+  private visibleShelf(): Book[] {
+    return this.shelfBooks.slice(this.shelfPageIndex * 50, (this.shelfPageIndex + 1) * 50);
+  }
+
+  private changeShelfQuery(value: string): void {
+    this.shelfQuery = value.substring(0, 100);
+    this.refreshShelf();
+  }
+
+  private async updateShelf(sort: string, format: string, status: string): Promise<void> {
+    this.shelfSettings = { sort: sort, format: format, status: status };
+    this.refreshShelf();
+    try {
+      await this.store.saveShelfSettings(this.shelfSettings);
+    } catch (error) {
+      this.showNotice('书架偏好保存失败：' + this.errorText(error));
+    }
+  }
+
+  private cycleShelfSort(): void {
+    const current: string = this.shelfSettings.sort;
+    const next: string = current === 'recent' ? 'imported' : current === 'imported' ? 'title' : current === 'title' ? 'progress' : 'recent';
+    void this.updateShelf(next, this.shelfSettings.format, this.shelfSettings.status);
+  }
+
+  private cycleShelfStatus(): void {
+    const current: string = this.shelfSettings.status;
+    const next: string = current === 'all' ? 'unread' : current === 'unread' ? 'reading' : current === 'reading' ? 'finished' : 'all';
+    void this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, next);
+  }
+
+  private shelfSortLabel(): string {
+    if (this.shelfSettings.sort === 'imported') return '最新导入 ↓';
+    if (this.shelfSettings.sort === 'title') return '书名顺序 ↓';
+    if (this.shelfSettings.sort === 'progress') return '阅读进度 ↓';
+    return '最近阅读 ↓';
+  }
+
+  private shelfStatusLabel(): string {
+    if (this.shelfSettings.status === 'unread') return '未读';
+    if (this.shelfSettings.status === 'reading') return '在读';
+    if (this.shelfSettings.status === 'finished') return '已读完';
+    return '全部进度';
   }
 
   private showNotice(message: string): void {
     this.noticeText = message.substring(0, 600);
+  }
+
+  private async openSettings(): Promise<void> {
+    if (this.pendingRemoval !== null || this.removingBook || this.isLoading) return;
+    this.route = 'settings';
+    try {
+      await readerRuntime.flush();
+      this.readingStats = await this.store.loadReadingStats();
+    } catch (error) {
+      this.showNotice('阅读统计暂不可用：' + this.errorText(error));
+    }
+  }
+
+  private formatReadingTime(totalSeconds: number): string {
+    const safe: number = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
+    const hours: number = Math.floor(safe / 3600);
+    const minutes: number = Math.floor((safe % 3600) / 60);
+    if (hours > 0) return hours.toString() + ' 小时 ' + minutes.toString() + ' 分钟';
+    if (minutes > 0) return minutes.toString() + ' 分钟';
+    return safe.toString() + ' 秒';
   }
 
   private errorText(error: Error | string): string {
@@ -158,34 +266,62 @@ struct Index {
   }
 
   private async pickAndImport(): Promise<void> {
-    if (this.context === null || this.isLoading) {
-      return;
-    }
+    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook) return;
+    this.isLoading = true;
     try {
       const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
       const uris: string[] = await documentPicker.select({
         fileSuffixFilters: ['电子书|.txt,.epub'],
-        maxSelectNumber: 1
+        maxSelectNumber: 50
       });
-      if (uris.length === 0) {
-        return;
-      }
-      this.isLoading = true;
-      this.statusText = '正在导入并识别文本…';
-      const book: Book = await this.store.importUri(uris[0]);
-      await this.reloadBooks();
-      this.statusText = '';
-      this.showNotice('已导入《' + book.title + '》');
+      if (uris.length > 0) await this.importSelected(uris.slice(0, 50));
     } catch (error) {
-      this.statusText = '';
       this.showNotice(this.errorText(error));
     } finally {
+      this.statusText = '';
       this.isLoading = false;
     }
   }
 
-  private async openBook(book: Book): Promise<void> {
+  private async importSelected(uris: string[]): Promise<void> {
+    this.importingBooks = true;
+    this.importCancelRequested = false;
+    const failures: string[] = [];
+    let imported: number = 0;
+    let attempted: number = 0;
     try {
+      for (let index: number = 0; index < uris.length; index++) {
+        if (this.importCancelRequested) break;
+        attempted++;
+        this.statusText = '正在导入 ' + attempted.toString() + ' / ' + uris.length.toString() + '…';
+        try {
+          await this.store.importUri(uris[index]);
+          imported++;
+        } catch (error) {
+          if (failures.length < 4) failures.push('第 ' + attempted.toString() + ' 本：' + this.errorText(error));
+        }
+      }
+      await this.reloadBooks();
+      const failed: number = attempted - imported;
+      const skipped: number = uris.length - attempted;
+      this.showNotice('已导入 ' + imported.toString() + ' 本，失败 ' + failed.toString() + ' 本' +
+        (skipped > 0 ? '，未导入 ' + skipped.toString() + ' 本' : '') +
+        (failures.length > 0 ? '\n' + failures.join('\n') : ''));
+    } finally {
+      this.importingBooks = false;
+      this.statusText = '';
+    }
+  }
+
+  private async openBook(book: Book): Promise<void> {
+    if (this.pendingRemoval !== null || this.removingBook) return;
+    try {
+      this.cancelSearch();
+      this.searchQuery = '';
+      this.searchedQuery = '';
+      this.searchResults = [];
+      this.searchTruncated = false;
+      this.searchStatus = '';
       if (!(await this.store.hasBookFile(book.id))) {
         throw new Error('书籍文件已丢失，请从系统文件中重新导入。书架记录已保留。');
       }
@@ -221,6 +357,7 @@ struct Index {
   }
 
   private resetReaderStartup(): void {
+    readerRuntime.stopReading();
     this.clearBootProbe();
     this.clearReaderDeadline();
     this.engineReady = false;
@@ -230,6 +367,8 @@ struct Index {
 
   private failReader(message: string): void {
     if (this.route !== 'reader') return;
+    readerRuntime.stopReading();
+    this.cancelSearch();
     this.clearBootProbe();
     this.clearReaderDeadline();
     this.readerLoading = false;
@@ -297,6 +436,12 @@ struct Index {
   private async retryReader(): Promise<void> {
     const book: Book | null = this.activeBook;
     if (book === null || this.closingReader) return;
+    this.cancelSearch();
+    this.searchQuery = '';
+    this.searchedQuery = '';
+    this.searchResults = [];
+    this.searchTruncated = false;
+    this.searchStatus = '';
     for (const resolve of this.snapshotResolvers.values()) resolve();
     this.snapshotResolvers.clear();
     this.resetReaderStartup();
@@ -358,6 +503,10 @@ struct Index {
     if (book === null || event.bookId !== book.id || event.sessionId !== this.activeSessionId) {
       return;
     }
+    if (event.type === 'searchResults') {
+      await this.handleSearchEvent(event);
+      return;
+    }
     if (event.type === 'chapterRequest') {
       await this.replyWithChapter(event, book);
     } else if (event.type === 'relocate') {
@@ -379,7 +528,9 @@ struct Index {
     } else if (event.type === 'toc') {
       await this.acceptTocBatch(book, event);
     } else if (event.type === 'opened') {
+      if (this.closingReader || this.route !== 'reader') return;
       this.clearReaderDeadline();
+      readerRuntime.startReading(this.activeSessionId);
       this.readerLoading = false;
       this.statusText = '';
       if (event.toc !== undefined) {
@@ -467,11 +618,11 @@ struct Index {
       });
     } catch (error) {
       if (this.activeSessionId !== sessionId || this.readerError.length > 0 || this.closingReader) return;
-      await this.sendCommand({
+      const response: string = await this.sendCommand({
         type: 'chapter', bookId: book.id, sessionId: sessionId, index: event.index, requestId: event.requestId,
         text: '', error: this.errorText(error)
       });
-      this.showNotice(this.errorText(error));
+      if (response === 'accepted') this.showNotice(this.errorText(error));
     }
   }
 
@@ -560,7 +711,8 @@ struct Index {
       text: command.text,
       error: command.error,
       target: command.target,
-      fraction: command.fraction
+      fraction: command.fraction,
+      query: command.query
     };
     if (message.sessionId === undefined && this.activeSessionId.length > 0) {
       message.sessionId = this.activeSessionId;
@@ -608,6 +760,8 @@ struct Index {
 
   private async closeReader(): Promise<void> {
     if (this.closingReader) return;
+    readerRuntime.stopReading();
+    this.cancelSearch();
     this.closingReader = true;
     this.clearBootProbe();
     this.clearReaderDeadline();
@@ -649,8 +803,133 @@ struct Index {
     }
   }
 
+  private clearSearchDeadline(): void {
+    if (this.searchDeadlineTimer >= 0) clearTimeout(this.searchDeadlineTimer);
+    this.searchDeadlineTimer = -1;
+  }
+
+  private armSearchDeadline(requestId: string): void {
+    this.clearSearchDeadline();
+    this.searchDeadlineTimer = setTimeout((): void => {
+      if (this.searchRequestId === requestId && this.searchRunning) {
+        this.cancelSearch();
+        this.searchStatus = '搜索超时，请缩短关键词后重试。';
+      }
+    }, 30000);
+  }
+
+  private cancelSearch(): void {
+    const requestId: string = this.searchRequestId;
+    this.clearSearchDeadline();
+    if (requestId.length > 0 && this.route === 'reader' && this.engineReady) {
+      void this.sendCommand({ type: 'searchCancel', requestId: requestId }).catch((): void => {});
+    }
+    this.searchRequestId = '';
+    if (this.searchRunning) this.searchTruncated = true;
+    this.searchRunning = false;
+    this.searchStatus = this.searchedQuery.length > 0 ? '搜索已停止，仅保留已找到的结果。' : '';
+  }
+
+  private async startSearch(): Promise<void> {
+    const book: Book | null = this.activeBook;
+    const query: string = this.searchQuery.trim().substring(0, 100);
+    if (book === null || this.activeSessionId.length === 0 || !this.engineReady || this.readerLoading || this.readerError.length > 0 || this.closingReader) return;
+    if (query.length === 0) {
+      this.showNotice('请输入要搜索的正文内容。');
+      return;
+    }
+    this.cancelSearch();
+    const requestId: string = util.generateRandomUUID(false);
+    this.searchRequestId = requestId;
+    this.searchedQuery = query;
+    this.searchResults = [];
+    this.searchPage = 0;
+    this.searchScanned = 0;
+    this.searchTotal = -1;
+    this.searchReceived = 0;
+    this.searchTruncated = false;
+    this.searchRunning = true;
+    this.searchStatus = '正在搜索…';
+    this.armSearchDeadline(requestId);
+    try {
+      const response: string = await this.sendCommand({ type: 'search', requestId: requestId, query: query });
+      if (response !== 'accepted' && this.searchRequestId === requestId) {
+        this.cancelSearch();
+        this.searchStatus = '搜索请求未被阅读引擎接受。';
+      }
+    } catch (error) {
+      if (this.searchRequestId === requestId) {
+        this.cancelSearch();
+        this.searchStatus = '搜索失败：' + this.errorText(error);
+      }
+    }
+  }
+
+  private searchPageItems(): ReaderSearchResult[] {
+    return this.searchResults.slice(this.searchPage * 20, (this.searchPage + 1) * 20);
+  }
+
+  private async jumpToSearch(result: ReaderSearchResult): Promise<void> {
+    this.cancelSearch();
+    await this.jumpTo(result.cfi);
+  }
+
+  private searchProgressLabel(): string {
+    if (this.searchRunning) {
+      return this.searchScanned.toString() + (this.searchTotal >= 0 ? ' / ' + this.searchTotal.toString() : '') + ' 个章节已扫描，找到 ' + this.searchResults.length.toString() + ' 条';
+    }
+    if (this.searchTruncated) {
+      return '找到 ' + this.searchResults.length.toString() + ' 条结果（仅搜索部分内容，请缩小范围或更换关键词）';
+    }
+    if (this.searchResults.length === 0) return this.searchedQuery.length > 0 ? '没有找到匹配内容' : '输入关键词搜索正文';
+    return '找到 ' + this.searchResults.length.toString() + ' 条结果';
+  }
+
+  private async handleSearchEvent(event: ReaderEvent): Promise<void> {
+    if (!this.searchRunning || event.requestId === undefined || event.requestId !== this.searchRequestId) return;
+    const items: ReaderSearchResult[] = event.results ?? [];
+    const offset: number = event.offset ?? -1;
+    const total: number = event.total ?? -1;
+    const scanned: number = event.scanned ?? -1;
+    if (!Array.isArray(items) || !Number.isInteger(offset) || offset !== this.searchReceived || items.length > 20 ||
+      this.searchReceived + items.length > 200 || !Number.isInteger(total) || total < 0 || total > 20000 ||
+      (this.searchTotal >= 0 && total !== this.searchTotal) || !Number.isInteger(scanned) ||
+      scanned < this.searchScanned || scanned > total || typeof event.done !== 'boolean' ||
+      typeof event.truncated !== 'boolean' ||
+      items.some((item: ReaderSearchResult): boolean => item === null ||
+        typeof item.label !== 'string' || typeof item.excerpt !== 'string' || typeof item.cfi !== 'string' ||
+        item.label.length > 512 || item.excerpt.length === 0 || item.excerpt.length > 240 ||
+        !item.cfi.startsWith('epubcfi(') || item.cfi.length > 16384)) {
+      this.cancelSearch();
+      this.searchResults = [];
+      this.searchStatus = '搜索结果批次无效，请重新搜索。';
+      return;
+    }
+    this.searchReceived += items.length;
+    for (const item of items) this.searchResults.push(item);
+    this.searchScanned = scanned;
+    this.searchTotal = total;
+    if (typeof event.error === 'string' && event.error.length > 0) {
+      this.cancelSearch();
+      this.searchTruncated = true;
+      this.searchStatus = '搜索未完成：' + event.error.substring(0, 512) + '；仅保留已找到的结果。';
+      return;
+    }
+    if (event.done) {
+      this.clearSearchDeadline();
+      this.searchRunning = false;
+      this.searchRequestId = '';
+      this.searchTruncated = event.truncated;
+    } else {
+      this.armSearchDeadline(event.requestId);
+    }
+    this.searchStatus = this.searchProgressLabel();
+  }
+
   private async setReaderPanel(panel: string): Promise<void> {
-    this.panel = this.panel === panel ? '' : panel;
+    const nextPanel: string = this.panel === panel ? '' : panel;
+    if (nextPanel !== 'search' && this.searchRunning) this.cancelSearch();
+    this.panel = nextPanel;
     if (this.panel === 'bookmarks' && this.activeBook !== null) {
       this.bookmarks = await this.store.getBookmarks(this.activeBook.id);
     }
@@ -720,6 +999,23 @@ struct Index {
     }
   }
 
+  private requestRemoveBook(book: Book): void {
+    if (this.route !== 'shelf' || this.isLoading || this.removingBook) return;
+    this.pendingRemoval = book;
+  }
+
+  private async confirmRemoveBook(): Promise<void> {
+    const book: Book | null = this.pendingRemoval;
+    if (book === null || this.removingBook || this.route !== 'shelf') return;
+    this.removingBook = true;
+    try {
+      await this.removeBook(book);
+    } finally {
+      this.removingBook = false;
+      this.pendingRemoval = null;
+    }
+  }
+
   private async removeBook(book: Book): Promise<void> {
     try {
       await this.store.removeBook(book.id);
@@ -731,6 +1027,19 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.noticeText.length > 0) {
+      this.clearNotice();
+      return true;
+    }
+    if (this.pendingRemoval !== null) {
+      if (!this.removingBook) this.pendingRemoval = null;
+      return true;
+    }
+    if (this.panel.length > 0 && this.route === 'reader') {
+      this.cancelSearch();
+      this.panel = '';
+      return true;
+    }
     if (this.route === 'reader') {
       void this.closeReader();
       return true;
@@ -771,14 +1080,33 @@ struct Index {
       } else {
         this.shelfPage();
       }
+      if (this.pendingRemoval !== null) {
+        Column() {
+          Column({ space: 14 }) {
+            Text('移除《' + (this.pendingRemoval?.title ?? '') + '》？').fontSize(18).fontWeight(FontWeight.Medium)
+              .fontColor('#273A32').width('100%');
+            Text('将删除本机副本、阅读进度及书签，原始文件不受影响。').fontSize(14).fontColor('#728078').width('100%');
+            Row({ space: 12 }) {
+              Button('取消').fontColor('#315D53').backgroundColor('#E5ECE4').layoutWeight(1).enabled(!this.removingBook)
+                .onClick((): void => { this.pendingRemoval = null; });
+              Button(this.removingBook ? '正在移除…' : '确认移除').fontColor('#FFFFFF')
+                .backgroundColor('#946750').layoutWeight(1).enabled(!this.removingBook)
+                .onClick((): void => { void this.confirmRemoveBook(); });
+            }.width('100%');
+          }.padding(22).width('86%').backgroundColor('#FFFDF7').borderRadius(22)
+            .shadow({ radius: 28, color: '#25000000', offsetY: 8 });
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000')
+          .onClick((): void => {});
+      }
       if (this.noticeText.length > 0) {
-        Column({ space: 12 }) {
-          Text(this.noticeText).fontSize(15).fontColor('#273A32').width('100%');
-          Button('知道了').fontColor('#FFFFFF').backgroundColor('#315D53').onClick((): void => this.clearNotice());
-        }
-        .padding(20).width('86%').backgroundColor('#FFFDF7').borderRadius(22)
-        .shadow({ radius: 28, color: '#25000000', offsetY: 8 })
-        .position({ x: '7%', y: '38%' });
+        Column() {
+          Column({ space: 12 }) {
+            Text(this.noticeText).fontSize(15).fontColor('#273A32').width('100%');
+            Button('知道了').fontColor('#FFFFFF').backgroundColor('#315D53').onClick((): void => this.clearNotice());
+          }.padding(20).width('86%').backgroundColor('#FFFDF7').borderRadius(22)
+            .shadow({ radius: 28, color: '#25000000', offsetY: 8 });
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000')
+          .onClick((): void => {});
       }
     }
     .width('100%').height('100%').backgroundColor(this.themeBackground())
@@ -802,8 +1130,29 @@ struct Index {
         Text('仅保存在本机').fontSize(13).fontColor('#708077');
         Blank();
         Button('设置').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14)
-          .onClick((): void => { this.route = 'settings'; });
+          .onClick((): void => { void this.openSettings(); });
       }.width('100%').padding({ left: 24, right: 22, bottom: 16 });
+      Row({ space: 8 }) {
+        TextInput({ placeholder: '搜索书名或作者', text: this.shelfQuery })
+          .fontSize(14).backgroundColor('#F2F3ED').borderRadius(13).layoutWeight(1)
+          .onChange((value: string): void => { this.changeShelfQuery(value); });
+        Button(this.shelfSortLabel()).fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4')
+          .borderRadius(13).onClick((): void => { this.cycleShelfSort(); });
+        Button(this.shelfStatusLabel()).fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4')
+          .borderRadius(13).onClick((): void => { this.cycleShelfStatus(); });
+      }.width('100%').padding({ left: 20, right: 20, bottom: 10 });
+      Row({ space: 8 }) {
+        Button(this.shelfSettings.format === 'all' ? '全部格式 ✓' : '全部格式').fontSize(11)
+          .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+          .onClick((): void => { this.updateShelf(this.shelfSettings.sort, 'all', this.shelfSettings.status); });
+        Button(this.shelfSettings.format === 'txt' ? 'TXT ✓' : 'TXT').fontSize(11)
+          .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+          .onClick((): void => { this.updateShelf(this.shelfSettings.sort, 'txt', this.shelfSettings.status); });
+        Button(this.shelfSettings.format === 'epub' ? 'EPUB ✓' : 'EPUB').fontSize(11)
+          .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+          .onClick((): void => { this.updateShelf(this.shelfSettings.sort, 'epub', this.shelfSettings.status); });
+        Text(this.shelfBooks.length.toString() + ' 本').fontSize(12).fontColor('#7A887F').layoutWeight(1).textAlign(TextAlign.End);
+      }.width('100%').padding({ left: 22, right: 22, bottom: 10 });
       if (this.isLoading) {
         Column({ space: 12 }) {
           LoadingProgress().color('#315D53').width(38).height(38);
@@ -819,9 +1168,16 @@ struct Index {
           Button('选择本地书籍').fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(18)
             .onClick((): void => { this.pickAndImport(); });
         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).padding(28);
+      } else if (this.shelfBooks.length === 0) {
+        Column({ space: 12 }) {
+          Text('没有匹配的书籍').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#35473E');
+          Text('试试清空搜索词或切换格式、进度筛选。').fontSize(13).fontColor('#819087');
+          Button('清除筛选').fontSize(13).fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(16)
+            .onClick((): void => { this.shelfQuery = ''; void this.updateShelf(this.shelfSettings.sort, 'all', 'all'); });
+        }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
       } else {
         List({ space: 12 }) {
-          ForEach(this.books, (book: Book) => {
+          ForEach(this.visibleShelf(), (book: Book) => {
             ListItem() {
               Row({ space: 15 }) {
                 Column() {
@@ -844,7 +1200,7 @@ struct Index {
                     Text(this.formatSize(book.size)).fontSize(11).fontColor('#A0A9A0');
                     Blank();
                     Button('移除').fontSize(11).fontColor('#8A766A').backgroundColor('#F1ECE4')
-                      .borderRadius(12).onClick((): void => { this.removeBook(book); });
+                      .borderRadius(12).onClick((): void => { this.requestRemoveBook(book); });
                     Button(book.progress > 0 ? '继续阅读' : '开始阅读').fontSize(12).fontColor('#FFFFFF')
                       .backgroundColor('#315D53').borderRadius(13).onClick((): void => { this.openBook(book); });
                   }.width('100%');
@@ -857,6 +1213,21 @@ struct Index {
         }
         .width('100%').layoutWeight(1).padding({ left: 18, right: 18, bottom: 18 })
         .backgroundColor(this.themeBackground()).divider({ strokeWidth: 0, color: '#00000000', startMargin: 0, endMargin: 0 });
+        if (this.shelfBooks.length > 50) {
+          Row({ space: 12 }) {
+            Button('上一页').fontSize(12).enabled(this.shelfPageIndex > 0)
+              .onClick((): void => { this.shelfPageIndex--; });
+            Text((this.shelfPageIndex + 1).toString() + ' / ' + Math.ceil(this.shelfBooks.length / 50).toString())
+              .fontSize(12).fontColor('#65776D').layoutWeight(1).textAlign(TextAlign.Center);
+            Button('下一页').fontSize(12).enabled((this.shelfPageIndex + 1) * 50 < this.shelfBooks.length)
+              .onClick((): void => { this.shelfPageIndex++; });
+          }.width('100%').padding({ left: 22, right: 22, bottom: 10 });
+        }
+      }
+      if (this.importingBooks) {
+        Button(this.importCancelRequested ? '当前书籍完成后停止' : '停止后续导入').fontSize(13)
+          .fontColor('#315D53').backgroundColor('#E5ECE4').enabled(!this.importCancelRequested)
+          .onClick((): void => { this.importCancelRequested = true; });
       }
       if (this.statusText.length > 0 && this.route === 'shelf') {
         Text(this.statusText).fontSize(13).fontColor('#728078').padding({ left: 22, right: 22, bottom: 12 });
@@ -879,6 +1250,8 @@ struct Index {
         }.alignItems(HorizontalAlign.Start).layoutWeight(1);
         Button('目录').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
           .borderRadius(15).onClick((): void => { this.setReaderPanel('toc'); });
+        Button('搜索').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
+          .borderRadius(15).onClick((): void => { this.setReaderPanel('search'); });
         Button('书签').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
           .borderRadius(15).onClick((): void => { this.setReaderPanel('bookmarks'); });
       }.width('100%').padding({ left: 8, right: 12, top: 12, bottom: 8 });
@@ -935,6 +1308,8 @@ struct Index {
           this.bookmarkPanel();
         } else if (this.panel === 'settings') {
           this.readerSettingsPanel();
+        } else if (this.panel === 'search') {
+          this.searchPanel();
         }
       }.width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
       Row({ space: 9 }) {
@@ -958,6 +1333,61 @@ struct Index {
       }.width('100%').padding({ left: 14, right: 14, top: 8, bottom: 16 });
     }
     .width('100%').height('100%').backgroundColor(this.themeBackground());
+  }
+
+  @Builder
+  private searchPanel() {
+    Column({ space: 10 }) {
+      Row({ space: 8 }) {
+        Text('搜索正文').fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
+        Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
+          .onClick((): void => { this.cancelSearch(); this.panel = ''; });
+      }.width('100%');
+      Row({ space: 8 }) {
+        TextInput({ placeholder: '输入关键词', text: this.searchQuery })
+          .fontSize(15).backgroundColor('#F2F3ED').borderRadius(12).layoutWeight(1)
+          .onChange((value: string): void => { this.searchQuery = value.substring(0, 100); })
+          .onSubmit((): void => { void this.startSearch(); });
+        Button(this.searchRunning ? '停止' : '搜索').fontSize(13).fontColor('#FFFFFF')
+          .backgroundColor('#315D53').borderRadius(14)
+          .onClick((): void => { if (this.searchRunning) this.cancelSearch(); else void this.startSearch(); });
+      }.width('100%');
+      if (this.searchStatus.length > 0) {
+        Text(this.searchStatus).fontSize(12).fontColor('#728078').width('100%');
+      }
+      if (this.searchResults.length === 0 && !this.searchRunning) {
+        Column({ space: 8 }) {
+          Text(this.searchProgressLabel()).fontSize(15).fontColor('#65776D');
+          Text('搜索结果只保存在当前阅读会话，不会上传书籍内容。').fontSize(12).fontColor('#8A978F');
+        }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+      } else {
+        List({ space: 5 }) {
+          ForEach(this.searchPageItems(), (item: ReaderSearchResult) => {
+            ListItem() {
+              Column({ space: 5 }) {
+                Text(item.label || '正文命中').fontSize(13).fontWeight(FontWeight.Medium).fontColor('#34483E')
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+                Text(item.excerpt).fontSize(13).fontColor('#65776D').maxLines(3)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+              }.alignItems(HorizontalAlign.Start).width('100%').padding(12)
+                .backgroundColor('#F6F5EF').borderRadius(14)
+                .onClick((): void => { void this.jumpToSearch(item); });
+            }
+          }, (item: ReaderSearchResult, position: number): string => item.cfi + ':' + position.toString());
+        }.width('100%').layoutWeight(1).padding({ left: 2, right: 2, bottom: 4 });
+        if (this.searchResults.length > 20) {
+          Row({ space: 12 }) {
+            Button('上一页').fontSize(12).enabled(this.searchPage > 0)
+              .onClick((): void => { this.searchPage--; });
+            Text((this.searchPage + 1).toString() + ' / ' + Math.ceil(this.searchResults.length / 20).toString())
+              .fontSize(12).fontColor('#65776D').layoutWeight(1).textAlign(TextAlign.Center);
+            Button('下一页').fontSize(12).enabled((this.searchPage + 1) * 20 < this.searchResults.length)
+              .onClick((): void => { this.searchPage++; });
+          }.width('100%');
+        }
+      }
+    }.width('90%').height('78%').position({ x: '5%', y: '10%' }).padding(16).backgroundColor('#FFFEFA')
+      .borderRadius(22).shadow({ radius: 28, color: '#30000000', offsetY: 8 });
   }
 
   @Builder
@@ -1083,9 +1513,36 @@ struct Index {
       Row() {
         Button('‹').fontSize(27).fontColor('#273A32').backgroundColor('#00000000')
           .onClick((): void => { this.route = 'shelf'; });
-        Text('阅读设置').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#273A32').margin({ left: 10 });
+        Text('阅读设置与统计').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#273A32').margin({ left: 10 });
       }.width('100%').padding({ left: 12, top: 22, bottom: 18 });
+      Scroll() {
       Column({ space: 20 }) {
+        Column({ space: 12 }) {
+          Text('阅读统计').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#2D4238');
+          Row({ space: 16 }) {
+            Column({ space: 5 }) {
+              Text('今日阅读').fontSize(12).fontColor('#718077');
+              Text(this.formatReadingTime(this.readingStats.todaySeconds)).fontSize(17).fontWeight(FontWeight.Medium)
+                .fontColor('#315D53');
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+            Column({ space: 5 }) {
+              Text('累计阅读').fontSize(12).fontColor('#718077');
+              Text(this.formatReadingTime(this.readingStats.totalSeconds)).fontSize(17).fontWeight(FontWeight.Medium)
+                .fontColor('#315D53');
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+          }.width('100%');
+          Text('已记录 ' + this.readingStats.sessionCount.toString() + ' 次阅读').fontSize(12).fontColor('#718077');
+          Text('最近七天').fontSize(14).fontWeight(FontWeight.Medium).fontColor('#40534A');
+          ForEach(this.readingStats.days, (day: ReadingDay) => {
+            Row() {
+              Text(day.date.substring(5).replace('-', '/')).fontSize(12).fontColor('#718077');
+              Blank();
+              Text(this.formatReadingTime(day.seconds)).fontSize(12).fontColor('#40534A');
+            }.width('100%');
+          }, (day: ReadingDay): string => day.date);
+          Text('仅记录本机前台已打开正文的时间；切到后台或加载失败时暂停。').fontSize(12)
+            .lineHeight(20).fontColor('#76847B').width('100%');
+        }.alignItems(HorizontalAlign.Start).width('100%');
         Column({ space: 12 }) {
           Text('字号').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#2D4238');
           Row({ space: 14 }) {
@@ -1131,7 +1588,7 @@ struct Index {
         }.alignItems(HorizontalAlign.Start).width('100%');
       }
       .padding(22).width('100%').alignItems(HorizontalAlign.Start).backgroundColor('#FFFEFA').borderRadius(20);
-      Blank();
+      }.width('100%').layoutWeight(1).align(Alignment.Top);
     }
     .width('100%').height('100%').padding({ left: 18, right: 18, bottom: 18 }).backgroundColor('#F6F4ED');
   }

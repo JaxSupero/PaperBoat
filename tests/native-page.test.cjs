@@ -39,6 +39,9 @@ new Function('module', 'exports', transpile(fs.readFileSync(modelPath, 'utf8'), 
 const assetsPath = path.join(sourceRoot, 'data/ReaderWebAssets.ets');
 const assetsModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(assetsPath, 'utf8'), assetsPath))(assetsModule, assetsModule.exports);
+const shelfPath = path.join(sourceRoot, 'data/ShelfLibrary.ets');
+const shelfModule = { exports: {} };
+new Function('module', 'exports', transpile(fs.readFileSync(shelfPath, 'utf8'), shelfPath))(shelfModule, shelfModule.exports);
 const clone = value => JSON.parse(JSON.stringify(value));
 const turn = () => new Promise(resolve => setImmediate(resolve));
 function deferred() {
@@ -60,6 +63,23 @@ function tocFixture(count) {
 function eventFor(page, type, data = {}) {
   return { version: 1, type, bookId: page.activeBook.id, sessionId: page.activeSessionId, ...data };
 }
+function searchHit(index = 0) {
+  return { label: '章节 ' + index, excerpt: '正文命中 ' + index, cfi: 'epubcfi(/6/2!/4/2/1:' + index + ')' };
+}
+function searchEvent(page, data = {}) {
+  return eventFor(page, 'searchResults', { requestId: page.searchRequestId, results: [],
+    offset: 0, scanned: 0, total: 12, done: false, truncated: false, ...data });
+}
+async function startPageSearch(h, query = 'needle') {
+  h.page.searchQuery = query;
+  h.page.panel = 'search';
+  await h.page.startSearch();
+  return h.commands.filter(command => command.type === 'search').at(-1);
+}
+async function postSearch(h, data = {}) {
+  h.page.bridge.postMessage(JSON.stringify(searchEvent(h.page, data)));
+  await turn();
+}
 
 function createHarness() {
   const calls = [];
@@ -68,9 +88,38 @@ function createHarness() {
   const persistedTocs = [];
   const toasts = [];
   const timers = new Map();
-  const hooks = { ready: false, onRefresh: null };
+  const savedShelfSettings = [];
+  const importedUris = [];
+  const removedBooks = [];
+  const hooks = { ready: false, onRefresh: null, books: [] };
   let timerNumber = 0;
+  let now = 0;
   const store = {
+    async loadSettings() { return clone(modelModule.exports.defaultReaderSettings()); },
+    async loadReadingStats() {
+      calls.push(['loadReadingStats']);
+      if (hooks.loadReadingStats) return hooks.loadReadingStats();
+      return clone(hooks.readingStats ?? modelModule.exports.defaultReadingStats());
+    },
+    async loadShelfSettings() { return clone(hooks.shelfSettings ?? shelfModule.exports.defaultShelfSettings()); },
+    async saveShelfSettings(value) {
+      savedShelfSettings.push(clone(value));
+      if (hooks.saveShelfSettings) await hooks.saveShelfSettings(value);
+      hooks.shelfSettings = clone(value);
+    },
+    async importUri(uri) {
+      importedUris.push(uri);
+      calls.push(['importUri', uri]);
+      const book = hooks.importUri ? await hooks.importUri(uri) : bookFixture('import-' + importedUris.length, 'txt');
+      if (book) hooks.books.push(book);
+      return book;
+    },
+    async removeBook(bookId) {
+      removedBooks.push(bookId);
+      calls.push(['removeBook', bookId]);
+      if (hooks.removeBook) await hooks.removeBook(bookId);
+      hooks.books = hooks.books.filter(book => book.id !== bookId);
+    },
     async hasBookFile() { return true; },
     async getTxtManifest(bookId) {
       return hooks.manifest ? hooks.manifest(bookId) : { title: '测试文本', chapters: [{ index: 0, title: '第一章', href: 'txt:0' }] };
@@ -79,7 +128,7 @@ function createHarness() {
       return hooks.chunk ? hooks.chunk(...args) : { base64: Buffer.alloc(128).toString('base64'), length: 128 };
     },
     async readTxtChapter(...args) { return hooks.chapter ? hooks.chapter(...args) : '第一章\n正文'; },
-    async listBooks() { calls.push(['listBooks']); return []; },
+    async listBooks() { calls.push(['listBooks']); return hooks.listBooks ? hooks.listBooks() : hooks.books.slice(); },
     async replaceChapters(bookId, chapters) { persistedTocs.push({ bookId, chapters: clone(chapters) }); },
     async addBookmark(...args) {
       calls.push(['addBookmark', ...args]);
@@ -95,7 +144,10 @@ function createHarness() {
   };
   const runtime = {
     store,
+    async init(context) { calls.push(['init', context]); },
     remember(...args) { calls.push(['remember', ...args]); },
+    startReading(sessionId) { calls.push(['startReading', sessionId]); },
+    stopReading() { calls.push(['stopReading']); },
     async flush() { calls.push(['flush']); if (hooks.flush) await hooks.flush(); }
   };
   class HostWebviewController {
@@ -122,10 +174,14 @@ function createHarness() {
   const kits = {
     '@kit.AbilityKit': {},
     '@kit.ArkTS': { util: { generateRandomUUID() { return crypto.randomUUID(); } } },
-    '@kit.CoreFileKit': { picker: {} },
+    '@kit.CoreFileKit': { picker: { DocumentViewPicker: class {
+      constructor(context) { calls.push(['picker', context]); }
+      async select(options) { calls.push(['select', clone(options)]); return hooks.select ? hooks.select(options) : []; }
+    } } },
     '@kit.ArkWeb': { webview: { WebviewController: HostWebviewController } },
     '@kit.ArkUI': { promptAction: { showToast(value) { toasts.push(clone(value)); calls.push(['toast']); } } },
     '../model/ReaderModels': modelModule.exports,
+    '../data/ShelfLibrary': shelfModule.exports,
     '../data/ReaderStore': {},
     '../data/ReaderRuntime': { readerRuntime: runtime },
     '../data/ReaderWebAssets': assetsModule.exports
@@ -137,7 +193,7 @@ function createHarness() {
   };
   new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'getContext', pageOutput)(
     localRequire, module, module.exports,
-    (callback, delay) => { const id = ++timerNumber; timers.set(id, { callback, delay }); return id; },
+    (callback, delay) => { const id = ++timerNumber; timers.set(id, { callback, delay, due: now + delay }); return id; },
     id => timers.delete(id),
     () => ({})
   );
@@ -146,6 +202,21 @@ function createHarness() {
     assert.equal(typeof page[name], 'function', 'execute actual page method ' + name);
   }
   return { page, runtime, calls, commands, savedBookmarks, persistedTocs, toasts, timers, hooks,
+    savedShelfSettings, importedUris, removedBooks,
+    async advance(milliseconds) {
+      const target = now + milliseconds;
+      for (;;) {
+        const next = [...timers.entries()].filter(([, timer]) => timer.due <= target)
+          .sort((left, right) => left[1].due - right[1].due || left[0] - right[0])[0];
+        if (!next) break;
+        const [id, timer] = next;
+        now = timer.due;
+        timers.delete(id);
+        timer.callback();
+        await turn();
+      }
+      now = target;
+    },
     async openReadyBook(book) {
       await page.openBook(book);
       hooks.ready = true;
@@ -167,6 +238,599 @@ function createHarness() {
     expireTimers() { return this.fireTimers(8000); }
   };
 }
+
+test('search starts with scoped commands, replaces a query and ignores old request/session/book events', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  const first = await startPageSearch(h, '  first needle  ');
+  assert.equal(first.query, 'first needle');
+  assert.equal(first.bookId, h.page.activeBook.id);
+  assert.equal(first.sessionId, h.page.activeSessionId);
+  assert.equal(h.page.searchRunning, true);
+  assert.equal([...h.timers.values()].filter(timer => timer.delay === 30000).length, 1);
+  await postSearch(h, { results: [searchHit()], scanned: 1 });
+  const obsolete = searchEvent(h.page, { offset: 1, scanned: 2, results: [searchHit(1)], done: true });
+  const second = await startPageSearch(h, 'second');
+  assert.notEqual(second.requestId, first.requestId);
+  assert.deepEqual(h.commands.slice(-2).map(command => command.type), ['searchCancel', 'search']);
+  assert.equal(h.commands.at(-2).requestId, first.requestId);
+  assert.deepEqual(h.page.searchResults, []);
+  const timer = h.page.searchDeadlineTimer;
+  for (const event of [obsolete,
+    searchEvent(h.page, { sessionId: 'expired', results: [searchHit()] }),
+    searchEvent(h.page, { bookId: 'different-book', results: [searchHit()] })]) {
+    h.page.bridge.postMessage(JSON.stringify(event));
+  }
+  await turn();
+  assert.deepEqual(h.page.searchResults, []);
+  assert.equal(h.page.searchDeadlineTimer, timer, 'obsolete messages cannot extend or cancel the active deadline');
+  assert.equal(h.page.searchRunning, true);
+  await postSearch(h, { results: [searchHit(2)], scanned: 12, done: true });
+  assert.deepEqual(h.page.searchResults, [searchHit(2)]);
+  assert.equal(h.page.searchRunning, false);
+  assert.equal(h.timers.size, 0);
+});
+
+test('actual bridge accepts contiguous 20-result batches up to 200 and paginates every result', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  await startPageSearch(h);
+  const expected = Array.from({ length: 200 }, (_, index) => searchHit(index));
+  for (let offset = 0; offset < expected.length; offset += 20) {
+    await postSearch(h, { offset, results: expected.slice(offset, offset + 20), scanned: offset / 20,
+      done: offset === 180, truncated: offset === 180 });
+    assert.equal(h.page.searchResults.length, offset + 20);
+  }
+  assert.deepEqual(h.page.searchResults, expected);
+  const pages = [];
+  for (let index = 0; index < 10; index++) {
+    h.page.searchPage = index;
+    const visible = h.page.searchPageItems();
+    assert.equal(visible.length, 20);
+    pages.push(...visible);
+  }
+  assert.deepEqual(pages, expected);
+  assert.equal(h.page.searchRunning, false);
+  assert.equal(h.page.searchRequestId, '');
+  assert.equal(h.page.searchTruncated, true);
+  assert.match(h.page.searchStatus, /200.*部分/);
+  assert.equal(h.timers.size, 0);
+});
+
+test('empty heartbeats and partial batches use result offsets rather than batch numbers', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  await startPageSearch(h);
+  await postSearch(h, { results: [searchHit(0), searchHit(1), searchHit(2)], scanned: 0 });
+  await postSearch(h, { offset: 3, scanned: 1 });
+  await postSearch(h, { offset: 3, results: [searchHit(3)], scanned: 12, done: true });
+  assert.deepEqual(h.page.searchResults, [0, 1, 2, 3].map(searchHit));
+  assert.equal(h.page.searchReceived, 4);
+  assert.equal(h.page.searchScanned, 12);
+  assert.equal(h.page.searchTruncated, false);
+  assert.match(h.page.searchStatus, /4/);
+});
+
+test('search rejects malformed batches at the actual bridge without unhandled field errors', async t => {
+  const malformed = [
+    ['out-of-order offset', { offset: 1 }], ['fractional offset', { offset: 0.5 }],
+    ['non-array results', { results: { length: 0 } }],
+    ['21 results', { results: Array.from({ length: 21 }, (_, index) => searchHit(index)) }],
+    ['negative total', { total: -1 }], ['too many sections', { total: 20001 }], ['fractional total', { total: 1.5 }],
+    ['negative scanned', { scanned: -1 }], ['scanned beyond total', { scanned: 13 }], ['fractional scanned', { scanned: 0.5 }],
+    ['missing done', { done: undefined }], ['non-boolean done', { done: 'false' }],
+    ['missing truncated', { truncated: undefined }], ['non-boolean truncated', { truncated: 0 }],
+    ['null result', { results: [null] }], ['missing label', { results: [{ excerpt: 'hit', cfi: searchHit().cfi }] }],
+    ['non-string label', { results: [{ ...searchHit(), label: 7 }] }],
+    ['non-string excerpt', { results: [{ ...searchHit(), excerpt: 7 }] }],
+    ['non-string CFI', { results: [{ ...searchHit(), cfi: 7 }] }],
+    ['oversized label', { results: [{ ...searchHit(), label: 'x'.repeat(513) }] }],
+    ['empty excerpt', { results: [{ ...searchHit(), excerpt: '' }] }],
+    ['oversized excerpt', { results: [{ ...searchHit(), excerpt: 'x'.repeat(241) }] }],
+    ['non-CFI target', { results: [{ ...searchHit(), cfi: '#wrong-target' }] }],
+    ['oversized CFI', { results: [{ ...searchHit(), cfi: 'epubcfi(' + 'x'.repeat(16384) + ')' }] }]
+  ];
+  for (const [label, changes] of malformed) await t.test(label, async () => {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture());
+    const command = await startPageSearch(h);
+    await postSearch(h, changes);
+    assert.equal(h.page.searchRunning, false);
+    assert.deepEqual(h.page.searchResults, []);
+    assert.match(h.page.searchStatus, /批次无效|进度数据无效/);
+    assert.ok(h.commands.some(item => item.type === 'searchCancel' && item.requestId === command.requestId));
+    assert.equal(h.timers.size, 0);
+  });
+});
+
+test('search rejects a changing total, decreasing progress and more than 200 cumulative results', async () => {
+  for (const kind of ['changed-total', 'decreasing-progress', 'overflow']) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture());
+    await startPageSearch(h);
+    if (kind === 'overflow') {
+      for (let offset = 0; offset < 200; offset += 20) {
+        await postSearch(h, { offset, results: Array.from({ length: 20 }, (_, index) => searchHit(offset + index)), scanned: 1 });
+      }
+      await postSearch(h, { offset: 200, results: [searchHit(200)], scanned: 2 });
+    } else {
+      await postSearch(h, { results: [searchHit()], scanned: 3 });
+      await postSearch(h, { offset: 1, total: kind === 'changed-total' ? 13 : 12,
+        scanned: kind === 'decreasing-progress' ? 2 : 3 });
+    }
+    assert.equal(h.page.searchRunning, false, kind);
+    assert.deepEqual(h.page.searchResults, [], kind);
+    assert.match(h.page.searchStatus, /无效/, kind);
+    assert.equal(h.timers.size, 0, kind);
+  }
+});
+
+test('terminal search state rejects late batches, and truncated zero results never claim full-book absence', async () => {
+  for (const truncated of [false, true]) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture());
+    const command = await startPageSearch(h);
+    await postSearch(h, { scanned: truncated ? 2 : 12, done: true, truncated });
+    const status = h.page.searchStatus;
+    assert.equal(h.page.searchRunning, false);
+    assert.equal(h.page.searchTruncated, truncated);
+    assert.equal(h.timers.size, 0);
+    if (truncated) {
+      assert.match(status, /部分/);
+      assert.doesNotMatch(status, /没有找到匹配内容/);
+    } else assert.match(status, /没有找到匹配内容/);
+    await postSearch(h, { requestId: command.requestId, results: [searchHit()], scanned: 12, done: true });
+    assert.deepEqual(h.page.searchResults, []);
+    assert.equal(h.page.searchStatus, status);
+    assert.equal(h.timers.size, 0);
+  }
+});
+
+test('search heartbeats renew a 30-second inactivity deadline, while stale traffic does not', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  const command = await startPageSearch(h);
+  await h.advance(29000);
+  await postSearch(h, { scanned: 0 });
+  await h.advance(29000);
+  assert.equal(h.page.searchRunning, true, 'a valid heartbeat keeps a long scan alive past the original deadline');
+  await postSearch(h, { requestId: 'old-query', scanned: 0 });
+  await h.advance(999);
+  assert.equal(h.page.searchRunning, true);
+  await h.advance(1);
+  assert.equal(h.page.searchRunning, false);
+  assert.match(h.page.searchStatus, /超时/);
+  assert.ok(h.commands.some(item => item.type === 'searchCancel' && item.requestId === command.requestId));
+  assert.equal(h.timers.size, 0);
+});
+
+test('cancel, switching panels and clicking search again stop work and reject late events', async () => {
+  for (const action of ['cancel', 'toc', 'bookmarks', 'toggle-search']) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture());
+    const command = await startPageSearch(h);
+    await postSearch(h, { results: [searchHit()], scanned: 1 });
+    if (action === 'cancel') h.page.cancelSearch();
+    else await h.page.setReaderPanel(action === 'toggle-search' ? 'search' : action);
+    assert.equal(h.page.searchRunning, false, action);
+    assert.equal(h.page.searchRequestId, '', action);
+    assert.equal(h.page.searchTruncated, true, action);
+    assert.equal(h.timers.size, 0, action);
+    assert.ok(h.commands.some(item => item.type === 'searchCancel' && item.requestId === command.requestId), action);
+    if (action === 'toggle-search') assert.equal(h.page.panel, '');
+    await postSearch(h, { requestId: command.requestId, offset: 1, results: [searchHit(1)], scanned: 12, done: true });
+    assert.deepEqual(h.page.searchResults, [searchHit()], action);
+  }
+});
+
+test('search error preserves valid results from its final batch and failure/retry clears its session', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  const oldSession = h.page.activeSessionId;
+  const command = await startPageSearch(h);
+  await postSearch(h, { results: [searchHit()], scanned: 1, done: true, error: 'chapter unavailable' });
+  assert.deepEqual(h.page.searchResults, [searchHit()]);
+  assert.equal(h.page.searchRunning, false);
+  assert.match(h.page.searchStatus, /未完成.*chapter unavailable/);
+  assert.equal(h.timers.size, 0);
+  await startPageSearch(h, 'retry query');
+  h.page.failReader('renderer exited');
+  assert.equal(h.page.searchRunning, false);
+  assert.equal(h.page.searchRequestId, '');
+  assert.equal(h.timers.size, 0);
+  await h.page.retryReader();
+  assert.notEqual(h.page.activeSessionId, oldSession);
+  assert.equal(h.page.searchQuery, '');
+  assert.equal(h.page.searchedQuery, '');
+  assert.deepEqual(h.page.searchResults, []);
+  assert.equal(h.page.searchTruncated, false);
+  assert.equal(h.page.searchStatus, '');
+  await postSearch(h, { sessionId: oldSession, requestId: command.requestId, results: [searchHit(9)], done: true });
+  assert.deepEqual(h.page.searchResults, []);
+  assert.equal(h.page.searchStatus, '');
+  assert.equal(h.page.searchRunning, false);
+});
+
+test('search waits for a usable reader and rejected or failed transport leaves no timer', async () => {
+  for (const blocked of ['loading', 'failed', 'closing', 'not-ready', 'empty-query']) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture());
+    if (blocked === 'loading') h.page.readerLoading = true;
+    if (blocked === 'failed') h.page.readerError = 'failed reader';
+    if (blocked === 'closing') h.page.closingReader = true;
+    if (blocked === 'not-ready') h.page.engineReady = false;
+    await startPageSearch(h, blocked === 'empty-query' ? ' \t ' : 'needle');
+    assert.equal(h.commands.some(command => command.type === 'search'), false, blocked);
+    assert.equal(h.page.searchRunning, false, blocked);
+    assert.equal(h.timers.size, 0, blocked);
+  }
+  for (const broken of ['rejected', 'throw']) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture());
+    h.hooks.command = command => {
+      if (command.type !== 'search') return 'accepted';
+      if (broken === 'throw') throw new Error('transport disconnected');
+      return 'stale';
+    };
+    await startPageSearch(h);
+    assert.equal(h.page.searchRunning, false);
+    assert.equal(h.page.searchRequestId, '');
+    assert.match(h.page.searchStatus, broken === 'throw' ? /transport disconnected/ : /未被.*接受/);
+    assert.equal(h.timers.size, 0);
+  }
+});
+
+test('selecting a search hit cancels the scanner and sends its exact scoped CFI', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  const command = await startPageSearch(h);
+  const result = searchHit(87);
+  await postSearch(h, { results: [result], scanned: 1 });
+  await h.page.jumpToSearch(h.page.searchResults[0]);
+  assert.deepEqual(h.commands.slice(-2).map(item => item.type), ['searchCancel', 'go']);
+  assert.equal(h.commands.at(-2).requestId, command.requestId);
+  assert.deepEqual(h.commands.at(-1), { type: 'go', bookId: h.page.activeBook.id,
+    sessionId: h.page.activeSessionId, target: result.cfi });
+  assert.equal(h.page.panel, '');
+  assert.equal(h.page.searchRunning, false);
+  assert.equal(h.timers.size, 0);
+});
+
+test('closing a searching reader cancels before snapshot and reopening rejects the old completed batch', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture());
+  const command = await startPageSearch(h);
+  const obsolete = searchEvent(h.page, { results: [searchHit()], scanned: 12, done: true });
+  const closing = h.page.closeReader();
+  const snapshot = h.commands.find(item => item.type === 'snapshot');
+  assert.ok(snapshot);
+  const cancelPosition = h.commands.findIndex(item => item.type === 'searchCancel' && item.requestId === command.requestId);
+  assert.ok(cancelPosition >= 0 && cancelPosition < h.commands.indexOf(snapshot));
+  await h.page.handleReaderEvent(eventFor(h.page, 'snapshot', { requestId: snapshot.requestId,
+    location: h.page.activeBook.location, fraction: h.page.activeBook.progress }));
+  await closing;
+  assert.equal(h.page.searchRunning, false);
+  assert.equal(h.timers.size, 0);
+  await h.openReadyBook(bookFixture());
+  await startPageSearch(h, 'new session');
+  h.page.bridge.postMessage(JSON.stringify(obsolete));
+  await turn();
+  assert.deepEqual(h.page.searchResults, []);
+  assert.equal(h.page.searchRunning, true);
+});
+
+test('cancelled chapter read failure does not show a stale native notice', async () => {
+  for (const response of ['stale', 'accepted']) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture('chapter-errors', 'txt'));
+    const gate = deferred();
+    h.hooks.chapter = () => gate.promise;
+    h.hooks.command = command => command.type === 'chapter' ? response : 'accepted';
+    await startPageSearch(h);
+    const pending = h.page.handleReaderEvent(eventFor(h.page, 'chapterRequest', { index: 1, requestId: 'pending-chapter' }));
+    h.page.cancelSearch();
+    gate.reject(new Error('late chapter read failed'));
+    await pending;
+    const reply = h.commands.find(item => item.type === 'chapter');
+    assert.equal(reply.requestId, 'pending-chapter');
+    assert.equal(reply.sessionId, h.page.activeSessionId);
+    if (response === 'stale') assert.equal(h.page.noticeText, '');
+    else assert.match(h.page.noticeText, /late chapter read failed/);
+  }
+});
+
+test('real shelf derivation searches titles/authors, combines filters and never changes persisted book order', async () => {
+  const h = createHarness();
+  const books = [
+    { ...bookFixture('c', 'epub'), title: 'Cedar', author: 'Alice', createdAt: 20, lastReadAt: 30, progress: 0.4 },
+    { ...bookFixture('b', 'txt'), title: 'Birch', author: 'BOB', createdAt: 40, lastReadAt: 0, progress: 0, location: '' },
+    { ...bookFixture('a', 'epub'), title: 'Apple', author: 'Alice', createdAt: 10, lastReadAt: 15, progress: 0.999 },
+    { ...bookFixture('d', 'txt'), title: 'Dune', author: 'Dana', createdAt: 30, lastReadAt: 30, progress: 0.2 }
+  ];
+  const unchanged = clone(books);
+  for (const book of books) Object.freeze(book);
+  Object.freeze(books);
+  h.hooks.books = books;
+  await h.page.reloadBooks();
+  assert.deepEqual(h.page.books, unchanged, 'initial shelf derivation preserves the page source order');
+  Object.freeze(h.page.books);
+  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['d', 'c', 'a', 'b']);
+  h.page.changeShelfQuery('  ALICE  ');
+  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['c', 'a']);
+  h.page.changeShelfQuery(' BIRCH ');
+  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['b']);
+  h.page.changeShelfQuery('bob');
+  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['b']);
+  h.page.changeShelfQuery('');
+  for (const [format, status, expected] of [
+    ['txt', 'all', ['d', 'b']], ['epub', 'reading', ['c']],
+    ['all', 'unread', ['b']], ['all', 'finished', ['a']], ['txt', 'finished', []]
+  ]) {
+    await h.page.updateShelf('recent', format, status);
+    assert.deepEqual(h.page.shelfBooks.map(book => book.id), expected, format + '/' + status);
+  }
+  for (const [sort, expected] of [
+    ['recent', ['d', 'c', 'a', 'b']], ['imported', ['b', 'd', 'c', 'a']],
+    ['title', ['a', 'b', 'c', 'd']], ['progress', ['a', 'c', 'd', 'b']]
+  ]) {
+    await h.page.updateShelf(sort, 'all', 'all');
+    assert.deepEqual(h.page.shelfBooks.map(book => book.id), expected, sort);
+  }
+  assert.deepEqual(books, unchanged, 'sorting and filtering preserve source records and order');
+  assert.deepEqual(h.page.books, unchanged, 'all view changes preserve the page source array');
+  assert.deepEqual(h.savedShelfSettings.at(-1), { sort: 'progress', format: 'all', status: 'all' });
+});
+
+test('shelf pagination exposes 50 books per page and refresh/query/filter reset to the first page', async () => {
+  const h = createHarness();
+  h.hooks.books = Array.from({ length: 123 }, (_, index) => ({
+    ...bookFixture('paged-' + index), title: 'Book ' + index.toString().padStart(3, '0'),
+    createdAt: index, lastReadAt: index
+  }));
+  await h.page.reloadBooks();
+  const expected = h.page.shelfBooks.slice();
+  const actual = [];
+  for (let index = 0; index < 3; index++) {
+    h.page.shelfPageIndex = index;
+    const visible = h.page.visibleShelf();
+    assert.equal(visible.length, index === 2 ? 23 : 50);
+    actual.push(...visible);
+  }
+  assert.deepEqual(actual, expected);
+  h.page.changeShelfQuery('book 12');
+  assert.equal(h.page.shelfPageIndex, 0);
+  assert.deepEqual(h.page.visibleShelf().map(book => book.title), ['Book 122', 'Book 121', 'Book 120']);
+  h.page.shelfPageIndex = 2;
+  await h.page.updateShelf('title', 'all', 'all');
+  assert.equal(h.page.shelfPageIndex, 0);
+  h.page.changeShelfQuery('');
+  h.page.shelfPageIndex = 2;
+  await h.page.reloadBooks();
+  assert.equal(h.page.shelfPageIndex, 0);
+});
+
+test('page initialization loads persisted shelf settings through the real module and update failures remain visible', async () => {
+  const h = createHarness();
+  h.page.context = {};
+  h.hooks.shelfSettings = { sort: 'title', format: 'txt', status: 'unread' };
+  h.hooks.books = [
+    { ...bookFixture('z', 'txt'), title: 'Zebra', location: '', progress: 0 },
+    { ...bookFixture('a', 'txt'), title: 'Apple', location: '', progress: 0 },
+    { ...bookFixture('other'), title: 'Other' }
+  ];
+  await h.page.loadApplication();
+  assert.equal(h.page.isLoading, false);
+  assert.deepEqual(h.page.shelfSettings, h.hooks.shelfSettings);
+  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['a', 'z']);
+  h.hooks.saveShelfSettings = () => { throw new Error('preference unavailable'); };
+  await h.page.updateShelf('recent', 'epub', 'all');
+  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['other']);
+  assert.match(h.page.noticeText, /书架偏好保存失败.*preference unavailable/);
+});
+
+test('settings waits for runtime persistence before loading statistics and reports load failures', async () => {
+  const h = createHarness();
+  h.page.context = {};
+  await h.page.loadApplication();
+  const gate = deferred();
+  const stats = { totalSeconds: 3721, todaySeconds: 61, sessionCount: 3, lastReadAt: 100,
+    days: [{ date: '2026-12-10', seconds: 61 }] };
+  h.hooks.flush = () => gate.promise;
+  h.hooks.readingStats = stats;
+  const pending = h.page.openSettings();
+  assert.equal(h.page.route, 'settings');
+  assert.equal(h.calls.filter(call => call[0] === 'loadReadingStats').length, 0,
+    'statistics are read only after pending time is durable');
+  gate.resolve();
+  await pending;
+  assert.deepEqual(h.page.readingStats, stats);
+  const flush = h.calls.findIndex(call => call[0] === 'flush');
+  assert.ok(h.calls.findIndex(call => call[0] === 'loadReadingStats') > flush);
+  h.hooks.loadReadingStats = () => { throw new Error('statistics unavailable'); };
+  await h.page.openSettings();
+  assert.match(h.page.noticeText, /阅读统计暂不可用.*statistics unavailable/);
+  assert.deepEqual(h.page.readingStats, stats, 'failed reads preserve previously confirmed statistics');
+});
+
+test('page starts reading only for current opened and stops before close snapshot; late opened cannot resume it', async () => {
+  const h = createHarness();
+  const book = bookFixture('statistics-session');
+  await h.page.openBook(book);
+  assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0, 'loading time is excluded');
+  h.hooks.ready = true;
+  await h.page.probeReaderStartup(h.page.activeSessionId);
+  await h.page.handleReaderEvent(eventFor(h.page, 'opened', { sessionId: 'old-session' }));
+  assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0);
+  await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
+  const sessionId = h.page.activeSessionId;
+  assert.deepEqual(h.calls.filter(call => call[0] === 'startReading'), [['startReading', sessionId]]);
+  const late = eventFor(h.page, 'opened');
+  h.calls.length = 0;
+  const closing = h.page.closeReader();
+  await turn();
+  assert.equal(h.calls[0][0], 'stopReading');
+  assert.ok(h.calls.findIndex(call => call[0] === 'command' && call[1].type === 'snapshot') > 0);
+  await h.page.handleReaderEvent(late);
+  assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0);
+  const snapshot = h.commands.find(command => command.type === 'snapshot');
+  await h.page.handleReaderEvent(eventFor(h.page, 'snapshot', { requestId: snapshot.requestId }));
+  await closing;
+  await h.page.handleReaderEvent(late);
+  assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0);
+  await h.page.openBook(book);
+  h.hooks.ready = true;
+  await h.page.probeReaderStartup(h.page.activeSessionId);
+  await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
+  h.calls.length = 0;
+  h.page.failReader('render process exited');
+  assert.equal(h.calls[0][0], 'stopReading');
+  await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
+  assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0);
+  h.page.aboutToDisappear();
+  assert.equal(h.page.activeSessionId, '');
+  assert.ok(h.calls.filter(call => call[0] === 'stopReading').length >= 2);
+});
+
+test('batch import isolates each failure, imports sequentially and reports exact result counts', async () => {
+  const h = createHarness();
+  const gate = deferred();
+  h.hooks.importUri = async uri => {
+    if (uri === 'one.txt') return gate.promise;
+    if (uri === 'bad.epub') throw new Error('damaged archive');
+    return bookFixture(uri, 'txt');
+  };
+  const pending = h.page.importSelected(['one.txt', 'bad.epub', 'three.txt']);
+  assert.deepEqual(h.importedUris, ['one.txt'], 'the next file waits for the current import');
+  assert.equal(h.page.importingBooks, true);
+  assert.match(h.page.statusText, /1 \/ 3/);
+  gate.resolve(bookFixture('one', 'txt'));
+  await pending;
+  assert.deepEqual(h.importedUris, ['one.txt', 'bad.epub', 'three.txt']);
+  assert.equal(h.page.books.length, 2);
+  assert.match(h.page.noticeText, /已导入 2 本，失败 1 本/);
+  assert.match(h.page.noticeText, /第 2 本：damaged archive/);
+  assert.equal(h.page.importingBooks, false);
+  assert.equal(h.page.statusText, '');
+  assert.equal(h.calls.filter(call => call[0] === 'listBooks').length, 1);
+});
+
+test('batch import cancellation finishes the active file then skips the rest, including a failed active import', async () => {
+  for (const failCurrent of [false, true]) {
+    const h = createHarness();
+    const gate = deferred();
+    h.hooks.importUri = () => gate.promise;
+    const pending = h.page.importSelected(['one.txt', 'two.txt', 'three.txt']);
+    h.page.importCancelRequested = true;
+    assert.equal(h.page.importingBooks, true, 'cancel does not tear down the active import');
+    assert.deepEqual(h.importedUris, ['one.txt']);
+    if (failCurrent) gate.reject(new Error('current import failed'));
+    else gate.resolve(bookFixture('completed', 'txt'));
+    await pending;
+    assert.deepEqual(h.importedUris, ['one.txt']);
+    assert.match(h.page.noticeText, failCurrent ? /已导入 0 本，失败 1 本，未导入 2 本/ : /已导入 1 本，失败 0 本，未导入 2 本/);
+    assert.equal(h.page.books.length, failCurrent ? 0 : 1);
+    assert.equal(h.page.importingBooks, false);
+    assert.equal(h.page.statusText, '');
+  }
+});
+
+test('batch import caps failure details while counting every failure and recovers for the next batch', async () => {
+  const h = createHarness();
+  h.hooks.importUri = uri => { throw new Error('bad ' + uri); };
+  await h.page.importSelected(['1', '2', '3', '4', '5', '6']);
+  assert.match(h.page.noticeText, /已导入 0 本，失败 6 本/);
+  assert.equal((h.page.noticeText.match(/第 \d+ 本：/g) || []).length, 4);
+  h.page.importCancelRequested = true;
+  h.hooks.importUri = () => bookFixture('next', 'txt');
+  await h.page.importSelected(['next.txt']);
+  assert.equal(h.page.importCancelRequested, false);
+  assert.match(h.page.noticeText, /已导入 1 本，失败 0 本/);
+});
+
+test('document picker limits one batch to 50 and always clears its loading state', async () => {
+  const h = createHarness();
+  h.page.context = {};
+  h.page.isLoading = false;
+  h.hooks.select = () => Array.from({ length: 60 }, (_, index) => 'file-' + index + '.txt');
+  await h.page.pickAndImport();
+  const options = h.calls.find(call => call[0] === 'select')[1];
+  assert.equal(options.maxSelectNumber, 50);
+  assert.equal(h.importedUris.length, 50);
+  assert.equal(h.importedUris.at(-1), 'file-49.txt');
+  assert.equal(h.page.isLoading, false);
+  h.hooks.select = () => { throw new Error('picker failed'); };
+  await h.page.pickAndImport();
+  assert.match(h.page.noticeText, /picker failed/);
+  assert.equal(h.page.isLoading, false);
+  assert.equal(h.page.statusText, '');
+});
+
+test('book removal is inert until confirmation, cancel preserves it and confirmed failure remains visible', async () => {
+  const h = createHarness();
+  const first = bookFixture('remove-first');
+  const second = bookFixture('remove-second');
+  h.hooks.books = [first, second];
+  h.page.context = {};
+  await h.page.loadApplication();
+  h.page.requestRemoveBook(first);
+  assert.equal(h.page.pendingRemoval.id, first.id);
+  assert.deepEqual(h.removedBooks, []);
+  h.page.pendingRemoval = null; // The declarative cancel action only clears the pending selection.
+  await h.page.confirmRemoveBook();
+  assert.deepEqual(h.removedBooks, []);
+  assert.equal(h.page.books.length, 2);
+  h.page.requestRemoveBook(first);
+  await h.page.confirmRemoveBook();
+  assert.equal(h.page.pendingRemoval, null);
+  assert.deepEqual(h.removedBooks, [first.id]);
+  assert.deepEqual(h.page.books.map(book => book.id), [second.id]);
+  await h.page.confirmRemoveBook();
+  assert.deepEqual(h.removedBooks, [first.id], 'duplicate confirmation cannot remove twice');
+  h.hooks.removeBook = () => { throw new Error('delete unavailable'); };
+  h.page.requestRemoveBook(second);
+  await h.page.confirmRemoveBook();
+  assert.equal(h.page.pendingRemoval, null);
+  assert.deepEqual(h.page.books.map(book => book.id), [second.id]);
+  assert.match(h.page.noticeText, /delete unavailable/);
+});
+
+test('removal confirmation blocks navigation and duplicate deletion until the active removal settles', async () => {
+  const h = createHarness();
+  const book = bookFixture('locked-removal');
+  h.page.context = {};
+  h.hooks.books = [book];
+  await h.page.loadApplication();
+  h.page.requestRemoveBook(book);
+  await h.page.openBook(book);
+  await h.page.openSettings();
+  await h.page.pickAndImport();
+  assert.equal(h.page.route, 'shelf');
+  assert.equal(h.calls.some(call => call[0] === 'select'), false);
+  assert.equal(h.page.onBackPress(), true);
+  assert.equal(h.page.pendingRemoval, null, 'back cancels before any deletion');
+  assert.deepEqual(h.removedBooks, []);
+  h.page.requestRemoveBook(book);
+  const gate = deferred();
+  h.hooks.removeBook = () => gate.promise;
+  const pending = h.page.confirmRemoveBook();
+  assert.equal(h.page.removingBook, true);
+  assert.equal(h.page.pendingRemoval.id, book.id, 'the modal remains present during deletion');
+  assert.equal(h.page.onBackPress(), true);
+  assert.equal(h.page.pendingRemoval.id, book.id, 'back cannot dismiss an in-flight deletion');
+  await h.page.confirmRemoveBook();
+  h.page.requestRemoveBook(bookFixture('another'));
+  await h.page.openBook(book);
+  await h.page.openSettings();
+  await h.page.pickAndImport();
+  assert.equal(h.page.route, 'shelf');
+  assert.equal(h.page.pendingRemoval.id, book.id);
+  assert.deepEqual(h.removedBooks, [book.id]);
+  gate.resolve();
+  await pending;
+  assert.equal(h.page.removingBook, false);
+  assert.equal(h.page.pendingRemoval, null);
+  assert.deepEqual(h.page.books, []);
+});
 
 // The real NativeReaderBridge receives every fragment so its message limit and
 // JSON/event dispatch participate in this regression, as well as TOC assembly.

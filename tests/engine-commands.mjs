@@ -21,7 +21,7 @@ const deferred = () => {
   const promise = new Promise(done => { resolve = done; });
   return { promise, resolve };
 };
-function createHost({ lateBridge = false } = {}) {
+function createHost({ lateBridge = false, search = async function* () {} } = {}) {
   const events = [];
   const fallbackEvents = [];
   const views = [];
@@ -50,6 +50,8 @@ function createHost({ lateBridge = false } = {}) {
       this.dispatchEvent(event);
     }
     resolveNavigation() { return { index: 0 }; }
+    getCFI(index, range) { return range.cfi; }
+    getProgressOf() { return { tocItem: { label: 'Host chapter' } }; }
     close() { this.closed = true; }
     remove() {}
   }
@@ -65,7 +67,9 @@ function createHost({ lateBridge = false } = {}) {
       createElement: name => { assert.equal(name, 'foliate-view'); return new TestView(); },
     },
     addEventListener: (name, listener) => listeners.set(name, listener),
-    makeTextBook: manifest => ({ metadata: { title: manifest.title }, sections: [{ id: 'chapter-0' }], toc: [{ label: manifest.title, href: 'txt:0' }], resolveHref: () => ({ index: 0 }), destroy() {} }),
+    sanitizeDocument: doc => doc,
+    searchDocument: search,
+    makeTextBook: (manifest, request) => ({ metadata: { title: manifest.title }, sections: [{ id: 'chapter-0', createDocument: () => request(0) }], toc: [{ label: manifest.title, href: 'txt:0' }], resolveHref: () => ({ index: 0 }), destroy() {} }),
   });
   vm.runInContext(source, context, { filename: 'reader.js' });
   return {
@@ -272,6 +276,129 @@ for (const failureKind of ['resource', 'rejection']) {
   assert.equal(meta[0].content, PUBLICATION_CSP, 'The publication CSP remains unchanged');
 }
 
+const turn = () => new Promise(resolve => setTimeout(resolve, 5));
+const chapterReply = (host, request, text = 'Chapter source') => host.command({ type: 'chapter', requestId: request.requestId, index: request.index, text });
+{
+  const scannerGate = deferred();
+  let scanning = 0;
+  const host = createHost({ search: async function* (_, query) {
+    scanning++;
+    if (query === 'old') await scannerGate.promise;
+    yield { range: { cfi: 'epubcfi(/6/2!/4/2:1)' }, excerpt: query };
+  } });
+  host.begin('search-queue'); host.openGate.resolve(); await tick();
+  assert.equal(host.command({ type: 'search', requestId: 's-old', query: 'old' }), 'accepted');
+  const oldChapter = host.events.filter(event => event.type === 'chapterRequest').at(-1);
+  assert.ok(oldChapter, 'Search uses existing native TXT chapter IO');
+  chapterReply(host, oldChapter); await tick();
+  assert.equal(scanning, 1);
+  assert.equal(host.command({ type: 'next' }), 'accepted');
+  host.command({ type: 'snapshot', requestId: 'during-search' });
+  host.navigationGate.resolve(); await tick();
+  assert.ok(host.events.some(event => event.type === 'snapshot' && event.requestId === 'during-search'), 'A stalled scanner cannot block navigation/snapshot queue');
+  host.command({ type: 'search', requestId: 's-new', query: 'new' });
+  const newChapter = host.events.filter(event => event.type === 'chapterRequest').at(-1);
+  assert.notEqual(newChapter.requestId, oldChapter.requestId);
+  chapterReply(host, newChapter); await turn();
+  const newResults = host.events.filter(event => event.type === 'searchResults' && event.requestId === 's-new');
+  assert.equal(newResults.flatMap(event => event.results).length, 1);
+  assert.equal(newResults.at(-1).done, true);
+  host.command({ type: 'searchCancel', requestId: 's-old' });
+  scannerGate.resolve(); await turn();
+  assert.equal(host.events.filter(event => event.type === 'searchResults' && event.requestId === 's-old').length, 0, 'A replaced scanner cannot emit late results');
+  assert.equal(host.command({ type: 'search', requestId: 'missing-session', query: 'x', sessionId: 'old-session' }), 'stale');
+  host.command({ type: 'search', requestId: 'waiting', query: 'waiting' });
+  const waiting = host.events.filter(event => event.type === 'chapterRequest').at(-1);
+  host.command({ type: 'searchCancel', requestId: 's-old' });
+  assert.equal(chapterReply(host, waiting), 'accepted', 'Cancel for an old request ID cannot cancel the active query');
+  host.command({ type: 'searchCancel', requestId: 'waiting' });
+  await turn();
+  assert.equal(host.events.filter(event => event.type === 'searchResults' && event.requestId === 'waiting').length, 0);
+  host.command({ type: 'search', requestId: 'cancel-io', query: 'x' });
+  const cancelledIO = host.events.filter(event => event.type === 'chapterRequest').at(-1);
+  host.command({ type: 'searchCancel', requestId: 'cancel-io' });
+  assert.equal(chapterReply(host, cancelledIO), 'stale', 'Cancel releases outstanding search TXT requests immediately');
+  host.command({ type: 'search', requestId: 'cross-session', query: 'x' });
+  const crossSession = host.events.filter(event => event.type === 'chapterRequest').at(-1);
+  host.begin('replacement-search-book'); await tick();
+  assert.equal(host.command({ type: 'chapter', index: 0, requestId: crossSession.requestId, sessionId: crossSession.sessionId, text: 'late' }), 'stale');
+  assert.equal(host.events.filter(event => event.type === 'searchResults' && event.requestId === 'cross-session').length, 0);
+  assert.equal(host.events.filter(event => event.type === 'error').length, 0, 'Cancelled search errors never replace the reader status');
+  host.command({ type: 'close' });
+}
+{
+  const host = createHost({ search: async function* () {
+    for (let i = 0; i < 250; i++) yield { range: { cfi: `epubcfi(/6/2!/4/2:${i})` }, excerpt: 'bounded excerpt' };
+  } });
+  host.begin('search-limit'); host.openGate.resolve(); await tick();
+  host.command({ type: 'search', requestId: 'limited', query: 'x' });
+  chapterReply(host, host.events.filter(event => event.type === 'chapterRequest').at(-1));
+  for (let i = 0; i < 100 && !host.events.some(event => event.requestId === 'limited' && event.done); i++) await turn();
+  const batches = host.events.filter(event => event.type === 'searchResults' && event.requestId === 'limited');
+  assert.equal(batches.reduce((count, event) => count + event.results.length, 0), 200);
+  assert.ok(batches.every((event, i) => event.results.length <= 20 && event.offset === i * 20));
+  assert.equal(batches.at(-1).done, true); assert.equal(batches.at(-1).truncated, true);
+  host.command({ type: 'search', requestId: 'long', query: 'x'.repeat(101) });
+  assert.match(host.events.find(event => event.requestId === 'long').error, /100/);
+  host.command({ type: 'search', requestId: 'empty', query: '  ' });
+  assert.equal(host.events.find(event => event.requestId === 'empty').done, true);
+  host.command({ type: 'search', requestId: 'chapter-error', query: 'x' });
+  const request = host.events.filter(event => event.type === 'chapterRequest').at(-1);
+  host.command({ type: 'chapter', requestId: request.requestId, index: 0, error: 'Fixture chapter failed' });
+  await turn();
+  assert.match(host.events.find(event => event.requestId === 'chapter-error').error, /Fixture chapter failed/);
+  assert.equal(host.events.filter(event => event.type === 'error').length, 0);
+  host.command({ type: 'close' });
+}
+
+// A per-section decompression/DOM budget must not hide all later sections.
+for (const wholeBookBudget of [false, true]) {
+  const visited = [];
+  const host = createHost({ search: async function* (doc, query, { stats, maxCharacters }) {
+    visited.push(doc.index);
+    if (wholeBookBudget) {
+      stats.characters = maxCharacters;
+      stats.limited = true;
+      return;
+    }
+    yield { range: { cfi: `epubcfi(/6/${(doc.index + 1) * 2}!/4/2:1)` }, excerpt: query };
+  } });
+  host.begin('skip-large-section'); host.openGate.resolve(); await tick();
+  const sourceBook = host.views[0].book;
+  sourceBook.format = 'epub';
+  sourceBook.sections = [
+    { createDocument: async () => ({ index: 0 }), createSearchDocument: async () => {
+      const error = new Error('章节较大，已跳过搜索');
+      error.code = 'SEARCH_BUDGET';
+      throw error;
+    } },
+    { createDocument: async () => ({ index: 1 }) },
+    { createDocument: async () => ({ index: 2 }) },
+  ];
+  host.command({ type: 'search', requestId: 'skip-large', query: 'later-section-needle' });
+  for (let i = 0; i < 100 && !host.events.some(event => event.requestId === 'skip-large' && event.done); i++) await turn();
+  const batches = host.events.filter(event => event.type === 'searchResults' && event.requestId === 'skip-large');
+  const terminal = batches.at(-1);
+  assert.equal(terminal?.done, true, 'A search with skipped chapters still has one terminal batch');
+  assert.equal(terminal.truncated, true);
+  assert.equal(terminal.total, 3);
+  assert.match(terminal.error, /跳过 1 个/);
+  assert.ok(batches.slice(0, -1).every(event => !event.done && event.error === undefined), 'Skipped-section diagnostics cannot terminate the native scanner before later results');
+  assert.equal(batches.filter(event => event.done).length, 1);
+  if (wholeBookBudget) {
+    assert.deepEqual(visited, [1], 'The shared character budget still stops scanning before another section');
+    assert.equal(batches.flatMap(event => event.results).length, 0);
+    assert.equal(terminal.scanned, 0, 'Neither a skipped nor a partially scanned section counts as complete');
+  } else {
+    assert.deepEqual(visited, [1, 2], 'Both normal sections after an oversized first section are scanned');
+    assert.deepEqual(batches.flatMap(event => event.results).map(hit => hit.cfi), ['epubcfi(/6/4!/4/2:1)', 'epubcfi(/6/6!/4/2:1)']);
+    assert.equal(terminal.scanned, 2, 'Skipped chapters never inflate the completed section count');
+    assert.deepEqual(batches.map(event => event.offset), [0, 0, 1, 2]);
+  }
+  assert.equal(host.events.filter(event => event.type === 'error').length, 0);
+  host.command({ type: 'close' });
+}
+
 const paginatorSource = (await readFile(new URL('../entry/src/main/resources/rawfile/reader/vendor/foliate/paginator.js', import.meta.url), 'utf8')).replace('export class Paginator', 'class Paginator');
 function createPaginatorHost() {
   const observers = [], frames = [], raf = [];
@@ -386,4 +513,4 @@ function createPaginatorHost() {
   assert.equal(host.reads, afterDestroy, 'RAF/fonts/ResizeObserver do not touch destroyed documents');
   assert.equal(paginator.getContents().length, 0);
 }
-console.log('PASS: delayed native bridge injection and handshake; actual bootstrap document/session/error ordering; existing adapter/session/snapshot/ResizeObserver checks; CSS URL/import/inline/full-resource cleanup; paginator loading/replacement/destroy with queued ResizeObserver, fonts and RAF');
+console.log('PASS: delayed bridge/bootstrap/session/snapshot; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle');

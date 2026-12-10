@@ -23,6 +23,17 @@ const MIME = {
     JS: /\/(x-)?(javascript|ecmascript)/,
 }
 
+// PaperBoat: share parser fallback between detached search and the renderer.
+const parsePublicationDocument = (str, item) => {
+    let doc = new DOMParser().parseFromString(str, item.mediaType)
+    if (item.mediaType === MIME.XHTML && (doc.querySelector('parsererror')
+        || !doc.documentElement?.namespaceURI)) {
+        item.mediaType = MIME.HTML
+        doc = new DOMParser().parseFromString(str, item.mediaType)
+    }
+    return doc
+}
+
 // https://www.w3.org/TR/epub-33/#sec-reserved-prefixes
 const PREFIX = {
     a11y: 'http://www.idpf.org/epub/vocab/package/a11y/#',
@@ -812,14 +823,7 @@ class Loader {
 
         // parse and replace in HTML
         if ([MIME.XHTML, MIME.HTML, MIME.SVG].includes(mediaType)) {
-            let doc = new DOMParser().parseFromString(str, mediaType)
-            // change to HTML if it's not valid XHTML
-            if (mediaType === MIME.XHTML && (doc.querySelector('parsererror')
-            || !doc.documentElement?.namespaceURI)) {
-                console.warn(doc.querySelector('parsererror')?.innerText ?? 'Invalid XHTML')
-                item.mediaType = MIME.HTML
-                doc = new DOMParser().parseFromString(str, item.mediaType)
-            }
+            const doc = parsePublicationDocument(str, item)
             // replace hrefs in XML processing instructions
             // this is mainly for SVGs that use xml-stylesheet
             if ([MIME.XHTML, MIME.SVG].includes(item.mediaType)) {
@@ -988,6 +992,7 @@ ${doc.querySelector('parsererror').innerText}`)
                 load: () => this.#loader.loadItem(item),
                 unload: () => this.#loader.unloadItem(item),
                 createDocument: () => this.loadDocument(item),
+                createSearchDocument: () => this.loadDocument(item, true),
                 size: this.getSize(item.href),
                 cfi: this.resources.cfis[index],
                 linear,
@@ -1035,9 +1040,15 @@ ${doc.querySelector('parsererror').innerText}`)
         }
         return this
     }
-    async loadDocument(item) {
+    async loadDocument(item, searching = false) {
+        // PaperBoat search bounds decompression before it happens, then bounds
+        // DOM construction before parsing; normal rendering keeps its limits.
+        if (searching && this.getSize(item.href) > 1024 * 1024)
+            throw Object.assign(new Error('章节较大，已跳过搜索'), { code: 'SEARCH_BUDGET' })
         const str = await this.loadText(item.href)
-        return this.parser.parseFromString(str, item.mediaType)
+        if (searching && (str.length > 1024 * 1024 || (str.match(/</g)?.length ?? 0) > 10000))
+            throw Object.assign(new Error('章节结构较大，已跳过搜索'), { code: 'SEARCH_BUDGET' })
+        return parsePublicationDocument(str, item)
     }
     getMediaOverlay() {
         return new MediaOverlay(this, this.#loadXML.bind(this))

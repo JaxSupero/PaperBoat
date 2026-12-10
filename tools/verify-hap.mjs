@@ -45,6 +45,12 @@ async function verifyDirectory(directory, relative = '') {
 await verifyDirectory(sourceAssets);
 const provenance = JSON.parse((await readFile(path.join(sourceAssets, 'vendor/provenance.json'), 'utf8')).replace(/^\uFEFF/, ''));
 const sha256 = data => createHash('sha256').update(data).digest('hex');
+const workspace = JSON.parse(await readFile(path.join(root, 'tests/engine-output/build-workspace.json'), 'utf8'));
+assert.equal(workspace.hapSha256, sha256(bytes), 'HAP must match the completed build');
+for (const item of workspace.inputs) {
+  assert.ok(!path.isAbsolute(item.path) && !item.path.split(/[\\/]/).includes('..'), 'Build input stays within the project');
+  assert.equal(sha256(await readFile(path.join(root, item.path))), item.sha256, 'Current build input matches compiled snapshot: ' + item.path);
+}
 for (const item of [...provenance.foliate.files, ...provenance.fflate.files]) {
   assert.equal(sha256(await readFile(path.join(sourceAssets, 'vendor', item.path))), item.sha256, 'Vendor provenance matches: ' + item.path);
 }
@@ -55,6 +61,7 @@ const report = {
   targetApiVersion: module.app.targetAPIVersion, minApiVersion: module.app.minAPIVersion,
   compiledArktsBytes: files['ets/modules.abc'].length, verifiedReaderAssets: verified,
   noInternetPermission: true, signing: 'unsigned; no matching debug profile configured',
+  buildMode: workspace.mode, verifiedBuildInputs: workspace.inputs.length,
   packageEntries: names.length
 };
 await writeFile(path.join(root, 'tests/engine-output/hap-verification.json'), JSON.stringify(report, null, 2) + '\n');

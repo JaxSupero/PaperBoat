@@ -1,8 +1,8 @@
 {
-  "verifiedAt": "2026-12-09T17:06:13.993Z",
+  "verifiedAt": "2026-12-10T06:56:42.103Z",
   "file": "entry-default-unsigned.hap",
-  "bytes": 632884,
-  "sha256": "2bfb6d54a1b6216460b707ed7663cf7f33864984391acf9fca94671480baaf2e",
+  "bytes": 781473,
+  "sha256": "444ca174b3faad36b0b55b264898321cb89fe224ed62f3abd9c4fe932bbb796f",
   "bundleName": "com.example.harmonyreader",
   "versionName": "0.1.0",
   "appNames": {
@@ -15,9 +15,11 @@
   ],
   "targetApiVersion": 260001026,
   "minApiVersion": 50000012,
-  "compiledArktsBytes": 223000,
-  "verifiedReaderAssets": 19,
+  "compiledArktsBytes": 313824,
+  "verifiedReaderAssets": 20,
   "noInternetPermission": true,
   "signing": "unsigned; no matching debug profile configured",
-  "packageEntries": 27
+  "buildMode": "verified-input-snapshot",
+  "verifiedBuildInputs": 47,
+  "packageEntries": 28
 }

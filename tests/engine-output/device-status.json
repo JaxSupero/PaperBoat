@@ -1,0 +1,9 @@
+{
+  "checkedOn": "2026-12-10",
+  "timezone": "Asia/Shanghai",
+  "command": "D:\\DevEcoStudio\\sdk\\default\\openharmony\\toolchains\\hdc.exe list targets",
+  "output": "[Empty]",
+  "installed": false,
+  "deviceTested": false,
+  "signing": "unsigned; no matching debug profile configured"
+}

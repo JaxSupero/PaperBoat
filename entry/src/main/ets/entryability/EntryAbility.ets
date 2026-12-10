@@ -12,11 +12,17 @@ export default class EntryAbility extends UIAbility {
     });
   }
 
+  onForeground(): void {
+    readerRuntime.setForeground(true);
+  }
+
   onBackground(): void {
+    readerRuntime.setForeground(false);
     void readerRuntime.flush().catch((): void => {});
   }
 
   onDestroy(): Promise<void> {
+    readerRuntime.stopReading();
     return readerRuntime.flush();
   }
 }

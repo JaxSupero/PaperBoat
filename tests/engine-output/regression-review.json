@@ -1,0 +1,35 @@
+{
+  "verifiedAt": "2026-12-10T05:53:29.360Z",
+  "completedScripts": 3,
+  "allExitZero": true,
+  "commandSuitePassed": true,
+  "commandCaseCountReportedByScript": null,
+  "zipChecks": 9,
+  "browserChecks": 27,
+  "browserChecksListed": 27,
+  "browser": "Edg/158.0.4370.61",
+  "browserTestedAt": "2026-12-10T05:52:41.235Z",
+  "consoleExceptions": 0,
+  "externalPageHttpRequests": 0,
+  "interceptionErrors": 0,
+  "expectedStartupFailures": [
+    {
+      "name": "vendor/foliate/view.js",
+      "kind": "missing",
+      "phase": "error"
+    },
+    {
+      "name": "vendor/foliate/epub.js",
+      "kind": "mime",
+      "phase": "error"
+    }
+  ],
+  "consoleLogCounts": {
+    "network": 1,
+    "javascript": 1,
+    "security": 13
+  },
+  "sourceFilesVerified": 23,
+  "changedSourceFiles": [],
+  "arkwebDeviceTested": false
+}

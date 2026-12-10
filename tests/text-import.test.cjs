@@ -314,6 +314,70 @@ test('failed imports leave no library row and unsupported files/settings are han
   assert.deepEqual(await store.loadSettings(), { fontSize: 36, lineHeight: 1.2, theme: 'paper', flow: 'paginated' });
 });
 
+test('shelf preferences survive a restart independently of reading settings', async () => {
+  const filesDir = path.join(temp, 'shelf-restart-app');
+  fs.mkdirSync(filesDir);
+  let store = new ReaderStore();
+  await store.init({ filesDir });
+  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'all', status: 'all' });
+  const settings = { sort: 'progress', format: 'epub', status: 'finished' };
+  await Promise.all([
+    store.saveShelfSettings(settings),
+    store.saveSettings({ fontSize: 24, lineHeight: 2, theme: 'sepia', flow: 'scrolled' })
+  ]);
+  assert.deepEqual(settings, { sort: 'progress', format: 'epub', status: 'finished' }, 'saving does not mutate the caller');
+  await store.flush();
+  closeConnections();
+  store = new ReaderStore();
+  await store.init({ filesDir });
+  assert.deepEqual(await store.loadShelfSettings(), settings);
+  assert.deepEqual(await store.loadSettings(), { fontSize: 24, lineHeight: 2, theme: 'sepia', flow: 'scrolled' });
+});
+
+test('shelf preference writes normalize unknown values and persist only recognized choices', async () => {
+  const filesDir = path.join(temp, 'shelf-normalize-app');
+  fs.mkdirSync(filesDir);
+  let store = new ReaderStore();
+  await store.init({ filesDir });
+  await store.saveShelfSettings({ sort: 'future-sort', format: 'pdf', status: 'future-status' });
+  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'all', status: 'all' });
+  await store.saveShelfSettings({ sort: 'title', format: 'txt', status: 'unread' });
+  await store.saveShelfSettings({ sort: 'unknown', format: 'epub', status: 'reading' });
+  await store.flush();
+  closeConnections();
+  store = new ReaderStore();
+  await store.init({ filesDir });
+  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'epub', status: 'reading' },
+    'unknown fields fall back independently without discarding valid settings');
+  for (const sort of ['recent', 'imported', 'title', 'progress']) {
+    for (const format of ['all', 'txt', 'epub']) {
+      for (const status of ['all', 'unread', 'reading', 'finished']) {
+        const value = { sort, format, status };
+        await store.saveShelfSettings(value);
+        assert.deepEqual(await store.loadShelfSettings(), value);
+      }
+    }
+  }
+});
+
+test('shelf preference reads normalize legacy or corrupt disk values on a fresh store', async () => {
+  const cases = [
+    ['unknown fields', JSON.stringify({ sort: 'future', format: 'txt', status: 'reading' }), { sort: 'recent', format: 'txt', status: 'reading' }],
+    ['missing fields', JSON.stringify({ sort: 'imported' }), { sort: 'imported', format: 'all', status: 'all' }],
+    ['malformed JSON', '{not-json', { sort: 'recent', format: 'all', status: 'all' }],
+    ['JSON null', 'null', { sort: 'recent', format: 'all', status: 'all' }],
+    ['non-string preference', 42, { sort: 'recent', format: 'all', status: 'all' }]
+  ];
+  for (const [label, stored, expected] of cases) {
+    const filesDir = path.join(temp, 'shelf-disk-' + (++fixtureNumber));
+    fs.mkdirSync(filesDir);
+    fs.writeFileSync(safePrivatePath(path.join(filesDir, 'reader_settings.json')), JSON.stringify({ shelf: stored }));
+    const store = new ReaderStore();
+    await store.init({ filesDir });
+    assert.deepEqual(await store.loadShelfSettings(), expected, label);
+  }
+});
+
 after(() => {
   closeConnections();
   // Verify the resolved temporary root and the unique prefix before recursive cleanup.

@@ -4,13 +4,20 @@
 
 ## 文件与数据库
 
-- 关系型数据库 `reader.db`（S1）保存书架 `books`、有序目录 `chapters`、书签 `bookmarks`。最近阅读时间、0–1 的进度和引擎原始 CFI 保存在书籍行中。
+- 关系型数据库 `reader.db`（S1）v2 保存书架 `books`、有序目录 `chapters`、书签 `bookmarks` 和独立阅读批次 `reading_activity`。v1 升级仅增表与索引，原书、目录、书签和进度保留。最近阅读时间、0–1 的进度和引擎原始 CFI 保存在书籍行中。
+- `reading_activity` 每批保存 `batch_id,session_id,local_date,duration_ms,last_read_at`；生成后批次不变，以唯一 `batch_id` 和 `INSERT OR IGNORE` 保证提交后回执失败的重试不重复计时。统计保留毫秒，展示聚合后取整秒；查询今日 / 累计 / 会话数，以及包含今天、缺日补零的最近七天。移除书籍不清除独立历史时长。
 - `context.filesDir/books/<UUID>/original.txt|epub` 是导入后的书籍本体。外部 URI 只用于一次复制；后续阅读不依赖用户原文件的权限或位置。
 - TXT 首次导入生成 `text/manifest.json` 和 `text/chapter-<index>.txt`，后者均为 UTF-8 纯文本。Web 只能取得请求章节的正文，不能指定私有路径。
-- Preferences `reader_settings` 的 `reading` 键保存字号、行距、主题和阅读方式；每次修改后 `flush()`。
+- Preferences `reader_settings` 的 `reading` 键保存字号、行距、主题和阅读方式，独立 `shelf` 键保存排序、格式和阅读状态；读写时归一化未知值，每次修改后 `flush()`。
+- 书架视图由原记录派生，搜索书名 / 作者可与格式、状态组合；排序不修改原数组，分页每页 50 本。未读指无阅读时间、位置和进度，在读指已有阅读记录，`progress >= 0.999` 归为已读完。
+- 只有当前会话正文 `opened` 后调用 `startReading(sessionId)`；重复 opened 不重复计次。`stopReading()` 封存区间，前后台回调暂停 / 恢复同一会话，跨设备本地午夜分段，30 秒检查点将静态阅读也定期落库。加载失败、重试和关闭均停止当前区间，迟到 opened 不得重启计时。
 - RDB 读写使用实例内串行队列；书籍与章节的插入、目录替换和删除使用事务。SQL 使用绑定参数，书签对 `(book_id, location)` 去重。读取结果集在 `finally` 中关闭。
 - `ReaderRuntime` 合并同一本书 300 ms 内的位置变化；后台、退出页面及退出应用时调用同一实例的 `flush()`。显式关闭和添加书签先请求排在引擎导航队列后的异步快照，再等待 RDB 写入；快照超时有提示，添加书签不使用未经确认的位置。系统突然终止进程仍可能丢失最后尚未落库的一小段进度，设备生命周期行为待真机验收。
 - 导入失败递归清理新生成且 UUID 校验通过的私有目录，不会修改或删除选择器来源文件。移除书籍也先递归删除其私有目录，再删除数据库记录。
+
+## 统计范围
+
+时长从本版开始记录，不会依据旧进度推算历史阅读时间。累计包含后来移除书籍时已记录的时长；次数按不同正文打开会话去重，后台再回前台不增加一次。时长按设备时钟区间计算；手动调时或时区改变可能影响区间与日期归属，目前未引入独立单调时钟。v2 是增量升级；只认识 v1 的旧构建会拒绝读取 v2 数据库，旧 HAP 的保留不代表可以无条件降级。
 
 ## API
 
@@ -37,6 +44,10 @@ await store.removeBookmark(bookmarkId);
 await store.removeBook(bookId);
 await store.loadSettings(); // Promise<ReaderSettings>
 await store.saveSettings(settings);
+await store.loadShelfSettings(); // Promise<ShelfSettings>
+await store.saveShelfSettings(shelfSettings);
+await store.saveReadingActivity(batch); // 幂等、不可变 ReadingActivityBatch
+await store.loadReadingStats(); // Promise<ReadingStats>，最近七个本地日期
 await store.flush(); // 等待此前发起的写入；显式退出时可使用
 ```
 
@@ -71,9 +82,9 @@ EPUB 使用 `readBookBase64Chunk` 分块传输。该 API 返回 `{offset,length,
 & 'D:\DevEcoStudio\tools\node\node.exe' --test --test-isolation=none tests\text-import.test.cjs
 ```
 
-测试使用安装的 TypeScript 编译器转译同一份 `.ets` 文件，Kit 适配器连接真实临时文件、WHATWG TextDecoder 和 Node 内建 SQLite。2026-12-09（Asia/Shanghai）最终运行 9/9 通过、退出码 0，覆盖 UTF-8 BOM、GBK 与延迟非 ASCII、UTF-16 LE/BE、跨字节块 emoji、长无换行文本的完整性/分段上限、章节与 CRLF 边界、导入失败清理、SQLite 重开后的 CFI/书签/设置恢复、书签去重与书籍删除，以及共享 ReaderRuntime 对快速/在途更新的合并和最后位置恢复。
+测试使用安装的 TypeScript 编译器转译同一份 `.ets` 文件，Kit 适配器连接真实临时文件、WHATWG TextDecoder 和 Node 内建 SQLite。[TXT / 数据层回归](<../tests/text-import.test.cjs>)覆盖编码与跨字节块、长文本、失败清理、SQLite 重开后的 CFI / 书签 / 设置恢复、书架偏好归一化和重启保留。
 
-同轮[页面逻辑测试](<../tests/native-page.test.cjs>)直接转译并运行实际页面逻辑部分（不模拟 ArkUI 布局），16/16 通过。除长目录、快照书签与关闭流程外，还覆盖晚桥与控制器、15 / 30 秒超时、重试新会话、旧 EPUB 回调晚到、旧文档及请求错误隔离、Web 失去响应时返回书架。本轮联合页面、数据、资源与 bootstrap 共 46/46 通过。
+[阅读统计回归](<../tests/reading-stats.test.cjs>)执行同一份运行时、数据层和 Ability 源码，覆盖 v1 增量升级、重复 opened、毫秒累计、午夜拆分、最近七天、失败前 / 提交后重试、并发 flush、30 秒 checkpoint 和生命周期绑定。[页面逻辑回归](<../tests/native-page.test.cjs>)还验证关闭前停止计时、迟到 opened 不恢复、设置页先落库再读统计及错误提示、删除确认防重入与导航保护。全部本轮命令和计数见[验证记录](<verification.md>)。
 
 `--test-isolation=none` 用于避免 Windows 沙箱禁止的 Node 子进程管道。测试会提示 Node SQLite 为 experimental；本应用设备侧使用鸿蒙关系型数据库，不依赖 Node SQLite。
 

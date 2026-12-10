@@ -38,12 +38,12 @@ async function copyTree(relative) {
 for (const file of ['.gitignore', 'build.cmd', 'build-profile.json5', 'hvigorfile.ts', 'oh-package.json5', 'README.md', 'THIRD_PARTY_NOTICES.md', 'entry/build-profile.json5', 'entry/hvigorfile.ts', 'entry/oh-package.json5']) await copy(file);
 for (const directory of ['AppScope', 'entry/src', 'hvigor', 'docs', 'tools']) await copyTree(directory);
 for (const name of await readdir(path.join(root, 'tests'))) if (/\.(?:mjs|cjs)$/.test(name)) await copy('tests/' + name);
-for (const name of ['results.json', 'diagnostics.json', 'fixture.epub', 'lora.woff2', 'Lora-OFL.txt', 'hap-verification.json', 'host-regression.log', 'zip-regression.log', 'command-regression.log', 'source-manifest.json', 'brand-resources.json']) await copy('tests/engine-output/' + name);
+for (const name of ['results.json', 'diagnostics.json', 'fixture.epub', 'lora.woff2', 'Lora-OFL.txt', 'hap-verification.json', 'host-regression.log', 'reading-stats-regression.log', 'zip-regression.log', 'command-regression.log', 'browser-regression.log', 'source-manifest.json', 'brand-resources.json', 'execution-summary.json', 'regression-review.json', 'run-integrity.json', 'engine-code-current.json', 'build-workspace.json', 'device-status.json']) await copy('tests/engine-output/' + name);
 const hap = await readFile(path.join(root, 'entry/build/default/outputs/default/entry-default-unsigned.hap'));
 const verified = JSON.parse(await readFile(path.join(root, 'tests/engine-output/hap-verification.json'), 'utf8'));
 assert.equal(hash(hap), verified.sha256, 'Export the exact verified HAP');
 await emit('deliverables/entry-default-unsigned.hap', hap);
-const rawLog = await readFile(path.resolve(root, process.argv[3] || 'build-startup.log'));
+const rawLog = await readFile(path.resolve(root, process.argv[3] || 'deliverables/build-final.log'));
 const logText = rawLog.toString(rawLog[0] === 0xff && rawLog[1] === 0xfe || rawLog[1] === 0 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '').replace(/\x1b\[[0-9;]*m/g, '');
 assert.match(logText, /BUILD SUCCESSFUL in [^\r\n]+/, 'Export a successful build log');
 assert.ok(!logText.includes('BUILD FAILED'), 'Never export a failed build as final');

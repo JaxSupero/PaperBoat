@@ -91,6 +91,16 @@ interface Settings {
 
 书签保存当前 relocate.location、label、excerpt、fraction；点击书签 `go` 回传原CFI。关闭前发送带 requestId 的 snapshot，等待对应异步确认后 flush RDB 再 close；原生可设置约8秒上限并落库已知位置、提示未获最新确认。同步 snapshot 返回仅供兼容即时查询，不能替代异步确认。应用重新打开传 location，无需保存页码（页码会随字号变化）。目录层级 flatten 为 level，若书无nav则以spine fallback。
 
+## 正文搜索
+
+原生发送 `{type:'search',bookId,sessionId,requestId,query}` 或 `{type:'searchCancel',bookId,sessionId,requestId}`。搜索词按字面量、不区分大小写，最多 100 个 UTF-16 字符。Web 在独立异步任务中逐章搜索，避免阻塞翻页和快照；TXT 请求只取消该搜索产生的读取，不取消渲染器的同章读取。
+
+返回 `{type:'searchResults',bookId,sessionId,requestId,results,offset,scanned,total,done,truncated,error?}`；每批至多 20 条，累计至多 200 条，结果为 `{label,excerpt,cfi}`，offset 是已发送结果数而非批次数。原生校验会话、requestId、连续 offset、条数和字段；列表每页 20 条，点击发送原始 CFI。结束、取消、换书和旧请求的迟到结果不能覆盖新搜索。
+
+全书扫描预算为 50 Mi UTF-16 字符，每章 DOM 搜索遍历最多 100,000 个节点；预算耗尽保留已命中结果并标记部分搜索。EPUB 搜索解压前检查章节资源 1 MiB 上限，解析前检查 1 Mi 字符 / 10,000 个标记上限；超限章跳过后继续扫描后章。`scanned` 只统计成功扫描的章节，跳章从首批开始标记 `truncated`，诊断只在唯一终态发送，避免原生过早停止。查询与排版共用 XHTML → HTML 回退，跨文本节点结果的 Range 和 CFI 保持一致；TXT 续分段也检查跨段命中。未扫描全部内容时不显示“全书无结果”。
+
+原生按有效批次或心跳续期 30 秒停滞超时；适配器没有全书绝对墙钟时限。超时、停止和错误后的结果均保留为部分覆盖。复杂文档和接近上限的设备性能待真机确认。
+
 ## EPUB 处理及安全边界
 
 - 真实 ZIP/container/OPF/spine/nav/NCX 解析；资源 URL 由 foliate 转成本地 blob，图片、CSS 和内嵌字体可用；支持 IDPF/Adobe 字体混淆（取决于ArkWeb WebCrypto）但拒绝其他DRM算法。
@@ -103,11 +113,11 @@ interface Settings {
 
 [真实浏览器回归](<../tests/engine-browser.mjs>)使用已安装Edge的CDP和Node原生WebSocket，无npm依赖。测试字体与OFL许可已保存在测试资料，回归不下载依赖。CDP Fetch 对固定 `https://reader.local.invalid` 源返回当前 rawfile 的原始字节、MIME 和nosniff，入口HTML不改写，不运行应用资源HTTP服务；该宿主传输不模拟设备ArkWeb原生资源拦截或权限检查。
 
-2026-12-09（Asia/Shanghai）使用 Node v24.14.1 的最终结果：
+2026-12-10（Asia/Shanghai）使用 Node v24.14.1 实际重跑：
 
-- [ZIP回归](<../tests/engine-zip.mjs>)9项检查通过，覆盖deflate XML、图片二进制、长文本、缺失资源、非ZIP、缺少container、路径穿越、截断和声明资源过大。
-- [命令回归](<../tests/engine-commands.mjs>)执行实际reader/bootstrap/security/paginator源码，覆盖晚桥、文档session、关闭/替换、导航后snapshot与单次确认、CSS资源清理、iframe/ResizeObserver/字体/RAF生命周期。退出码0，宿主不模拟排版。
-- [Edge结果](<../tests/engine-output/results.json>)为20项通过、退出码0，Edge 158.0.4370.61，UTC `2026-12-09T14:29:28.886Z`。新增模块404、错误MIME的可见启动错误、晚桥握手、旧文档拒绝新session、模块字节和动态分页器MIME核对。保留EPUB/TXT、图片字体、脚注、外链、字号行距主题、目录、CFI恢复及20,000项目录检查。正常阅读未捕获异常0、外部请求0，预期故障日志单列。
-- 原生页面、TXT/存储、资源和bootstrap联合宿主回归46/46通过；15秒启动与30秒打开超时、旧块回调不能覆盖新deadline、重试单次导航等由实际页面逻辑回归验证。详见[完整验证记录](<verification.md>)。
+- [ZIP 回归](<../tests/engine-zip.mjs>)9/9 通过，覆盖 deflate XML、图片二进制、长文本、缺失资源、非 ZIP、缺少 container、路径穿越、截断和声明资源过大。
+- [命令回归](<../tests/engine-commands.mjs>)整套 PASS、退出码 0；没有单独输出用例总数。覆盖晚桥、文档 session、关闭 / 替换、导航后 snapshot、安全 CSS、分页器生命周期，以及 SEARCH_BUDGET 后继续命中两章、连续 offset 和唯一终态、全书字符预算结束。
+- [Edge 结果](<../tests/engine-output/results.json>)27/27 通过、退出码 0，Edge 158.0.4370.61，UTC `2026-12-10T05:52:41.235Z`。包含跨节点 / 块边界 / Unicode / 字面量搜索、未访问的无命名空间或畸形 XHTML、超限首章后继续命中后章并用 Range 精确核对 CFI；保留模块故障、晚桥、图片字体、脚注、设置、目录和恢复回归。正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0；预期启动失败与 CSP 阻止恶意处理器单列。
+- 页面、TXT / 存储、阅读统计、本地资源和 bootstrap 的最新联合结果、构建和包核验见[完整验证记录](<verification.md>)。执行时间、退出码和未修改引擎源码证明见[执行摘要](<../tests/engine-output/execution-summary.json>)、[回归复核](<../tests/engine-output/regression-review.json>)和[源码完整性](<../tests/engine-output/run-integrity.json>)。
 
 设备虚拟HTTPS本地响应、无INTERNET权限、桥注入、Blob CSP/字体解混淆、手势、关闭落库及进程结束后恢复仍需真机验证。固定排版、复杂字体/排版与大EPUB内存压力也需设备覆盖。

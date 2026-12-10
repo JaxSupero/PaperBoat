@@ -26,8 +26,8 @@ const files = {
   'META-INF/container.xml': strToU8('<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
   'OEBPS/book.opf': strToU8('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:reader-engine-test</dc:identifier><dc:title>Offline engine fixture</dc:title><dc:creator>Test Author</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-08T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/><item id="css" href="style.css" media-type="text/css"/><item id="image" href="pixel.png" media-type="image/png"/><item id="font" href="lora.woff2" media-type="font/woff2"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>'),
   'OEBPS/nav.xhtml': strToU8(xhtml('Contents', '<nav epub:type="toc"><ol><li><a href="ch1.xhtml">Chapter One</a></li><li><a href="ch2.xhtml#anchor">Chapter Two</a></li></ol></nav>')),
-  'OEBPS/ch1.xhtml': strToU8(xhtml('One', '<h1>Chapter One</h1><img id="local-image" src="pixel.png"/><p><a id="noteref" epub:type="noteref" href="ch2.xhtml#note">Footnote</a> <a id="outside" href="https://blocked.invalid/">External</a></p><script>parent.NativeReader.postMessage("owned");parent.__compromised=true</script><img src="https://blocked.invalid/pixel" onerror="parent.__compromised=true"/>' + hostileInline + paras)),
-  'OEBPS/ch2.xhtml': strToU8(xhtml('Two', '<h1 id="anchor">Chapter Two</h1><aside id="note" epub:type="footnote"><p>Offline footnote content.</p></aside>' + paras)),
+  'OEBPS/ch1.xhtml': strToU8(xhtml('One', '<h1>Chapter One</h1><img id="local-image" src="pixel.png"/><p><a id="noteref" epub:type="noteref" href="ch2.xhtml#note">Footnote</a> <a id="outside" href="https://blocked.invalid/">External</a></p><script>parent.NativeReader.postMessage("owned");parent.__compromised=true</script><img src="https://blocked.invalid/pixel" onerror="parent.__compromised=true"/>' + hostileInline + '<p id="search-target">Cross-node bridge <em>needle</em> result.</p>' + paras)),
+  'OEBPS/ch2.xhtml': strToU8(xhtml('Two', '<h1 id="anchor">Chapter Two</h1><aside id="note" epub:type="footnote"><p>Offline footnote content.</p></aside><p>' + 'a'.repeat(16380) + 'cross-boundary-search-token z</p>' + paras)),
   'OEBPS/style.css': strToU8('@font-face {font-family: "Fixture Lora";src:url("lora.woff2") format("woff2")} body {font-family:"Fixture Lora",serif} p {background-image:url("https://blocked.invalid/leak")}'),
   'OEBPS/pixel.png': png,
   'OEBPS/lora.woff2': new Uint8Array(font),
@@ -36,7 +36,7 @@ const epub = zipSync(files, { level: 6 });
 const hits = [];
 const origin = 'https://reader.local.invalid';
 const assetNames = [
-  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js',
+  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js', 'search.js',
   'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
   'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
   'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js',
@@ -211,9 +211,9 @@ try {
   assert.equal((await probe(documentSession)).phase, 'ready');
   checks.push('Old document rejects the next session before navigation and only the new document handshakes');
   checks.push('Ready event emitted by real browser');
-  const sendEPUB = async location => {
-    await command({ type: 'begin', bookId: 'epub-test', format: 'epub', title: 'Fixture', size: epub.byteLength, location, settings: { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' } });
-    for (let offset = 0; offset < epub.length; offset += 48 * 1024) await command({ type: 'chunk', data: Buffer.from(epub.subarray(offset, offset + 48 * 1024)).toString('base64') });
+  const sendEPUB = async (location, bytes = epub) => {
+    await command({ type: 'begin', bookId: 'epub-test', format: 'epub', title: 'Fixture', size: bytes.byteLength, location, settings: { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' } });
+    for (let offset = 0; offset < bytes.length; offset += 48 * 1024) await command({ type: 'chunk', data: Buffer.from(bytes.subarray(offset, offset + 48 * 1024)).toString('base64') });
     await command({ type: 'end' });
   };
   await sendEPUB('');
@@ -224,6 +224,18 @@ try {
   assert.equal(opened.sectionCount, 2); assert.equal(epubToc.length, 2); assert.equal(opened.metadata.title, 'Offline engine fixture');
   assert.equal(opened.toc, undefined, 'Opening acknowledgement stays small independently of directory size');
   checks.push('Real EPUB ZIP/OPF/spine/navigation parsed and rendered');
+  await command({ type: 'search', requestId: 'epub-search', query: 'bridge needle' });
+  await wait(`__events.some(e=>e.type==='searchResults'&&e.requestId==='epub-search'&&e.done)`);
+  const epubSearch = await evaluate(`__events.filter(e=>e.type==='searchResults'&&e.requestId==='epub-search')`);
+  const epubHits = epubSearch.flatMap(event => event.results);
+  assert.equal(epubHits.length, 1, 'Search matches content spanning actual inline text nodes');
+  assert.ok(epubHits[0].cfi.startsWith('epubcfi('));
+  assert.match(epubHits[0].excerpt, /Cross-node bridge needle result/);
+  await command({ type: 'go', target: epubHits[0].cfi });
+  await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.index===0`);
+  const cfiRange = await evaluate(`(()=>{let view=document.getElementById('reader').firstChild;let resolved=view.resolveNavigation(${JSON.stringify(epubHits[0].cfi)});let range=resolved.anchor(view.renderer.getContents().find(x=>x.index===resolved.index).doc);return range.toString()})()`);
+  assert.equal(cfiRange, 'bridge needle', 'CFI resolves the exact real publication range');
+  checks.push('Real EPUB cross-node search returns a precise CFI which resolves and navigates to the match');
   let context = await getFrameContext();
   assert.equal(await evaluate(`document.getElementById('local-image').complete && document.getElementById('local-image').naturalWidth`, context), 1);
   assert.equal(await evaluate(`document.fonts.ready.then(()=>document.fonts.check('20px "Fixture Lora"'))`, context), true);
@@ -264,8 +276,98 @@ try {
   await wait(`__events.some(e=>e.type==='opened')`);
   const restored = await evaluate(`__events.filter(e=>e.type==='relocate').at(-1)`);
   assert.equal(restored.index, 1);
-  assert.ok(restored.fraction > 0.49);
+  assert.ok(restored.fraction > 0.3 && restored.fraction < 1);
   checks.push('Directory jump, page/scroll advance and CFI reopen restoration');
+  await command({ type: 'search', requestId: 'epub-chunk-boundary', query: 'cross-boundary-search-token' });
+  await wait(`__events.some(e=>e.type==='searchResults'&&e.requestId==='epub-chunk-boundary'&&e.done)`);
+  const boundaryResults = await evaluate(`__events.filter(e=>e.type==='searchResults'&&e.requestId==='epub-chunk-boundary').flatMap(e=>e.results)`);
+  assert.equal(boundaryResults.length, 1, 'Search spans a 16KiB scan chunk boundary in one real EPUB text node');
+  await command({ type: 'go', target: boundaryResults[0].cfi });
+  await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.index===1`);
+  const boundaryRange = await evaluate(`(()=>{let view=document.getElementById('reader').firstChild;let resolved=view.resolveNavigation(${JSON.stringify(boundaryResults[0].cfi)});let content=view.renderer.getContents().find(x=>x.index===resolved.index);return resolved.anchor(content.doc).toString()})()`);
+  assert.equal(boundaryRange, 'cross-boundary-search-token');
+  checks.push('Long EPUB text-node match crossing a search chunk boundary preserves exact CFI');
+  const scanRules = await evaluate(`(async()=>{
+    const {searchDocument}=await import('./search.js');
+    const scan=async(html,query,budget=50000)=>{
+      const doc=new DOMParser().parseFromString(html,'text/html');
+      const stats={characters:0,limited:false};let matches=[];
+      for await(const match of searchDocument(doc,query,{active:()=>true,stats,maxCharacters:budget})) matches.push(match.range.toString());
+      return {matches,limited:stats.limited};
+    };
+    return {
+      inline:await scan('<p>bridge <em>needle</em> result</p>','bridge needle'),
+      block:await scan('<p>block-left</p><p>right-block</p>','leftright'),
+      br:await scan('<p>block-left<br/>right-block</p>','leftright'),
+      literal:await scan('<p>a.b aXb</p>','a.b'),
+      unicode:await scan('<p>İ 😀😀</p>','😀'),
+      overlap:await scan('<p>aaaa</p>','aaa'),
+      budget:await scan('<p>'+ 'x'.repeat(1000)+'needle</p>','needle',500)
+    };
+  })()`);
+  assert.deepEqual(scanRules.inline.matches, ['bridge needle']);
+  assert.deepEqual(scanRules.block.matches, []);
+  assert.deepEqual(scanRules.br.matches, []);
+  assert.deepEqual(scanRules.literal.matches, ['a.b']);
+  assert.deepEqual(scanRules.unicode.matches, ['😀', '😀']);
+  assert.deepEqual(scanRules.overlap.matches, ['aaa', 'aaa']);
+  assert.deepEqual(scanRules.budget, { matches: [], limited: true });
+  checks.push('Actual DOM search distinguishes inline and block boundaries, escapes literal queries, preserves Unicode offsets, overlap and scan budget');
+  await command({ type: 'close' });
+  for (const [variant, markup] of [
+    ['no-namespace', '<html><head></head><body><h1 id="anchor">Two</h1><table><tr><td>fallback-table-needle</td></tr></table></body></html>'],
+    ['malformed-xhtml', '<html><head></head><body><h1 id="anchor">Two</h1><p>fallback-table-needle & unescaped</body></html>'],
+  ]) {
+    await evaluate('__events=[]');
+    const alternate = zipSync({ ...files, 'OEBPS/ch2.xhtml': strToU8(markup) }, { level: 6 });
+    await sendEPUB('', alternate);
+    await wait(`__events.some(e=>e.type==='opened')`);
+    await command({ type: 'search', requestId: variant, query: 'fallback-table-needle' });
+    await wait(`__events.some(e=>e.type==='searchResults'&&e.requestId===${JSON.stringify(variant)}&&e.done)`);
+    const results = await evaluate(`__events.filter(e=>e.type==='searchResults'&&e.requestId===${JSON.stringify(variant)}).flatMap(e=>e.results)`);
+    assert.equal(results.length, 1, variant);
+    await command({ type: 'go', target: results[0].cfi });
+    await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.index===1`);
+    const targetText = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const r=v.resolveNavigation(${JSON.stringify(results[0].cfi)});return r.anchor(v.renderer.getContents().find(c=>c.index===1).doc).toString()})()`);
+    assert.equal(targetText, 'fallback-table-needle', variant + ' search and renderer share the same DOM tree');
+    await command({ type: 'close' });
+  }
+  checks.push('Unvisited no-namespace and malformed XHTML chapters share renderer HTML fallback and exact search CFI');
+  await evaluate('__events=[]');
+  const largeSection = zipSync({ ...files, 'OEBPS/ch2.xhtml': strToU8(xhtml('Large', '<p>' + 'x'.repeat(1024 * 1024 + 1) + '</p>')) }, { level: 6 });
+  await sendEPUB('', largeSection);
+  await wait(`__events.some(e=>e.type==='opened')`);
+  await command({ type: 'search', requestId: 'source-budget', query: 'never-present' });
+  const limited = await wait(`__events.find(e=>e.type==='searchResults'&&e.requestId==='source-budget'&&e.done)`);
+  assert.equal(limited.truncated, true);
+  assert.equal(limited.results.length, 0);
+  assert.equal(limited.scanned, 1, 'oversized second section is rejected before decompression/DOM parsing');
+  assert.match(limited.error, /跳过 1 个/);
+  checks.push('EPUB search rejects an oversized unvisited section before decompression and reports partial scanning');
+  await command({ type: 'close' });
+  await evaluate('__events=[]');
+  const oversizedFirst = zipSync({ ...files, 'OEBPS/ch1.xhtml': strToU8(xhtml('Large first chapter', '<p>' + 'x'.repeat(1024 * 1024 + 1) + '</p>')) }, { level: 6 });
+  // Restore into the unchanged second section, leaving the oversized first
+  // section unvisited by the renderer while search applies its own source limit.
+  await sendEPUB(saved.location, oversizedFirst);
+  await wait(`__events.some(e=>e.type==='opened')`);
+  await command({ type: 'search', requestId: 'after-source-budget', query: 'cross-boundary-search-token' });
+  await wait(`__events.some(e=>e.type==='searchResults'&&e.requestId==='after-source-budget'&&e.done)`);
+  const afterBudgetBatches = await evaluate(`__events.filter(e=>e.type==='searchResults'&&e.requestId==='after-source-budget')`);
+  const afterBudgetHits = afterBudgetBatches.flatMap(event => event.results);
+  assert.equal(afterBudgetHits.length, 1, 'An oversized first section cannot hide a match in a later normal section');
+  const afterBudgetTerminal = afterBudgetBatches.at(-1);
+  assert.equal(afterBudgetTerminal.truncated, true);
+  assert.equal(afterBudgetTerminal.scanned, 1);
+  assert.equal(afterBudgetTerminal.total, 2);
+  assert.match(afterBudgetTerminal.error, /跳过 1 个/);
+  assert.ok(afterBudgetBatches.slice(0, -1).every(event => !event.done && event.error === undefined), 'Only the terminal batch explains partial coverage');
+  await command({ type: 'go', target: afterBudgetHits[0].cfi });
+  await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.index===1`);
+  const afterBudgetRange = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const r=v.resolveNavigation(${JSON.stringify(afterBudgetHits[0].cfi)});return r.anchor(v.renderer.getContents().find(c=>c.index===1).doc).toString()})()`);
+  assert.equal(afterBudgetRange, 'cross-boundary-search-token');
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='error').length`), 0);
+  checks.push('EPUB search skips an oversized first chapter, finds a later chapter and resolves its exact CFI while reporting partial coverage');
   await command({ type: 'close' });
   const txtChapters = ['第一章\n' + '离线文本。<script>正文字符串不是脚本</script>\n'.repeat(180), '第二章\n' + '继续阅读并恢复。\n'.repeat(180)];
   await evaluate(`__events=[];__chapters=${JSON.stringify(txtChapters)}`);
@@ -274,7 +376,20 @@ try {
   await wait(`__events.some(e=>e.type==='opened')`);
   assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='chapterRequest').map(e=>e.index)`), [0]);
   checks.push('TXT requests first chapter only and accepts chunked native reply');
+  await command({ type: 'search', requestId: 'txt-literal-search', query: '<script>' });
+  await wait(`__events.some(e=>e.type==='searchResults'&&e.requestId==='txt-literal-search'&&e.done)`);
+  const txtSearch = await evaluate(`__events.filter(e=>e.type==='searchResults'&&e.requestId==='txt-literal-search')`);
+  const txtHits = txtSearch.flatMap(event => event.results);
+  assert.ok(txtHits.length > 0 && txtHits.length <= 200);
+  assert.ok(txtHits.every(hit => hit.excerpt.includes('<script>正文字符串不是脚本</script>') && hit.cfi.startsWith('epubcfi(')));
   context = await getFrameContext();
+  assert.equal(await evaluate(`document.body.textContent.includes('<script>正文字符串不是脚本</script>')`, context), true);
+  assert.equal(await evaluate(`document.querySelectorAll('script').length`, context), 0, 'TXT search excerpts stay plain data; malicious-looking text is never inserted as markup');
+  await command({ type: 'go', target: txtHits[0].cfi });
+  await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.index===0`);
+  const txtSearchRange = await evaluate(`(()=>{let view=document.getElementById('reader').firstChild;let resolved=view.resolveNavigation(${JSON.stringify(txtHits[0].cfi)});let content=view.renderer.getContents().find(x=>x.index===resolved.index);return resolved.anchor(content.doc).toString()})()`);
+  assert.equal(txtSearchRange, '<script>');
+  checks.push('Real TXT search treats script-looking book text as inert text, returns a bounded CFI result and navigates to exact match');
   assert.equal(await evaluate(`document.querySelectorAll('script').length`, context), 0);
   assert.equal(await evaluate(`document.body.textContent.includes('<script>正文字符串不是脚本</script>')`, context), true);
   await command({ type: 'go', target: 'txt:1' });

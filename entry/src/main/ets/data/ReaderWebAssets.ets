@@ -5,7 +5,7 @@ import { common } from '@kit.AbilityKit';
 export const READER_ORIGIN: string = 'https://reader.local.invalid';
 export const READER_PAGE_URL: string = READER_ORIGIN + '/reader/index.html';
 const ASSETS: string[] = [
-  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js',
+  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js', 'search.js',
   'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
   'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
   'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js'

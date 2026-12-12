@@ -177,7 +177,7 @@ test('additive RDB upgrade preserves v1 books, bookmarks, progress and preferenc
   const reading = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
   fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ reading: JSON.stringify(reading) }));
   await h.open();
-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 2);
+  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 5);
   assert.equal((await h.store.listBooks())[0].title, '旧书');
   assert.equal((await h.store.getBookmarks('old-book'))[0].excerpt, '原文');
   await h.store.saveProgress('old-book', 'new-cfi', 0.7, '第三章');

@@ -277,8 +277,14 @@ test('navigation helper permits only the entry, initialization blank and own Blo
   ]) assert.equal(allowReaderNavigation(url), false, url);
 });
 
-test('module permission manifest keeps the local reader offline', () => {
+test('module permission manifest keeps the local reader offline and limits image sources', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/module.json5'), 'utf8').replace(/^\uFEFF/, ''));
   assert.ok(!(manifest.module.requestPermissions || []).some(p => p.name === 'ohos.permission.INTERNET'));
   assert.doesNotMatch(source, /(?:\bfetch\s*\(|\bhttp\.request\s*\(|\.loadUrl\s*\()/, 'resource adapter does not start fallback network requests');
+  const page = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.match(page, /\.fileAccess\(false\)\.onlineImageAccess\(false\)\.imageAccess\(true\)\.domStorageAccess\(false\)/,
+    'EPUB images load automatically while online images and arbitrary file access stay disabled');
+  const html = fs.readFileSync(path.join(readerRoot, 'index.html'), 'utf8');
+  assert.match(html, /img-src blob: data:/);
+  assert.match(html, /connect-src 'none'/);
 });

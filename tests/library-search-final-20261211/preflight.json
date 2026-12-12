@@ -1,0 +1,3489 @@
+{
+  "at": "2026-12-11T11:05:28.077Z",
+  "runtime": "C:\\Users\\WINGS\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\bin\\node.exe",
+  "node": "v24.21.0",
+  "handoff": {
+    "tests/native-page.test.cjs": {
+      "expected": "631a60abcb1bf555721a8bfacdfece865095a1fffd7ad9422de8785af5d6a71b",
+      "actual": "631a60abcb1bf555721a8bfacdfece865095a1fffd7ad9422de8785af5d6a71b",
+      "matches": true
+    },
+    "tests/library-search-page-pass1.log": {
+      "expected": "d4bf730985493acac4cfebbe63fd81d83a5e51f69fb410a054d5f58b47dec0af",
+      "actual": "d4bf730985493acac4cfebbe63fd81d83a5e51f69fb410a054d5f58b47dec0af",
+      "matches": true
+    }
+  },
+  "engineOutput": {
+    "alignment-review.diff": {
+      "bytes": 177772,
+      "sha256": "90bdb87071f09ecd3026db6bdba4e0a43c0f3d11fa9af1299385c5e670357632"
+    },
+    "brand-resources-current.json": {
+      "bytes": 1559,
+      "sha256": "be2995c3580c1d70c2ae49c2428d073b760c5805a4620b0f42435f52bce26c62"
+    },
+    "brand-resources.json": {
+      "bytes": 2030,
+      "sha256": "193d3a201c380d4ecbd616bd302429e75db239964dba2cf0e6c512b2ec79ca96"
+    },
+    "brand-resources.txt": {
+      "bytes": 3052,
+      "sha256": "fd6d1b793fced94aa87450e303d954ccfb2fc7a00bbef4e8b15ab5069e677b99"
+    },
+    "browser-profile-debug/Ad Blocking/blocklist": {
+      "bytes": 107893,
+      "sha256": "19b7c7d79c6005dccd7383918de14ace66f41cdf1fa15d591ff36e9c51eb7879"
+    },
+    "browser-profile-debug/AutoLaunchProtocolsComponent/1.0.0.12/manifest.json": {
+      "bytes": 135,
+      "sha256": "bf066a2cf10074e847bef7c066a9c84deada6586412e181cb417c6426a5d60a4"
+    },
+    "browser-profile-debug/AutoLaunchProtocolsComponent/1.0.0.12/protocols.json": {
+      "bytes": 3672,
+      "sha256": "2edf732da5fd827859e7a1a5b69a4a622cfc416f60a6ae04154d5aad3a1bccec"
+    },
+    "browser-profile-debug/BrowserMetrics-spare.pma": {
+      "bytes": 4194304,
+      "sha256": "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8"
+    },
+    "browser-profile-debug/component_crx_cache/77ab8c118fd534ab1cf48f984963d6d35ebf06580b0041ec7d594ce88561ad84": {
+      "bytes": 579893,
+      "sha256": "77ab8c118fd534ab1cf48f984963d6d35ebf06580b0041ec7d594ce88561ad84"
+    },
+    "browser-profile-debug/component_crx_cache/8cdbcef0ee51fcfab8f4353e62e82e6e90288144d4da3515719f2355c17501d4": {
+      "bytes": 13503686,
+      "sha256": "8cdbcef0ee51fcfab8f4353e62e82e6e90288144d4da3515719f2355c17501d4"
+    },
+    "browser-profile-debug/component_crx_cache/95fd9d48e4fc245a3f3a99a3a16ecd1355050ba3f4afc555f19a97c7f9b49677": {
+      "bytes": 1355,
+      "sha256": "95fd9d48e4fc245a3f3a99a3a16ecd1355050ba3f4afc555f19a97c7f9b49677"
+    },
+    "browser-profile-debug/component_crx_cache/a303d3e5019f49444469f483d3f4e0d6474aa71743cb31c9002935ea0ffc7206": {
+      "bytes": 21118,
+      "sha256": "a303d3e5019f49444469f483d3f4e0d6474aa71743cb31c9002935ea0ffc7206"
+    },
+    "browser-profile-debug/component_crx_cache/a9592ae40712c6cfdf7d142e2563ca4ec8f696cfe53e267ad0ea630c43beaa33": {
+      "bytes": 2772537,
+      "sha256": "a9592ae40712c6cfdf7d142e2563ca4ec8f696cfe53e267ad0ea630c43beaa33"
+    },
+    "browser-profile-debug/component_crx_cache/b15b22368b372e7b775a98cfd039bc53643df0a21a941f513964c25a28de587b": {
+      "bytes": 24441,
+      "sha256": "b15b22368b372e7b775a98cfd039bc53643df0a21a941f513964c25a28de587b"
+    },
+    "browser-profile-debug/component_crx_cache/cde4f808f038aaffece9680c0356ded00c81c4559e0a431acb45d1276425d9eb": {
+      "bytes": 1922,
+      "sha256": "cde4f808f038aaffece9680c0356ded00c81c4559e0a431acb45d1276425d9eb"
+    },
+    "browser-profile-debug/component_crx_cache/metadata.json": {
+      "bytes": 796,
+      "sha256": "093141be49bf67a9a882a48fd2624c37db2503a67f9e53e43c544ced7d3f3851"
+    },
+    "browser-profile-debug/Crashpad/metadata": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Crashpad/settings.dat": {
+      "bytes": 288,
+      "sha256": "ff5024d1d28986e33ba83a789c67c847366727b4b1b27e62933fcdeb4cb10e57"
+    },
+    "browser-profile-debug/Crashpad/throttle_store.dat": {
+      "bytes": 20,
+      "sha256": "41c91a9c93d76295746a149dce7ebb3b9ee2cb551d84365fff108e59a61cc304"
+    },
+    "browser-profile-debug/Default/Affiliation Database": {
+      "bytes": 98304,
+      "sha256": "3574cd7a24f4e85032f90545fd3f425dde18727d417adc188771b017201a0a68"
+    },
+    "browser-profile-debug/Default/Affiliation Database-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/arbitration_service_config.json": {
+      "bytes": 21112,
+      "sha256": "37960b03ae752b85dc89bb4b9157357142120a74ad87cab5243948a2db2e74c8"
+    },
+    "browser-profile-debug/Default/AutofillAiModelCache/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/AutofillAiModelCache/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/AutofillAiModelCache/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/AutofillStrikeDatabase/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/AutofillStrikeDatabase/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/AutofillStrikeDatabase/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Blueprints/blueprint_presence_index.json": {
+      "bytes": 24,
+      "sha256": "06398f1f11c73e23cc922fcc1fe2922a03ce60754a692c226cf9d1b1daed2739"
+    },
+    "browser-profile-debug/Default/BookmarkMergedSurfaceOrdering": {
+      "bytes": 6,
+      "sha256": "4489f9e3e454748b3521eb214e0a5694d562cff3d9ff511cb456953c8f534c00"
+    },
+    "browser-profile-debug/Default/Bookmarks": {
+      "bytes": 88320,
+      "sha256": "59835c7cf1359cf1c5013f40ce744a9423c55784f0f53fa08c0c7ce4ea52b3a5"
+    },
+    "browser-profile-debug/Default/Bookmarks.bak": {
+      "bytes": 88320,
+      "sha256": "77909cf35068b8f6de18c2bdde66e7e7bada73261afe1a2183dd94ab1d2c4801"
+    },
+    "browser-profile-debug/Default/BudgetDatabase/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/BudgetDatabase/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/BudgetDatabase/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Cache/Cache_Data/data_0": {
+      "bytes": 45056,
+      "sha256": "246eb67c0d67f8a2ae8927f8dd775a44b72b4b1647a0f458618f0e905e19877f"
+    },
+    "browser-profile-debug/Default/Cache/Cache_Data/data_1": {
+      "bytes": 270336,
+      "sha256": "44c7b2f62f93a51b3d01de323d34cbfe4a969f76fddac786ffbbe8e3feef3c8a"
+    },
+    "browser-profile-debug/Default/Cache/Cache_Data/data_2": {
+      "bytes": 1056768,
+      "sha256": "fbb9428a4ab143a288e3c14182584c22402cdd01734254d5f32ad3194b82e7c6"
+    },
+    "browser-profile-debug/Default/Cache/Cache_Data/data_3": {
+      "bytes": 4202496,
+      "sha256": "ed9ccf45a636a49f04091c45daa0b7b7b42af02dfa8b65ec10075f80f85cf056"
+    },
+    "browser-profile-debug/Default/Cache/Cache_Data/f_000001": {
+      "bytes": 53544,
+      "sha256": "dcd6c433670fedcde9b47601c0ab4de2c9ecedb1bd6e13b0fa1121c425f36985"
+    },
+    "browser-profile-debug/Default/Cache/Cache_Data/index": {
+      "bytes": 524656,
+      "sha256": "ecaea803884a62f73501d11ba33d16fd0662c864389ba904e44265a6359f72a8"
+    },
+    "browser-profile-debug/Default/Cache/No_Vary_Search/journal.baj": {
+      "bytes": 4,
+      "sha256": "9c169428d852e25bd59b27652ed533d2a1f09f96e4c329fa5e06f47e16731543"
+    },
+    "browser-profile-debug/Default/Cache/No_Vary_Search/snapshot.baf": {
+      "bytes": 20,
+      "sha256": "0c2dd377ed0cc66161e9db8f89f7d8bcb3ad8c06c4a054bdcba214ab05f58c9a"
+    },
+    "browser-profile-debug/Default/ClientCertificates/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/ClientCertificates/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/ClientCertificates/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Code Cache/js/0295f6507fd05ac4_0": {
+      "bytes": 25544,
+      "sha256": "59668f7e9bbacf02c29e26df9b12151c2cc0b775e1b3db4664464674ae150bb3"
+    },
+    "browser-profile-debug/Default/Code Cache/js/0828920220bef994_0": {
+      "bytes": 1288,
+      "sha256": "f2984f8b5a897715ad3971797fb55d4235fb6a40ccbf0a920e04febee00aa6f8"
+    },
+    "browser-profile-debug/Default/Code Cache/js/2a8a6f695a3ff316_0": {
+      "bytes": 303,
+      "sha256": "d72b8ae21d2792fb173a322a18df02a517010e66bd28bb887047a9de859becee"
+    },
+    "browser-profile-debug/Default/Code Cache/js/2bb73d9c148449a8_0": {
+      "bytes": 26712,
+      "sha256": "c73c5cf076ece3cbe9c7e9054412869f2fc97a952efc20a19b6e81cb5d6d4325"
+    },
+    "browser-profile-debug/Default/Code Cache/js/2cca9bc741a6516d_0": {
+      "bytes": 306,
+      "sha256": "0fe3ad824904a5af5b530cb0cf7c9f5485eb1bd775c968880e74fdf83c68384e"
+    },
+    "browser-profile-debug/Default/Code Cache/js/3de45824cf4915a1_0": {
+      "bytes": 4597,
+      "sha256": "84bd22360e47151ebac45ce72f11b7db11815c28e2f3553e33990949e6370115"
+    },
+    "browser-profile-debug/Default/Code Cache/js/43a6c70e36a0413f_0": {
+      "bytes": 12565,
+      "sha256": "ec03f64540442b29e1bcdfdd72b0c16e9fd50c36785638166dc5128ec594e2d4"
+    },
+    "browser-profile-debug/Default/Code Cache/js/4c9da18fb006c1fa_0": {
+      "bytes": 13442,
+      "sha256": "f7cc7d13dfd0ff1e1702f47b9f23229c58c455d970755c8a20d42d9924730acd"
+    },
+    "browser-profile-debug/Default/Code Cache/js/5aeffc3f3778019c_0": {
+      "bytes": 9866,
+      "sha256": "c88210519f72831387bc9aad3ac37ff622e76bd8f9da04d852bc8d6b82acd315"
+    },
+    "browser-profile-debug/Default/Code Cache/js/5cce1706364839f1_0": {
+      "bytes": 307,
+      "sha256": "7ee095844151c83a8e5a35d1e2db57864c19a635535b9fec83eddb9ffbd5435e"
+    },
+    "browser-profile-debug/Default/Code Cache/js/5f453a3ffdaa89d3_0": {
+      "bytes": 1121,
+      "sha256": "566181f34b03ab9f04b82bd544ed393b4dadcfaa9df59efcc53839da5a181fff"
+    },
+    "browser-profile-debug/Default/Code Cache/js/5fbb54f36261c413_0": {
+      "bytes": 308,
+      "sha256": "4b6c191fcda8cc0bffb91685658f68196aa5faf9977d362b27fb30a92d26ee39"
+    },
+    "browser-profile-debug/Default/Code Cache/js/60f3bfd9694711ba_0": {
+      "bytes": 2471,
+      "sha256": "9b484dbfd9c5c7d0fc90affb384272e522e5df58e6d12679e8f0731ab6a6beca"
+    },
+    "browser-profile-debug/Default/Code Cache/js/70d02f470a3f9a11_0": {
+      "bytes": 2525,
+      "sha256": "b45aa72f1e3b6316af0f9de9efc9cba738065d7d4cfe9a7de42889ed26cad25e"
+    },
+    "browser-profile-debug/Default/Code Cache/js/7de0dc67a2b3a69c_0": {
+      "bytes": 307,
+      "sha256": "6e573172f6e678f0f7a7464aeae307228eed9a8213c47c15578084ead7d9afd0"
+    },
+    "browser-profile-debug/Default/Code Cache/js/8020acacb3d13763_0": {
+      "bytes": 321,
+      "sha256": "ae7287284a6705896ba9c998b7c04923ce6b77b460ab5903fb73bce7360d9549"
+    },
+    "browser-profile-debug/Default/Code Cache/js/8bb1867be67136eb_0": {
+      "bytes": 305,
+      "sha256": "de00219b45457f182be695ed2b28c7df3e7c24bfcca805d6aec349770b38de1f"
+    },
+    "browser-profile-debug/Default/Code Cache/js/945cb8fb56d09a8e_0": {
+      "bytes": 321,
+      "sha256": "59c214b5cffb48f03d0f0baba24e378242f59b08f6c6fad4f8a46bf466990ada"
+    },
+    "browser-profile-debug/Default/Code Cache/js/98d9159b7b187a51_0": {
+      "bytes": 1464,
+      "sha256": "411c9cab156006d10b89485b372d665c1afa7fba25bea8e610a53717b4d41359"
+    },
+    "browser-profile-debug/Default/Code Cache/js/a187cd502a9b7d33_0": {
+      "bytes": 271,
+      "sha256": "4169e5c896642d8160399fc5710dc0281ef5cbf9ecee99b879baf130d3929305"
+    },
+    "browser-profile-debug/Default/Code Cache/js/b21fb45197b9c728_0": {
+      "bytes": 303,
+      "sha256": "5c688f70955322f5ec955927d934120968fdf8ba2eeecc4d15b815b86367c8ff"
+    },
+    "browser-profile-debug/Default/Code Cache/js/baded5730168391f_0": {
+      "bytes": 313,
+      "sha256": "f7cad671293fb10f45f2fdc11a8e59a0a6f189d2c605abc9e65b8f5b0da9fff1"
+    },
+    "browser-profile-debug/Default/Code Cache/js/c8a3892b391b1238_0": {
+      "bytes": 3031,
+      "sha256": "6d878176c08a7be803b1fcd0d15374dab93045580f067f2503d8a7f84c5f4d90"
+    },
+    "browser-profile-debug/Default/Code Cache/js/e853eb6359d6fe44_0": {
+      "bytes": 260,
+      "sha256": "b50e1de3dcb39d99a2dce4ea7f416290332ad1dda5b6cf861f61d19c7997ea66"
+    },
+    "browser-profile-debug/Default/Code Cache/js/e94999eac39dfd99_0": {
+      "bytes": 317,
+      "sha256": "47ec681aef7f67ede324c98115f52d4fb54e52a7f997d9214824cfb90386f96a"
+    },
+    "browser-profile-debug/Default/Code Cache/js/e9a142a21b9ad9ef_0": {
+      "bytes": 297,
+      "sha256": "b00ecc61de151a555ce2cd99806a2fbff9ef341912fd501eb1a5939af94b75ec"
+    },
+    "browser-profile-debug/Default/Code Cache/js/ebce9e52a869b921_0": {
+      "bytes": 303,
+      "sha256": "03bc753fa0a5c4fb2f06a93e4b8252215cfbcda9e444a50e56f5e88b98a98548"
+    },
+    "browser-profile-debug/Default/Code Cache/js/f2d94b7fad0be32a_0": {
+      "bytes": 1942,
+      "sha256": "1ea3d4d98d7fd323713ccbd526cdbb8eb05b188ce4affe15b0f23248719d1f4b"
+    },
+    "browser-profile-debug/Default/Code Cache/js/f4e67e3641638d57_0": {
+      "bytes": 1289,
+      "sha256": "a106b0f084b454a65cad708758dc08db043c18e3cbd2c42274fd457c7eee72c4"
+    },
+    "browser-profile-debug/Default/Code Cache/js/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Code Cache/js/index-dir/the-real-index": {
+      "bytes": 744,
+      "sha256": "d1868ab76eb41a3044fdca5f43a8d8bd682fd63de4dd32a8b478d527eb21b04c"
+    },
+    "browser-profile-debug/Default/Code Cache/wasm/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Code Cache/wasm/index-dir/the-real-index": {
+      "bytes": 48,
+      "sha256": "7b7c3974b3b8fb40361afb0a857bac53e2b38193b0fb2a6ed87101ab41fae2f8"
+    },
+    "browser-profile-debug/Default/commerce_subscription_db/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/commerce_subscription_db/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/commerce_subscription_db/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/DawnGraphiteCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/Default/DawnGraphiteCache/data_1": {
+      "bytes": 270336,
+      "sha256": "902f30c1fb0597d0734bc34b979ec5d131f8f39a4b71b338083821216ec8d61b"
+    },
+    "browser-profile-debug/Default/DawnGraphiteCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/Default/DawnGraphiteCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/Default/DawnGraphiteCache/index": {
+      "bytes": 262512,
+      "sha256": "9568d669470514ea9604c90e3cc5fb3e4ed06993ca67b307a076e68c21c0f23f"
+    },
+    "browser-profile-debug/Default/DawnWebGPUCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/Default/DawnWebGPUCache/data_1": {
+      "bytes": 270336,
+      "sha256": "902f30c1fb0597d0734bc34b979ec5d131f8f39a4b71b338083821216ec8d61b"
+    },
+    "browser-profile-debug/Default/DawnWebGPUCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/Default/DawnWebGPUCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/Default/DawnWebGPUCache/index": {
+      "bytes": 262512,
+      "sha256": "2804f2baaee697289006c9bce9139677338cb52518b0eacef6ae3b94d180429e"
+    },
+    "browser-profile-debug/Default/declarative_performance_observer.db": {
+      "bytes": 32768,
+      "sha256": "5acd4d739143fee3e37c87af22f0a06d720f93a1432fc9f131b6da59f9d10a36"
+    },
+    "browser-profile-debug/Default/declarative_performance_observer.db-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/DIPS": {
+      "bytes": 4096,
+      "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+    },
+    "browser-profile-debug/Default/DIPS-wal": {
+      "bytes": 78312,
+      "sha256": "56b0f5ff45785c57e00749900604e3d8db4abb3ba769f45103514f76bd3c1d28"
+    },
+    "browser-profile-debug/Default/discounts_db/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/discounts_db/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/discounts_db/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/discount_infos_db/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/discount_infos_db/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/discount_infos_db/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/DualEngine/SiteList-Consumer.json": {
+      "bytes": 5524,
+      "sha256": "1aa852cc8633bcb290c9f3343a93120abbf4d1e59a83ae552527d8350ec48525"
+    },
+    "browser-profile-debug/Default/Edge Profile Picture.png": {
+      "bytes": 114733,
+      "sha256": "45cc63f939e1626844f0bdba038c81b4386539ba037a620901d5ee38d0b8e18f"
+    },
+    "browser-profile-debug/Default/EdgeCoupons/coupons_data.db/000003.log": {
+      "bytes": 25190,
+      "sha256": "c9c3dd17741474c88faef92df23d304f52bc59c1db8b4b0c7aa6d44bd3f043db"
+    },
+    "browser-profile-debug/Default/EdgeCoupons/coupons_data.db/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/EdgeCoupons/coupons_data.db/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/EdgeCoupons/coupons_data.db/LOG": {
+      "bytes": 418,
+      "sha256": "94f7509edf985b114c8628b8a714ee4015fc037c36efff19563f57d1ec1be99f"
+    },
+    "browser-profile-debug/Default/EdgeCoupons/coupons_data.db/LOG.old": {
+      "bytes": 415,
+      "sha256": "05f152e7cb107cc4d053e072b37f007b9965e446e3a1529eb7f14e3013512b61"
+    },
+    "browser-profile-debug/Default/EdgeCoupons/coupons_data.db/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/EdgeHubAppUsage/EdgeHubAppUsageSQLite.db": {
+      "bytes": 32768,
+      "sha256": "03eeacba409976c3efbc8ba3abbef1f3f427d5e1fe60b1bcf7bf0c572a4c9405"
+    },
+    "browser-profile-debug/Default/EdgeHubAppUsage/EdgeHubAppUsageSQLite.db-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/EdgeJourneys/EdgeJourneys.db": {
+      "bytes": 16384,
+      "sha256": "2b5cb2f718f7fb095a6f44746a09ec5b5ef084a8397eabe00e0e8d3c16c08f72"
+    },
+    "browser-profile-debug/Default/EdgeJourneys/EdgeJourneys.db-wal": {
+      "bytes": 196928,
+      "sha256": "152ee2959f7d5e544a0d7dc1693bc6179a236b35a2b86fd21b618cbfc5faaf17"
+    },
+    "browser-profile-debug/Default/EdgePushStorageWithConnectTokenAndKey/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/EdgePushStorageWithConnectTokenAndKey/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/EdgePushStorageWithConnectTokenAndKey/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/EdgeSessions/SessionRestoreLog": {
+      "bytes": 26748,
+      "sha256": "d74516bc7f4483d52a7939d249c30b4421058543e6fd46f670ec0083f1478f2d"
+    },
+    "browser-profile-debug/Default/EncryptedBookmarks2": {
+      "bytes": 88351,
+      "sha256": "83a5ccf36365d2766415ce8b95a50b0c7cd49f79c1bebd2f0f67f8c3af975573"
+    },
+    "browser-profile-debug/Default/EncryptedBookmarks2.bak": {
+      "bytes": 88351,
+      "sha256": "a864471ebfc1102e4ee46ff5da46c00d8a4fd49b57b2539e762c5749942411be"
+    },
+    "browser-profile-debug/Default/EntityExtraction/domains_config.json": {
+      "bytes": 131562,
+      "sha256": "5c2c57cbc072a51d15888dca45ba8886ba9af7a7f912b00979fb7ca80aeacf02"
+    },
+    "browser-profile-debug/Default/Extension Rules/000003.log": {
+      "bytes": 209,
+      "sha256": "bb6cc6df54cf476d95409032c79e065f4e10d512e73f7e16018e550456f753d5"
+    },
+    "browser-profile-debug/Default/Extension Rules/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Extension Rules/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Extension Rules/LOG": {
+      "bytes": 456,
+      "sha256": "7911dc6bc8a2fab50bc71d670f9a27ce76160acefdea46fd3537d26869b21f77"
+    },
+    "browser-profile-debug/Default/Extension Rules/LOG.old": {
+      "bytes": 415,
+      "sha256": "6fae69c98c98b21d13a55cb5af57b56f1e20ec6e5365845163d9f134b5775e25"
+    },
+    "browser-profile-debug/Default/Extension Rules/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Extension Scripts/000003.log": {
+      "bytes": 209,
+      "sha256": "bb6cc6df54cf476d95409032c79e065f4e10d512e73f7e16018e550456f753d5"
+    },
+    "browser-profile-debug/Default/Extension Scripts/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Extension Scripts/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Extension Scripts/LOG": {
+      "bytes": 460,
+      "sha256": "28b127e4fbbc0b59442436f9d854c7d728921863cc8daf3a1eb9d654be5309c3"
+    },
+    "browser-profile-debug/Default/Extension Scripts/LOG.old": {
+      "bytes": 419,
+      "sha256": "c57842a4788edde683e9d5ae016f74e319d40020b368dd4a9dc752ce93b2b0a8"
+    },
+    "browser-profile-debug/Default/Extension Scripts/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Extension State/000003.log": {
+      "bytes": 418,
+      "sha256": "1b8b50a996172c16e93ac48bcb94a3592beed51d3ef03f87585a1a5e6ec37f6b"
+    },
+    "browser-profile-debug/Default/Extension State/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Extension State/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Extension State/LOG": {
+      "bytes": 394,
+      "sha256": "a52d705567cc609daeb7a2c680938de412c2800a3441a4a9d91067712038d5da"
+    },
+    "browser-profile-debug/Default/Extension State/LOG.old": {
+      "bytes": 391,
+      "sha256": "8e536f951051256f8786498959c0267642f0123329ec9af75db071849c799466"
+    },
+    "browser-profile-debug/Default/Extension State/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/ExtensionActivityEdge": {
+      "bytes": 32768,
+      "sha256": "5a15cf72e85214dd2c5b5a116a2249bab43002685e07a8ca2b6feba041d1fdf4"
+    },
+    "browser-profile-debug/Default/ExtensionActivityEdge-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Favicons": {
+      "bytes": 116736,
+      "sha256": "3e795b278dcc05b7fc68c260d1af14944f9b28b6c3b956ca14fee28c2fcb89ad"
+    },
+    "browser-profile-debug/Default/Favicons-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/favorites_diagnostic.log": {
+      "bytes": 20338,
+      "sha256": "c5f6a88f3802539d7bfcfaf47cf706108e9a7e8a607dcf7de8f595215157dbaa"
+    },
+    "browser-profile-debug/Default/GPUCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/Default/GPUCache/data_1": {
+      "bytes": 270336,
+      "sha256": "902f30c1fb0597d0734bc34b979ec5d131f8f39a4b71b338083821216ec8d61b"
+    },
+    "browser-profile-debug/Default/GPUCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/Default/GPUCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/Default/GPUCache/index": {
+      "bytes": 262512,
+      "sha256": "036c8e351df6eccd742645f3a572f446a828d7ac1936b9af4ccf38d18d06b5e7"
+    },
+    "browser-profile-debug/Default/heavy_ad_intervention_opt_out.db": {
+      "bytes": 16384,
+      "sha256": "c2092d8a0b24c53c3c2d29a4748cda76049349d6f0e0a7119a93984db3b4d050"
+    },
+    "browser-profile-debug/Default/heavy_ad_intervention_opt_out.db-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/History": {
+      "bytes": 524288,
+      "sha256": "dfc28eb01de40cb1f250a29c09387539ea76da99a03628a15df6c73367275a1d"
+    },
+    "browser-profile-debug/Default/History-journal": {
+      "bytes": 205712,
+      "sha256": "5d49603380ecd6954f7b5e4870efdfdccde97614a5dfabb0d6ea731524bb72e8"
+    },
+    "browser-profile-debug/Default/HubApps": {
+      "bytes": 106271,
+      "sha256": "1d6930f07ee7d43c6f5b2d47d7db9ceae4be4aa1864f3b3e1cfb0688776d829b"
+    },
+    "browser-profile-debug/Default/HubApps Icons": {
+      "bytes": 28672,
+      "sha256": "26b99f4ff723620f3488ebb2f62c94dc2d29c1c33af5cfcacb46930fed04e956"
+    },
+    "browser-profile-debug/Default/HubApps Icons-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/load_statistics.db": {
+      "bytes": 4096,
+      "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+    },
+    "browser-profile-debug/Default/load_statistics.db-shm": {
+      "bytes": 32768,
+      "sha256": "80702ad34c48d4cbfe502d5b456ba88aad800be736aa65f4cae9b97b2d1129f1"
+    },
+    "browser-profile-debug/Default/load_statistics.db-wal": {
+      "bytes": 1021792,
+      "sha256": "8a4bac584f362c5b341d9020fc36bdfcca00e5cf246f6b7f65fa6b8b86ca307b"
+    },
+    "browser-profile-debug/Default/Local Extension Settings/jdiccldimpdaibmpdkjnbmckianbfold/000003.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Local Extension Settings/jdiccldimpdaibmpdkjnbmckianbfold/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Local Extension Settings/jdiccldimpdaibmpdkjnbmckianbfold/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Local Extension Settings/jdiccldimpdaibmpdkjnbmckianbfold/LOG": {
+      "bytes": 499,
+      "sha256": "ac4e9fb226eb4f9374a9b4d8bd452eba0862b9adb53055d19ccd76aa09cee078"
+    },
+    "browser-profile-debug/Default/Local Extension Settings/jdiccldimpdaibmpdkjnbmckianbfold/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Local Storage/leveldb/000003.log": {
+      "bytes": 49,
+      "sha256": "af47b5d07d2f1aa55711e00774a429289267a82e604602df8fdd2c5047626159"
+    },
+    "browser-profile-debug/Default/Local Storage/leveldb/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Local Storage/leveldb/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Local Storage/leveldb/LOG": {
+      "bytes": 406,
+      "sha256": "b0a885efde492f57d5d4599d489a07b9d735f10b4a084f674d0650c4960b3516"
+    },
+    "browser-profile-debug/Default/Local Storage/leveldb/LOG.old": {
+      "bytes": 406,
+      "sha256": "fe806e857f9895f771554ac9a87e2b4d22c65cb73436904bf3d3ceca4b18e780"
+    },
+    "browser-profile-debug/Default/Local Storage/leveldb/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Login Data": {
+      "bytes": 270336,
+      "sha256": "8739e50a9e2c61de156ca3b440c2a202287583e5ae415ce49f431d21868fa236"
+    },
+    "browser-profile-debug/Default/Login Data For Account": {
+      "bytes": 51200,
+      "sha256": "2d6ae063271c0fad21c1fc79dc188130eafd051a49fafb7c4d6c6e10454a9adf"
+    },
+    "browser-profile-debug/Default/Login Data For Account-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Login Data-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Network/Cookies": {
+      "bytes": 28672,
+      "sha256": "32cba64f4f8e3d5c31aa220dcf34d7c64bcd1ba5f0b03563a08eaf4f95f9a56a"
+    },
+    "browser-profile-debug/Default/Network/Cookies-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Network/Device Bound Sessions": {
+      "bytes": 20480,
+      "sha256": "674c46b6a8d7e500aece0ea9cffd76702e96b2626a98af493be09bed195122df"
+    },
+    "browser-profile-debug/Default/Network/Device Bound Sessions-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Network/Network Persistent State": {
+      "bytes": 977,
+      "sha256": "6b7eb8b4e040013949cb7535828a2049cd30196e88d58fae444817d3046b666f"
+    },
+    "browser-profile-debug/Default/Network/NetworkDataMigrated": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Network/Reporting and NEL": {
+      "bytes": 36864,
+      "sha256": "84b6314ad4c82f625a35e624cfb401c5f904faf8e99f5d07df7a6d07fbae0c8b"
+    },
+    "browser-profile-debug/Default/Network/Reporting and NEL-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Network/SCT Auditing Pending Reports": {
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "browser-profile-debug/Default/Network/Sdch Dictionaries": {
+      "bytes": 40,
+      "sha256": "6028bd681dbf11a0a58dde8a0cd884115c04caa59d080ba51bde1b086ce0079d"
+    },
+    "browser-profile-debug/Default/Network/Trust Tokens": {
+      "bytes": 36864,
+      "sha256": "e0c184149738cf7275ab0bf33005719f786fbe0b9585a5b261b801c468f1cfb4"
+    },
+    "browser-profile-debug/Default/Network/Trust Tokens-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Network Action Predictor": {
+      "bytes": 53248,
+      "sha256": "45512641ac2f33b477eeb31ad86175dc3e125dec88f1db831764e35d5fa8af9b"
+    },
+    "browser-profile-debug/Default/Network Action Predictor-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Nurturing/campaign_history": {
+      "bytes": 20480,
+      "sha256": "45b266c88e9bb842219cc73695ff398b0ac7718e64fc57c05bf06aafab0554f5"
+    },
+    "browser-profile-debug/Default/Nurturing/campaign_history-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/optimization_guide_hint_cache_store/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/optimization_guide_hint_cache_store/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/optimization_guide_hint_cache_store/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/parcel_tracking_db/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/parcel_tracking_db/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/parcel_tracking_db/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Password_Diagnostics/PMLog_13441299905507725": {
+      "bytes": 15793,
+      "sha256": "441133946383639b3776f2e91cb7f8f32ad5fd7711e426dcb4823ecf44872ed6"
+    },
+    "browser-profile-debug/Default/PersistentOriginTrials/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/PersistentOriginTrials/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/PersistentOriginTrials/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Preferences": {
+      "bytes": 25750,
+      "sha256": "d016ea9ab8690e08a7d027677f0a1b5ce49a9defa83b47d51650c00ddad4e0ba"
+    },
+    "browser-profile-debug/Default/Preferences.bak": {
+      "bytes": 25750,
+      "sha256": "d016ea9ab8690e08a7d027677f0a1b5ce49a9defa83b47d51650c00ddad4e0ba"
+    },
+    "browser-profile-debug/Default/PreferredApps": {
+      "bytes": 33,
+      "sha256": "42b55d126d1e640b1ed7a6bdcb9a46c81df461fa7e131f4f8c7108c2c61c14de"
+    },
+    "browser-profile-debug/Default/README": {
+      "bytes": 182,
+      "sha256": "a0c9abae18599f0a65fc654ad36251f6330794bea66b718a09d8b297f3e38e87"
+    },
+    "browser-profile-debug/Default/Secure Preferences": {
+      "bytes": 124531,
+      "sha256": "41167f16175a8d28c3bb5f8656c88dfe4135a72a42c76bae17bcc05503396ae1"
+    },
+    "browser-profile-debug/Default/Secure Preferences.bak": {
+      "bytes": 124531,
+      "sha256": "41167f16175a8d28c3bb5f8656c88dfe4135a72a42c76bae17bcc05503396ae1"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SegmentInfoDB/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SegmentInfoDB/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SegmentInfoDB/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SignalDB/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SignalDB/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SignalDB/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SignalStorageConfigDB/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SignalStorageConfigDB/LOG": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Segmentation Platform/SignalStorageConfigDB/LOG.old": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/ServerCertificate": {
+      "bytes": 20480,
+      "sha256": "bc9f245118d71ee193fb657cdfada3462ab90750761fc45101a0de13fec604a2"
+    },
+    "browser-profile-debug/Default/ServerCertificate-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Service Worker/Database/000003.log": {
+      "bytes": 2938,
+      "sha256": "10adab84db06695c6c147197dfe7a1df52f6e31a792cadad7929a3cdb051d45c"
+    },
+    "browser-profile-debug/Default/Service Worker/Database/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Service Worker/Database/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Service Worker/Database/LOG": {
+      "bytes": 410,
+      "sha256": "ef5827ad1a79a1bf1f305be7f78b1f17d44b0a49381d3c1dfb5c1fc0d67b50fe"
+    },
+    "browser-profile-debug/Default/Service Worker/Database/LOG.old": {
+      "bytes": 407,
+      "sha256": "5976fcf2b1575179d196c4b0fc476999702ae649ac617501adda40a3c29205df"
+    },
+    "browser-profile-debug/Default/Service Worker/Database/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Service Worker/ScriptCache/2cc80dabc69f58b6_0": {
+      "bytes": 6962,
+      "sha256": "c34788b1f6553b416bc9756d1e27e84675593708f5d3d210d0154301e3517aa7"
+    },
+    "browser-profile-debug/Default/Service Worker/ScriptCache/2cc80dabc69f58b6_1": {
+      "bytes": 6449,
+      "sha256": "bac5c9b0cff8d182093fce2daec5ed2a11dd0ad8fce3a28f55bad4c938742211"
+    },
+    "browser-profile-debug/Default/Service Worker/ScriptCache/4cb013792b196a35_0": {
+      "bytes": 396444,
+      "sha256": "99deabc9af3852561ec41f787d3fc5752cb502a3aa0d24210974e82486d9e538"
+    },
+    "browser-profile-debug/Default/Service Worker/ScriptCache/f1cdccba37924bda_0": {
+      "bytes": 2777,
+      "sha256": "cf7da69df1af37139a6691143a01d666b1218c805303d13880b67ac8b7e029f2"
+    },
+    "browser-profile-debug/Default/Service Worker/ScriptCache/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Service Worker/ScriptCache/index-dir/the-real-index": {
+      "bytes": 120,
+      "sha256": "610851c1d85b8013882dc3717e9911ddf5b8a574b599a05c903f19144bf42ae6"
+    },
+    "browser-profile-debug/Default/Session Storage/000003.log": {
+      "bytes": 30,
+      "sha256": "ace9875fef7e1426d3590993377bc2e4af93c1c323a00266cdca240e91c0c82a"
+    },
+    "browser-profile-debug/Default/Session Storage/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Session Storage/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Session Storage/LOG": {
+      "bytes": 394,
+      "sha256": "445941f839cfd14c387b56d58ffed2a167e65d497abc4fa88950c4c88e7af449"
+    },
+    "browser-profile-debug/Default/Session Storage/LOG.old": {
+      "bytes": 394,
+      "sha256": "c82ae511652528cc2ed5bebe97772f4726577f6d441cc909f9ab2d85679f6271"
+    },
+    "browser-profile-debug/Default/Session Storage/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Sessions/Session_13441300166230962": {
+      "bytes": 11051,
+      "sha256": "1c5885b54d49961118a0b39f422d219c898668e9bf61c9ff7eecf6465b478241"
+    },
+    "browser-profile-debug/Default/Sessions/Tabs_13441386955151346": {
+      "bytes": 82129,
+      "sha256": "21c5e4587e3ed3940e1d070c1c4675a2dac0c8ba881c3f62cc28805af164ab57"
+    },
+    "browser-profile-debug/Default/Sessions/Tabs_13441390259599608": {
+      "bytes": 91897,
+      "sha256": "eef0f6d7e465faaa1413a38dcd8800028e98b3902ba04614369ab810c3ef86c9"
+    },
+    "browser-profile-debug/Default/Sessions_Encrypted/Session_13441300166236952": {
+      "bytes": 12008,
+      "sha256": "ff9bc61937c09b2be4951afaf517c828ea22a7ef30c1d10016fa78144971fa31"
+    },
+    "browser-profile-debug/Default/Sessions_Encrypted/Tabs_13441386955153474": {
+      "bytes": 85528,
+      "sha256": "5b5e3421e8254e2e1616de8c99bcb042cdfc5ca073f68e12926fc8ae5e7aa8d9"
+    },
+    "browser-profile-debug/Default/Sessions_Encrypted/Tabs_13441390259601189": {
+      "bytes": 95692,
+      "sha256": "44d06d745b24ac5ed90d02e8f22ed7e0e18392e6332cc32c7350a051314e5758"
+    },
+    "browser-profile-debug/Default/settings_diagnostic.log": {
+      "bytes": 277636,
+      "sha256": "907d523eadecf0c757aabe359978f524caf7d575456013775992605b2e8695f6"
+    },
+    "browser-profile-debug/Default/Shared Dictionary/cache/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Shared Dictionary/cache/index-dir/the-real-index": {
+      "bytes": 48,
+      "sha256": "82203d89c00a43fee2f85be63953e0deeea372e545fea3e99ef88cf02aeceb63"
+    },
+    "browser-profile-debug/Default/Shared Dictionary/db": {
+      "bytes": 45056,
+      "sha256": "b70cde273375df155f9a80446b4c3d98898f9957a1264d3b3ce2726037a5ed06"
+    },
+    "browser-profile-debug/Default/Shared Dictionary/db-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/shared_proto_db/000003.log": {
+      "bytes": 11945,
+      "sha256": "8007d71ef80f984cdde049df44fe73748b13f7908657bb19ee1bdea6127570a6"
+    },
+    "browser-profile-debug/Default/shared_proto_db/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/shared_proto_db/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/shared_proto_db/LOG": {
+      "bytes": 394,
+      "sha256": "04b2dd40f9d075fdc65f893a9a9ece2e23e1af29f0176f24db25cea18149c04d"
+    },
+    "browser-profile-debug/Default/shared_proto_db/LOG.old": {
+      "bytes": 391,
+      "sha256": "e79be319aa508cf777e9d9891a147f3789d1142174c0ad90ebbc557373244d0c"
+    },
+    "browser-profile-debug/Default/shared_proto_db/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/shared_proto_db/metadata/000003.log": {
+      "bytes": 1288,
+      "sha256": "90ade116fb9fdd8606927ed217944b51fbc5b3cfd9af8886e24d23f829e433ac"
+    },
+    "browser-profile-debug/Default/shared_proto_db/metadata/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/shared_proto_db/metadata/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/shared_proto_db/metadata/LOG": {
+      "bytes": 412,
+      "sha256": "43047db5e9372550e89c4d729ca7b4433ed76183b76c32b7d1d10eee943eb010"
+    },
+    "browser-profile-debug/Default/shared_proto_db/metadata/LOG.old": {
+      "bytes": 409,
+      "sha256": "2d99e8831c56a7704c21c5e849dabdc6bd121d56438bc572f6a4ac22c827ed16"
+    },
+    "browser-profile-debug/Default/shared_proto_db/metadata/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Shortcuts": {
+      "bytes": 20480,
+      "sha256": "adf2190ce23217472d6c81cc99fb6e8fff5fc639ef7f06cc58efab4fa18ae230"
+    },
+    "browser-profile-debug/Default/Shortcuts-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Site Characteristics Database/000003.log": {
+      "bytes": 40,
+      "sha256": "f096bc366a931fba656bdcd77b24af15a5f29fc53281a727c79f82c608ecfab8"
+    },
+    "browser-profile-debug/Default/Site Characteristics Database/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Site Characteristics Database/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Site Characteristics Database/LOG": {
+      "bytes": 422,
+      "sha256": "0cb3dc7044e716a07f733eaaa960881c877119720170a89e8bbf0d1f0c927de3"
+    },
+    "browser-profile-debug/Default/Site Characteristics Database/LOG.old": {
+      "bytes": 422,
+      "sha256": "18fd3867be96bfef52399a7050d60f35538cc1488b03c5d772db1bb8e6098134"
+    },
+    "browser-profile-debug/Default/Site Characteristics Database/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/SiteList.xml": {
+      "bytes": 5912,
+      "sha256": "fdec482604918d099ce7ef0620a1f5e1f8e27c553d120370261c5f28f12b4817"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Code Cache/js/6f3a0dc5e6916f1e_0": {
+      "bytes": 309,
+      "sha256": "e280ea5fda35af83789372a3d999445fbc7b10449d2da264fc120fdea9db089c"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Code Cache/js/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Code Cache/js/index-dir/the-real-index": {
+      "bytes": 72,
+      "sha256": "4e02ba4356de63b79e3cbb88415d4df9bdacc0c2731d73fd792afbe8c3e4f296"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Code Cache/wasm/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Code Cache/wasm/index-dir/the-real-index": {
+      "bytes": 48,
+      "sha256": "d304484e416d8c6afeccbaa4b7d4b4442b01ebb60d4828aa6102e4d7dba98521"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnGraphiteCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnGraphiteCache/data_1": {
+      "bytes": 270336,
+      "sha256": "b1e963d702392fb7224786e7d56d43973e9b9efd1b89c17814d7c558ffc0cdec"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnGraphiteCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnGraphiteCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnGraphiteCache/index": {
+      "bytes": 262512,
+      "sha256": "78226a8b318b0c9403550b4cbca84bf0d0bcb17ba39d41596c2856b2f2063600"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnWebGPUCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnWebGPUCache/data_1": {
+      "bytes": 270336,
+      "sha256": "b1e963d702392fb7224786e7d56d43973e9b9efd1b89c17814d7c558ffc0cdec"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnWebGPUCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnWebGPUCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/DawnWebGPUCache/index": {
+      "bytes": 262512,
+      "sha256": "57e94b702e4bbe1ec1cde0c66f9add77d039025b878401b25bc97545215a1711"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/declarative_performance_observer.db": {
+      "bytes": 32768,
+      "sha256": "5acd4d739143fee3e37c87af22f0a06d720f93a1432fc9f131b6da59f9d10a36"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/declarative_performance_observer.db-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/GPUCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/GPUCache/data_1": {
+      "bytes": 270336,
+      "sha256": "b1e963d702392fb7224786e7d56d43973e9b9efd1b89c17814d7c558ffc0cdec"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/GPUCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/GPUCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/GPUCache/index": {
+      "bytes": 262512,
+      "sha256": "d49d64491d0ae704aaa6826dfd50d646b246b269cc38ce59e4fe456f3eaf2bc3"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Local Storage/leveldb/000003.log": {
+      "bytes": 49,
+      "sha256": "af47b5d07d2f1aa55711e00774a429289267a82e604602df8fdd2c5047626159"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Local Storage/leveldb/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Local Storage/leveldb/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Local Storage/leveldb/LOG": {
+      "bytes": 525,
+      "sha256": "28a40e6c345a27edc0049b0f89c5b8bccf48b3a7f9a380f43c70662367522a36"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Local Storage/leveldb/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Device Bound Sessions": {
+      "bytes": 20480,
+      "sha256": "674c46b6a8d7e500aece0ea9cffd76702e96b2626a98af493be09bed195122df"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Device Bound Sessions-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Network Persistent State": {
+      "bytes": 59,
+      "sha256": "aa4643cd5bdd50dd45c886f86bdbfc14719bba99fe65e7f71223f73a641380b3"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/NetworkDataMigrated": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Reporting and NEL": {
+      "bytes": 36864,
+      "sha256": "7e9ee7e0199599881e86d65c2721bb76e1e1843b4908df45e84eaa8af9fc602d"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Reporting and NEL-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/SCT Auditing Pending Reports": {
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Sdch Dictionaries": {
+      "bytes": 40,
+      "sha256": "6028bd681dbf11a0a58dde8a0cd884115c04caa59d080ba51bde1b086ce0079d"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Trust Tokens": {
+      "bytes": 36864,
+      "sha256": "e0c184149738cf7275ab0bf33005719f786fbe0b9585a5b261b801c468f1cfb4"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Network/Trust Tokens-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Session Storage/000003.log": {
+      "bytes": 30,
+      "sha256": "ace9875fef7e1426d3590993377bc2e4af93c1c323a00266cdca240e91c0c82a"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Session Storage/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Session Storage/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Session Storage/LOG": {
+      "bytes": 513,
+      "sha256": "bcc3447e278be4c275981b854b639b1a9eaf459be5eaaa5ba63739f22e4701d8"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Session Storage/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Shared Dictionary/cache/index": {
+      "bytes": 24,
+      "sha256": "fbcfe23a2ecb82b7100c50811691dde0a33aa3da8d176be9882a9db485dc0f2d"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Shared Dictionary/cache/index-dir/the-real-index": {
+      "bytes": 48,
+      "sha256": "47c3486a929a771e9c371fa5b194f046eacd65c5f91e1573ed88c3fe474b08a7"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Shared Dictionary/db": {
+      "bytes": 45056,
+      "sha256": "b70cde273375df155f9a80446b4c3d98898f9957a1264d3b3ce2726037a5ed06"
+    },
+    "browser-profile-debug/Default/Storage/ext/ihmafllikibpmigkcoadcmckbfhibefp/def/Shared Dictionary/db-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Sync Data/LevelDB/000003.log": {
+      "bytes": 306275,
+      "sha256": "fe41930bf034ae1973246f2ba4fbf62290b6d76744f71fbdd9922d3b11f6d8f4"
+    },
+    "browser-profile-debug/Default/Sync Data/LevelDB/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Sync Data/LevelDB/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Sync Data/LevelDB/LOG": {
+      "bytes": 398,
+      "sha256": "c5be6a05704030de666b5f1190dcda75f060650d8fd0781a34efd03b0a6ba2bc"
+    },
+    "browser-profile-debug/Default/Sync Data/LevelDB/LOG.old": {
+      "bytes": 398,
+      "sha256": "9430ffab190cc88bdea46d181ff3a3f3a14f090847dabffae249fc9d3da2b218"
+    },
+    "browser-profile-debug/Default/Sync Data/LevelDB/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Sync Data/Logs/cv_debug.log": {
+      "bytes": 22948,
+      "sha256": "ec35e42db9c5035ae6b38ed062ca45ff67c1556b69f33f436d7ef71e4f0d97fb"
+    },
+    "browser-profile-debug/Default/Sync Data/Logs/cv_debug.log.old": {
+      "bytes": 47066,
+      "sha256": "abd50396d4757720d6081299846c331392d4d9a9a02baa6dfe3129d5edd93b58"
+    },
+    "browser-profile-debug/Default/Sync Data/Logs/sync_diagnostic.log": {
+      "bytes": 61947,
+      "sha256": "f91de509475a4ecb3a1622b111f640c602c60ea5f76aeb256fed63b5afc44f45"
+    },
+    "browser-profile-debug/Default/Sync Data/Nigori.bin": {
+      "bytes": 2349,
+      "sha256": "6ff26ee0e375ffff65e12b638a516c6bfe1d870a3aab71756e71dcca1daf5048"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/ahodcmdnkhnpelcloifhgcahbbcbabpb/000003.log": {
+      "bytes": 550,
+      "sha256": "bf6dec7a9650ea99a5e97ba9e693bb1b37f807c4d728ecf7aef209618579c765"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/ahodcmdnkhnpelcloifhgcahbbcbabpb/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/ahodcmdnkhnpelcloifhgcahbbcbabpb/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/ahodcmdnkhnpelcloifhgcahbbcbabpb/LOG": {
+      "bytes": 476,
+      "sha256": "613d88bd0bb400982dbc38de78060d691deb51657d8f599a0125bed92c7ccd52"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/ahodcmdnkhnpelcloifhgcahbbcbabpb/LOG.old": {
+      "bytes": 476,
+      "sha256": "f80fadb7adc8a6d546c7c912c086dcd96d34df025568101c0bd8298142ad63e3"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/ahodcmdnkhnpelcloifhgcahbbcbabpb/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/amkbmndfnliijdhojkpoglbnaaahippg/000003.log": {
+      "bytes": 877,
+      "sha256": "16c6b62d0078cf0c79a8df2de360c2b7bb42bbbf35a76ff14f49e6805167bbb8"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/amkbmndfnliijdhojkpoglbnaaahippg/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/amkbmndfnliijdhojkpoglbnaaahippg/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/amkbmndfnliijdhojkpoglbnaaahippg/LOG": {
+      "bytes": 476,
+      "sha256": "0e3d66f820a5679b541f99852e9ab8cece2f683ade0af7d900a79bde27e9368f"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/amkbmndfnliijdhojkpoglbnaaahippg/LOG.old": {
+      "bytes": 476,
+      "sha256": "4c9fe61bc24bac4afa592deb349eff7af94b3b8c2b4d5c99d561d40fbc637ff0"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/amkbmndfnliijdhojkpoglbnaaahippg/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/hcppimlenafppomfhfmlfckomalgmmga/000003.log": {
+      "bytes": 282,
+      "sha256": "9304a6525393365cd90bde2df5d553548bb2af545aa08371f57253988112c91e"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/hcppimlenafppomfhfmlfckomalgmmga/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/hcppimlenafppomfhfmlfckomalgmmga/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/hcppimlenafppomfhfmlfckomalgmmga/LOG": {
+      "bytes": 476,
+      "sha256": "ddd8c671dc1384db3d0a1a6ba2a00347499d7da0849deb56a6199349404c8167"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/hcppimlenafppomfhfmlfckomalgmmga/LOG.old": {
+      "bytes": 476,
+      "sha256": "d653da4bdd392b151ac2779e10ec783280e8fc0971042fcde9d813c95d37fae2"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/hcppimlenafppomfhfmlfckomalgmmga/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/pibpbbbcgeakmkmhgnllkkjdgpoabdge/000003.log": {
+      "bytes": 540,
+      "sha256": "fd591962bbe1493b5da3221a5552f2a5742735984616b455346ab5e21186d813"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/pibpbbbcgeakmkmhgnllkkjdgpoabdge/CURRENT": {
+      "bytes": 16,
+      "sha256": "0f1bad70c7bd1e0a69562853ec529355462fcd0423263a3d39d6d0d70b780443"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/pibpbbbcgeakmkmhgnllkkjdgpoabdge/LOCK": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/pibpbbbcgeakmkmhgnllkkjdgpoabdge/LOG": {
+      "bytes": 476,
+      "sha256": "120420c7e6f4ef062c63ae08f073bb837d35d17d9bb146dcf5288eafc30e6439"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/pibpbbbcgeakmkmhgnllkkjdgpoabdge/LOG.old": {
+      "bytes": 476,
+      "sha256": "242e530544ea23e5da81c1ec9b54de9422b88b1fa1f53d4f3116e98160a820b6"
+    },
+    "browser-profile-debug/Default/Sync Extension Settings/pibpbbbcgeakmkmhgnllkkjdgpoabdge/MANIFEST-000001": {
+      "bytes": 41,
+      "sha256": "f9d31b278e215eb0d0e9cd709edfa037e828f36214ab7906f612160fead4b2b4"
+    },
+    "browser-profile-debug/Default/Top Sites": {
+      "bytes": 20480,
+      "sha256": "3e61db2369a2522514bd4b51d38c1a663671ee61093f56bd8a288d0112cc102a"
+    },
+    "browser-profile-debug/Default/Top Sites-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Vpn Tokens": {
+      "bytes": 28672,
+      "sha256": "419f07eb62b3a34e7afc9ff6c87f731fa382fc7e1abc6b7d296d4f36e6e1b07a"
+    },
+    "browser-profile-debug/Default/Vpn Tokens-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/Web Applications/Manifest Resources/nigjgiocfkmhlhkopnjeibkgdlbhgifm/Icons/128.png": {
+      "bytes": 1505,
+      "sha256": "2d6442a16b7cabc42a30e96044333fb5d62b9d24c371ada044c162d4643a7b89"
+    },
+    "browser-profile-debug/Default/Web Applications/Manifest Resources/nigjgiocfkmhlhkopnjeibkgdlbhgifm/Icons/256.png": {
+      "bytes": 3096,
+      "sha256": "dd12aa8371a1cc4f183e4665701340ad7ccf58eb5d4a0cc6cecac668c30c8969"
+    },
+    "browser-profile-debug/Default/Web Applications/Manifest Resources/nigjgiocfkmhlhkopnjeibkgdlbhgifm/Icons/32.png": {
+      "bytes": 374,
+      "sha256": "aa84e68fdf454ea209683966bc0a6c5de9fc692d56efd2c4282ea42fafc29eb0"
+    },
+    "browser-profile-debug/Default/Web Applications/Manifest Resources/nigjgiocfkmhlhkopnjeibkgdlbhgifm/Icons/48.png": {
+      "bytes": 506,
+      "sha256": "7eba9579421df053d289ae548dafa8892b8253a096daa5cd7132adddbfd24c6a"
+    },
+    "browser-profile-debug/Default/Web Applications/Manifest Resources/nigjgiocfkmhlhkopnjeibkgdlbhgifm/Icons/64.png": {
+      "bytes": 813,
+      "sha256": "0ae92fc56dfdc0b1e8453334df572a749024e52328462540a7f0bced88a43788"
+    },
+    "browser-profile-debug/Default/Web Applications/Manifest Resources/nigjgiocfkmhlhkopnjeibkgdlbhgifm/Icons/96.png": {
+      "bytes": 1153,
+      "sha256": "87a83adedde09bcb99849fb2a279f0f5ea4d48891c4e224a604490ceaf156616"
+    },
+    "browser-profile-debug/Default/Web Data": {
+      "bytes": 1050624,
+      "sha256": "e9cd2006c206b8f11d1aa2329d6ba7dd7c3364af69063d8e1de8f8f07c5e680e"
+    },
+    "browser-profile-debug/Default/Web Data-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/Default/WebStorage/QuotaManager": {
+      "bytes": 40960,
+      "sha256": "d835692a13186a208ef100c6793b562a39ec1cb054fbd860a98a99eeeeea6a90"
+    },
+    "browser-profile-debug/Default/WebStorage/QuotaManager-journal": {
+      "bytes": 8720,
+      "sha256": "374c46623af3e307881459a4aaa1a29bf05eb08f0ec30ddba989e8fc0564ecd3"
+    },
+    "browser-profile-debug/Default/Workspaces/Logs/Workspaces Diagnostic Log": {
+      "bytes": 517,
+      "sha256": "3fe24591bc2e4289790801c813d609398826fbce29ab4be55b7c0070c37c3bfd"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/2.0.0/asset": {
+      "bytes": 374872,
+      "sha256": "efc5ecabfd47f8c5eff3cbae4d3d51c7bf4dbb6af22955e1d89e99ccb65ddfcc"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/2.0.0/metadata.json": {
+      "bytes": 168,
+      "sha256": "fa3ddd74d9fe5418ff9f9298380be88675dd82a9ee5c0f76c36606bdd8635e71"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/2.0.0-DeepEEEnUs/asset": {
+      "bytes": 262609,
+      "sha256": "765eec784c87d44f7c1898903cfb50482ad78eb2f0f3ec8eb7f38c2a8a66463f"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/2.0.0-DeepEEEnUs/metadata.json": {
+      "bytes": 179,
+      "sha256": "2b956449ab63474af3e7ff1df21344f9288d0a38b7d3afdc9daaa3cecd610d22"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/2.0.0-DeepEEEnUsProductByRegexOnly/asset": {
+      "bytes": 262232,
+      "sha256": "2ddeeeb9f6088fa6d899f6e2a5271bdc0d526ed403905b1f5c4407fb75ce78f9"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/2.0.0-DeepEEEnUsProductByRegexOnly/metadata.json": {
+      "bytes": 197,
+      "sha256": "40f7c1b268dedce3aa8c283fc59eac1210ddca9dbea81af80831569c63edced9"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0/asset": {
+      "bytes": 151426,
+      "sha256": "58e92ce556f2187b016ea6873b6bb2e7ed6dcadbdab1c99787f7ada8116af4a6"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0/metadata.json": {
+      "bytes": 168,
+      "sha256": "dc4aa550e3a072fe4f96d1ba81f2d73d1c000e75096b40ef1b29a25a191261d6"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-DeepEEEnUs/asset": {
+      "bytes": 142474,
+      "sha256": "6d6ad43971fb97f63a34eac9e40eb853fe47e8c376a9c7ebe5448c9a78d66971"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-DeepEEEnUs/metadata.json": {
+      "bytes": 179,
+      "sha256": "0416ba13c4eb83915d55181dff0c897dd431c5ed4b7fe1764b4c6e0b6a5d8435"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-DeepEEEnUsProductByRegexOnly/asset": {
+      "bytes": 142097,
+      "sha256": "05502eeaea0d5ecd45676fae4f17eb9a767b4d2217e8a61bd914e6d708a6db8d"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-DeepEEEnUsProductByRegexOnly/metadata.json": {
+      "bytes": 197,
+      "sha256": "9763ab74a214a7326851ba924b467817c21df3c887b99564a33c11cf5caff2b1"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-DeepEEEnUsRegexOnly/asset": {
+      "bytes": 142097,
+      "sha256": "05502eeaea0d5ecd45676fae4f17eb9a767b4d2217e8a61bd914e6d708a6db8d"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-DeepEEEnUsRegexOnly/metadata.json": {
+      "bytes": 188,
+      "sha256": "b1bc8c97678821181871b8e8b1d1cd77bf4dab99bfa845262b9c8503a316070b"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-HeuristicClassifierOptimization/asset": {
+      "bytes": 162536,
+      "sha256": "98b00c792d417051eb3b176398ecf221f18325684e93d2e894356a3fd18a398a"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-HeuristicClassifierOptimization/metadata.json": {
+      "bytes": 200,
+      "sha256": "fb5c89091f1035cdbd903ce7cfbcd578b2cef35e9a46f36afa5f19ceca078d18"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-LogisticProductPageClassifier/asset": {
+      "bytes": 185611,
+      "sha256": "e840dd14cc8ea81241f3dfb61dbcfadf8e9d2e1447ca15c0a48ac6d6dcc2e3bc"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/domains_config_gz/3.0.0-LogisticProductPageClassifier/metadata.json": {
+      "bytes": 198,
+      "sha256": "207a727e61b51499c219cc26a82b2f41332e01515ecd7dd6004701f28a16f9a1"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/manifest.json": {
+      "bytes": 88,
+      "sha256": "8fcdaf5010119bebe77cd2b50beeee4bd6fd2a9bf4be69e4fb54a9aa7e0fb1c8"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/onnx.product.desktop.zh/3.2.5/asset": {
+      "bytes": 8693956,
+      "sha256": "bde80e5c48bdf43559cb5f7ef27ff6c3e1f17e3bd5519137265259b919fecc89"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/onnx.product.desktop.zh/3.2.5/metadata.json": {
+      "bytes": 170,
+      "sha256": "a20f510b3c2e34456f657b458a81e95e16eecb13a1a5ae2d8ef804970401b244"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/2.0.0/asset": {
+      "bytes": 374872,
+      "sha256": "efc5ecabfd47f8c5eff3cbae4d3d51c7bf4dbb6af22955e1d89e99ccb65ddfcc"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/2.0.0/metadata.json": {
+      "bytes": 168,
+      "sha256": "fa3ddd74d9fe5418ff9f9298380be88675dd82a9ee5c0f76c36606bdd8635e71"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/2.0.0-DeepEEEnUs/asset": {
+      "bytes": 262609,
+      "sha256": "765eec784c87d44f7c1898903cfb50482ad78eb2f0f3ec8eb7f38c2a8a66463f"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/2.0.0-DeepEEEnUs/metadata.json": {
+      "bytes": 179,
+      "sha256": "2b956449ab63474af3e7ff1df21344f9288d0a38b7d3afdc9daaa3cecd610d22"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/2.0.0-DeepEEEnUsProductByRegexOnly/asset": {
+      "bytes": 262232,
+      "sha256": "2ddeeeb9f6088fa6d899f6e2a5271bdc0d526ed403905b1f5c4407fb75ce78f9"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/2.0.0-DeepEEEnUsProductByRegexOnly/metadata.json": {
+      "bytes": 197,
+      "sha256": "40f7c1b268dedce3aa8c283fc59eac1210ddca9dbea81af80831569c63edced9"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0/asset": {
+      "bytes": 151426,
+      "sha256": "58e92ce556f2187b016ea6873b6bb2e7ed6dcadbdab1c99787f7ada8116af4a6"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0/metadata.json": {
+      "bytes": 168,
+      "sha256": "dc4aa550e3a072fe4f96d1ba81f2d73d1c000e75096b40ef1b29a25a191261d6"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-DeepEEEnUs/asset": {
+      "bytes": 142474,
+      "sha256": "6d6ad43971fb97f63a34eac9e40eb853fe47e8c376a9c7ebe5448c9a78d66971"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-DeepEEEnUs/metadata.json": {
+      "bytes": 179,
+      "sha256": "0416ba13c4eb83915d55181dff0c897dd431c5ed4b7fe1764b4c6e0b6a5d8435"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-DeepEEEnUsProductByRegexOnly/asset": {
+      "bytes": 142097,
+      "sha256": "05502eeaea0d5ecd45676fae4f17eb9a767b4d2217e8a61bd914e6d708a6db8d"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-DeepEEEnUsProductByRegexOnly/metadata.json": {
+      "bytes": 197,
+      "sha256": "9763ab74a214a7326851ba924b467817c21df3c887b99564a33c11cf5caff2b1"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-DeepEEEnUsRegexOnly/asset": {
+      "bytes": 142097,
+      "sha256": "05502eeaea0d5ecd45676fae4f17eb9a767b4d2217e8a61bd914e6d708a6db8d"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-DeepEEEnUsRegexOnly/metadata.json": {
+      "bytes": 188,
+      "sha256": "b1bc8c97678821181871b8e8b1d1cd77bf4dab99bfa845262b9c8503a316070b"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-HeuristicClassifierOptimization/asset": {
+      "bytes": 162536,
+      "sha256": "98b00c792d417051eb3b176398ecf221f18325684e93d2e894356a3fd18a398a"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-HeuristicClassifierOptimization/metadata.json": {
+      "bytes": 200,
+      "sha256": "fb5c89091f1035cdbd903ce7cfbcd578b2cef35e9a46f36afa5f19ceca078d18"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-LogisticProductPageClassifier/asset": {
+      "bytes": 185611,
+      "sha256": "e840dd14cc8ea81241f3dfb61dbcfadf8e9d2e1447ca15c0a48ac6d6dcc2e3bc"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/domains_config_gz/3.0.0-LogisticProductPageClassifier/metadata.json": {
+      "bytes": 198,
+      "sha256": "207a727e61b51499c219cc26a82b2f41332e01515ecd7dd6004701f28a16f9a1"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/onnx.product.desktop.zh/3.2.6/asset": {
+      "bytes": 8761284,
+      "sha256": "6ed33771fca691a97e3ced384a1ad6539d4046928b16d9750e87e4127b89f586"
+    },
+    "browser-profile-debug/Edge Entity Extraction/2026.10.19.3/pre-release/onnx.product.desktop.zh/3.2.6/metadata.json": {
+      "bytes": 171,
+      "sha256": "de3bee73453b94382c74074238b80aa177e3d27e3b8f5b98e172ac41cea9aa36"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_activity_hub_dark.png/0.0.10/asset": {
+      "bytes": 1256,
+      "sha256": "9c2251663869a18d21678a2b99820e7370ebfdb8ca47a978244f3b0b56bc1aeb"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_activity_hub_dark.png/0.0.10/metadata.json": {
+      "bytes": 168,
+      "sha256": "88bf2be14dfb11c16fef323ccb9bc84707c0fe92afd3dd8a514649cf1a3085b6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_activity_hub_hc.png/0.0.10/asset": {
+      "bytes": 441,
+      "sha256": "0023e46c8b4435c969d345715131c07bf133ac3d4e6d5bc13c48def7fbe89df9"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_activity_hub_hc.png/0.0.10/metadata.json": {
+      "bytes": 166,
+      "sha256": "b8725e77698090daa733222633bcff1320e9b07a809037dbdf79aae97230f4e7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_activity_hub_light.png/0.0.10/asset": {
+      "bytes": 1486,
+      "sha256": "1543536ec126a8ffa3bad4f590cd32f70c92f5de02d2cb9a9a868f60dfab9cd6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_activity_hub_light.png/0.0.10/metadata.json": {
+      "bytes": 169,
+      "sha256": "80cfbf66cfa9dee2ed6bec13b2fcb9686aadc3276687744ce6224c48e6c2e66c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_dark.png/0.0.1/asset": {
+      "bytes": 922,
+      "sha256": "8a18581e5ebd9660033da9ca74ac9bb9715d776d392628c4f4204c562087d0f9"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_dark.png/0.0.1/metadata.json": {
+      "bytes": 167,
+      "sha256": "297181f3cff8a53c05ce87cb32bd7d101b2013d8ffdadf6854a6b8282f5e21bf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_hc.png/0.0.1/asset": {
+      "bytes": 785,
+      "sha256": "c2bc4916416ac4af4f9300828f4e88b3dc0e06b703f1a1593d014c051affc0be"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_hc.png/0.0.1/metadata.json": {
+      "bytes": 165,
+      "sha256": "82256db1f12de369d92c41a91e392acec5746f6143373c03850a7c935d8c180b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_light.png/0.0.1/asset": {
+      "bytes": 895,
+      "sha256": "387caca784e5c384bbc89f61df3539ce87cc664a36b007a3a0ac827f5153082e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_light.png/0.0.1/metadata.json": {
+      "bytes": 168,
+      "sha256": "bb16e7e751af940ada58fe7879a881f19e8f057f320ef2e3a4e9b39d16ee6665"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_light.png/1.4.13/asset": {
+      "bytes": 895,
+      "sha256": "387caca784e5c384bbc89f61df3539ce87cc664a36b007a3a0ac827f5153082e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_amazon_music_light.png/1.4.13/metadata.json": {
+      "bytes": 169,
+      "sha256": "be23c04624150cb07b0f384031dfaa2783dbe47ac24f621305e480cd53d704f4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_apple_music.png/0.0.8/asset": {
+      "bytes": 1586,
+      "sha256": "4aa55139925ce8b958cc9961d7112af4cc9d44aa26a372f7b1576d4689ae67de"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_apple_music.png/0.0.8/metadata.json": {
+      "bytes": 161,
+      "sha256": "8cca2841bad56129af4691a03ba19b19c4d99bd22c22ce2bb28e7ceb933be1ac"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_apple_music.png/1.4.12/asset": {
+      "bytes": 1586,
+      "sha256": "4aa55139925ce8b958cc9961d7112af4cc9d44aa26a372f7b1576d4689ae67de"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_apple_music.png/1.4.12/metadata.json": {
+      "bytes": 162,
+      "sha256": "ba1f05a80227662ef827c90e0f4b96626d1f41c9f410f3b32c01de60622620c6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_apple_music_hc.png/0.0.8/asset": {
+      "bytes": 469,
+      "sha256": "1cab84e9a9f9352a554a5f373ce6ae1956ab9a3669f9544734d3b67af2057061"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_apple_music_hc.png/0.0.8/metadata.json": {
+      "bytes": 164,
+      "sha256": "a9b1bf9354e39900f6006df3e0430e5e00a5e433c1e4f35f2708993783f69056"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_chatB_active_dark.png/1.6.8/asset": {
+      "bytes": 3064,
+      "sha256": "f68a835c01e590fe04e4506dba802fa9924950bef4082d3348bf7dc3e2d0a872"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_chatB_active_dark.png/1.6.8/metadata.json": {
+      "bytes": 167,
+      "sha256": "c889a56daf904e5434af5bd2e1296809249b8870ca7b63d33875a1847db552e2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_chatB_active_light.png/1.6.8/asset": {
+      "bytes": 3044,
+      "sha256": "cf244d027a2c9e448072d4b3984ba674c937fb348c0d9c48d203e3caff8e7e3a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_chatB_active_light.png/1.6.8/metadata.json": {
+      "bytes": 168,
+      "sha256": "99664d7cad1ad2b13bd2a22bf01eb3cc137c40060e9d7766efbd25e4d04a6183"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_chatB_hc.png/1.6.8/asset": {
+      "bytes": 1070,
+      "sha256": "0a4a688e24356dfa8d9abfb3e6af4f36cfec7eb83128ac226c5dcf9d6559998f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_chatB_hc.png/1.6.8/metadata.json": {
+      "bytes": 158,
+      "sha256": "aaf4834231325dd206c660475293936c4f69a1450daad8c49434ebf2c428c04b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_compose_hc.png/1.0.2/asset": {
+      "bytes": 497,
+      "sha256": "a0667262649e439cd1e4809d65a2edd05d9139f8dd3ae1693687c1d3aea1d477"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_compose_hc.png/1.0.2/metadata.json": {
+      "bytes": 160,
+      "sha256": "ce1e1c2aa85a54fe525c10c4a6f08af49c22e73ee65eb8406bb7b58a55b861c0"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_compose_maximal_dark.png/1.0.2/asset": {
+      "bytes": 1694,
+      "sha256": "c2a25f1e57b19f3852c14ff572edb479b71df58fff88646ac793449b2ce3c360"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_compose_maximal_dark.png/1.0.2/metadata.json": {
+      "bytes": 170,
+      "sha256": "c0c707d727001e4219907f8371fa1f70ab75ae5de8fbdfb65910725c657de864"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_compose_maximal_light.png/1.0.2/asset": {
+      "bytes": 1903,
+      "sha256": "40245f67a7c55fb2bd97456f20b9a4b64d9d06e6e8329e517cdb6653b61b8c70"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_compose_maximal_light.png/1.0.2/metadata.json": {
+      "bytes": 171,
+      "sha256": "4c1982c9fc6efe35db5c228e668d4a576e549bcf91fd518b8d9dd0e79721ef36"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_controller_hc.png/1.0.11/asset": {
+      "bytes": 1140,
+      "sha256": "c10e7b4effa9b3e54d079c06ca5154f6ca288dce42fac454a2f477fde1025b63"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_controller_hc.png/1.0.11/metadata.json": {
+      "bytes": 164,
+      "sha256": "89482a5a179482d586b2b36695643f808db8eae3f3bdd23c10ce5ee833f52ef4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_controller_maximal_dark.png/1.0.11/asset": {
+      "bytes": 1775,
+      "sha256": "725d76a6b27dde15c7353e3276606bb1639717b97023c86d85fdd44345760371"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_controller_maximal_dark.png/1.0.11/metadata.json": {
+      "bytes": 174,
+      "sha256": "b842e66d8e678f2bd3b626053a56a216c6f93d10719030f479410361004ddab5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_controller_maximal_light.png/1.0.11/asset": {
+      "bytes": 1846,
+      "sha256": "f76c425998079907fe2ee99a23af488674d7d93241f37b77041cf2d0f676dd2a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_controller_maximal_light.png/1.0.11/metadata.json": {
+      "bytes": 175,
+      "sha256": "ae2edd879ffe3e3cf1338dcc775d5426430d078efdba3ced5162b61e43bf77d7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_copilot_hc.png/1.3.26/asset": {
+      "bytes": 707,
+      "sha256": "a213a2320c106ac2d63f6664cc8a77fce44597bcaa319e99cfa7216ffd286e32"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_copilot_hc.png/1.3.26/metadata.json": {
+      "bytes": 161,
+      "sha256": "9f5dcab7e9f51b056595c748622c60acbfa40a5bfd5033ee58f5d17e24fb3985"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_copilot_rainbow.png/1.3.26/asset": {
+      "bytes": 2393,
+      "sha256": "c6ea6e4836f945199d1b6071bfe3d34a53d5fa8c9b26a2020f55b26bc8deb6f3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_copilot_rainbow.png/1.3.26/metadata.json": {
+      "bytes": 166,
+      "sha256": "32aad4583a14d4cdb65807314a9ee4c3371aba8ecd7ddbc9838cfd87247e3d36"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_color.png/0.0.1/asset": {
+      "bytes": 2411,
+      "sha256": "c0b1b153177d6e4fba2b2c6013dd0265e9c0f4d7f782df783a0d20bca3792d40"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_color.png/0.0.1/metadata.json": {
+      "bytes": 164,
+      "sha256": "73cef820411caab3a059858b7b443025bcfb9bc20cc776f8c014f6b6b623cbe6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_color.png/1.0.27/asset": {
+      "bytes": 2747,
+      "sha256": "ae08fe543ebbdc044cd87a50e1100b8b87df6f58c699013450103c38ad660a25"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_color.png/1.0.27/metadata.json": {
+      "bytes": 165,
+      "sha256": "287386f807d29ddb4c389d5cbf93078b3692adfa77d15a4dfed8d11788b8b6ff"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_hc.png/0.0.1/asset": {
+      "bytes": 646,
+      "sha256": "91eb96f42926f55bcd046ff23b25e2d752561dd5879bf6cc36ef27ae23e75606"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_hc.png/0.0.1/metadata.json": {
+      "bytes": 161,
+      "sha256": "039c91b97308a2543c08defde893554beaa1a1744daf350283e05ae0c113b91b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_hc.png/1.0.27/asset": {
+      "bytes": 1176,
+      "sha256": "145908cf774f5cfdc95723aca18f142628354d6d0d797e89cc36ecaf79dbaad7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_designer_hc.png/1.0.27/metadata.json": {
+      "bytes": 162,
+      "sha256": "3377cca323a286d6c27134325036bc831014a258e68aeccb2959a3ae1120c8fc"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_discover_maximal_color_dark.png/0.0.8/asset": {
+      "bytes": 1790,
+      "sha256": "1b3ba8d8f1643fd39fdec0a578f3b6b00b57b1f00c7b668ef3bbdb9f93446a25"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_discover_maximal_color_dark.png/0.0.8/metadata.json": {
+      "bytes": 177,
+      "sha256": "77139c8c4005e5085cda8ccac005fd9d3bb964a1e4e238070ddeaabc928d0f02"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_discover_maximal_color_light.png/0.0.8/asset": {
+      "bytes": 1937,
+      "sha256": "73fb67577d39e251816179c5394352796f919f9dda5ba4f704221663991dbe26"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_discover_maximal_color_light.png/0.0.8/metadata.json": {
+      "bytes": 178,
+      "sha256": "482c67c76ed9d5c3c600c5b3a2b227648f4a3a1c21430281443730e2612e99f5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_discover_maximal_monoline_light.png/0.0.8/asset": {
+      "bytes": 641,
+      "sha256": "20748515267a5e3bec574ef26b11d4fab666f919c39ed538c201df6d5028c8ee"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_discover_maximal_monoline_light.png/0.0.8/metadata.json": {
+      "bytes": 181,
+      "sha256": "8b196f7fb53fdb9cd5e9822cf23a9377058e430cc1ce9847e522c736155d6b65"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_edrop_hc.png/1.1.18/asset": {
+      "bytes": 920,
+      "sha256": "1bd81dea7c305899cf3cf4cdd4a12cd0ea6246e00bb0e4fcfb5e60a4135eb8c1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_edrop_hc.png/1.1.18/metadata.json": {
+      "bytes": 159,
+      "sha256": "198348a0f1afcb1ccdee280dfae6daf25ed3280264295af93733e4d56cd85b7c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_edrop_maximal_dark.png/1.1.18/asset": {
+      "bytes": 1506,
+      "sha256": "1a5e35b506648c600dfb44f2c9c99886c03d787a009c0fc6783a42054d30c324"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_edrop_maximal_dark.png/1.1.18/metadata.json": {
+      "bytes": 169,
+      "sha256": "1948060fb87ed3de48a3e4593e2bdd52d9b292939da23686608cac9ec39327bc"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_edrop_maximal_light.png/1.1.18/asset": {
+      "bytes": 1524,
+      "sha256": "f4269895206ed04fb3176fd5808bd080579f59f0c42970af3da8da8ddaed5a80"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_edrop_maximal_light.png/1.1.18/metadata.json": {
+      "bytes": 170,
+      "sha256": "74d739389017cc80b9f679a0a9fc51a07fecc82b2c9c58d2bf8b3c014fb0d4c8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_etree_hc.png/1.2.3/asset": {
+      "bytes": 953,
+      "sha256": "9f9616bcacf96fb70e7701b0d9686b82fde96ae7f79a0297ba62a154dc898902"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_etree_hc.png/1.2.3/metadata.json": {
+      "bytes": 158,
+      "sha256": "414444ccaa4dd24225516e69b82d000c98225d67547d30959d411e188bc6af6b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_etree_maximal_dark.png/1.2.3/asset": {
+      "bytes": 1668,
+      "sha256": "3b3cf942f5beccc8d289ec45efa3c360cf178798a57ad460e5e238c0b3a23791"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_etree_maximal_dark.png/1.2.3/metadata.json": {
+      "bytes": 168,
+      "sha256": "5ef5bf0a8a257589c9e379bf0edf916e33f643064642d5208172232e180c51d1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_etree_maximal_light.png/1.2.3/asset": {
+      "bytes": 1694,
+      "sha256": "e6057c5970c670c8578f2e4be31a3087836dce3d485c366cf41f6e7b72c7682d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_etree_maximal_light.png/1.2.3/metadata.json": {
+      "bytes": 169,
+      "sha256": "9ce9c1552086ff55f3292684e1dd7b5995dfd95b1bf81d4dffd2c61c041bb257"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_excel.png/1.7.43/asset": {
+      "bytes": 832,
+      "sha256": "e8aa60d01aa864878ccf89dd6c37a279f1784be3a3a44b766cecb398e97be669"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_excel.png/1.7.43/metadata.json": {
+      "bytes": 156,
+      "sha256": "d5976f616480f845040b376aad8384fec225a15114d89fd95f76afb437189f21"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_facebook_messenger.png/0.0.8/asset": {
+      "bytes": 2165,
+      "sha256": "dea15124575c62cbad5fc224e30876d8e8ccdfca8c6d52cb662bd9cff842330c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_facebook_messenger.png/0.0.8/metadata.json": {
+      "bytes": 168,
+      "sha256": "e11beee6d73618e3f6d4dacb5ec426a8cc5ec4cc7c62b18f4ecea8886a70a04f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_facebook_messenger.png/1.5.15/asset": {
+      "bytes": 2165,
+      "sha256": "dea15124575c62cbad5fc224e30876d8e8ccdfca8c6d52cb662bd9cff842330c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_facebook_messenger.png/1.5.15/metadata.json": {
+      "bytes": 169,
+      "sha256": "d57e31bf0c6db16001bd8b48a3e57103cb6f74d9aed6988babe3069ae1d7b035"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_facebook_messenger_hc.png/0.0.8/asset": {
+      "bytes": 535,
+      "sha256": "7d2c648b272686b583209c3921c97ec09f329046f06725759946b4c5d95c1b3f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_facebook_messenger_hc.png/0.0.8/metadata.json": {
+      "bytes": 171,
+      "sha256": "1dbcf6c73deff704ae7221c53cc92c7025cbf3bf49e95a4910a92dd93dff8447"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_discover_hc.png/0.0.8/asset": {
+      "bytes": 888,
+      "sha256": "246fb9f96d55adfd95937f210645b76fde41e38b1acb7c363ec076036a74cfd1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_discover_hc.png/0.0.8/metadata.json": {
+      "bytes": 168,
+      "sha256": "5b4a97246fbfadf1317d36465cb3260e04e2847afd50bcd6d81b14334335b103"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_edrop_hc.png/0.0.5/asset": {
+      "bytes": 837,
+      "sha256": "0e7e23091a16fc51bf612ae760ca3ec99ec06482075701c9007e8dde38b6ee17"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_edrop_hc.png/0.0.5/metadata.json": {
+      "bytes": 165,
+      "sha256": "696d207c406bcc5375ea03a259d76fb42b0f0dc08e0ddea865124e7b5fda4ea4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_games_hc.png/0.0.13/asset": {
+      "bytes": 679,
+      "sha256": "ee2f9eca093104eca53ff75fd1f7488381ff4ac0a99ab549a65d4603a252f657"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_games_hc.png/0.0.13/metadata.json": {
+      "bytes": 166,
+      "sha256": "00e9f00918f333edda4758ad8bd06e729462ff71b1cb4f66f4589a5260ba4f30"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_office_hc.png/0.0.11/asset": {
+      "bytes": 686,
+      "sha256": "e7603a834c5bf04b669d8cb8fee1d518fb51d99752acbbcd735491cb6bafc976"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_office_hc.png/0.0.11/metadata.json": {
+      "bytes": 167,
+      "sha256": "064a77125065af31592a4967174a65eb9143ce104721968099bb6c8c1240fcc8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_office_hc.png/1.7.43/asset": {
+      "bytes": 686,
+      "sha256": "e7603a834c5bf04b669d8cb8fee1d518fb51d99752acbbcd735491cb6bafc976"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_office_hc.png/1.7.43/metadata.json": {
+      "bytes": 167,
+      "sha256": "e6877f43aec07c8f5f1b7245e95454ea51c5487b5b441b6aa49d32b045fb0c23"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_onenote_hc.png/0.0.8/asset": {
+      "bytes": 411,
+      "sha256": "8bb24f79d0e4af3e229d1189d7149b4b5a4f7af7ec6673ead6140079eb197aa6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_onenote_hc.png/0.0.8/metadata.json": {
+      "bytes": 167,
+      "sha256": "eca5b5d812557514e83ba2238d1ce10da51e8562c8cffdfb1dafe68cc602452a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_outlook_hc.png/0.0.12/asset": {
+      "bytes": 798,
+      "sha256": "35ced2aed46244fb6cd0c0666419310844a06441bae42bdad26e3050d2c3d750"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_outlook_hc.png/0.0.12/metadata.json": {
+      "bytes": 168,
+      "sha256": "6e78bda3a837ef3696290a7f2fea2397f8f6c8b87ca9cde182a9cbb8246a97cc"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_search_hc.png/0.0.7/asset": {
+      "bytes": 735,
+      "sha256": "a470b92ea6bcf475eb9ea5ed13511d5160270e06e3d76440cdfb99fb961749db"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_search_hc.png/0.0.7/metadata.json": {
+      "bytes": 166,
+      "sha256": "a99d7b96567e5d83fc931e678f8df364104de41b5a43d7a3808f2ebae42d8f9f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_shopping_hc.png/0.0.7/asset": {
+      "bytes": 648,
+      "sha256": "6a322c1367a378c0cae9ffaf4f2092c7df64e266210b41a476d9be948e7c8963"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_shopping_hc.png/0.0.7/metadata.json": {
+      "bytes": 168,
+      "sha256": "e8f6b987f9125085b2f85d8dfa3f9e7779494cd6f43504ea0ba9dd8a9d55b44c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_teams_hc.png/0.0.2/asset": {
+      "bytes": 791,
+      "sha256": "f3796baa4e80f14c1a920b3252398be84aae6d7b2a9e5b9da716bcf6bfa0a008"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_teams_hc.png/0.0.2/metadata.json": {
+      "bytes": 165,
+      "sha256": "29472cef83548a89758a51d5a2860c13d46703c78ad4b4477ebf1ab82aecf894"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_toolbox_hc.png/0.0.7/asset": {
+      "bytes": 527,
+      "sha256": "89030821bfae51a4d95ffdeb1fd138f53e8c957ce71e0f2d6490ed7d568d4f58"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_fluent_toolbox_hc.png/0.0.7/metadata.json": {
+      "bytes": 167,
+      "sha256": "49018758711c55210e5bde88fbe304803aa6281ec97c3fe92ac63146541c3a27"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc.png/1.7.18/asset": {
+      "bytes": 1149,
+      "sha256": "eb77448705c2d4fe315f7d9b0f613852c40a9283421248b0d2adce8ae8c91ce2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc.png/1.7.18/metadata.json": {
+      "bytes": 159,
+      "sha256": "f9caafde058a5604a472549a25c4ee1e1a041325faac9bab44bfc88facca5050"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_card.png/1.7.18/asset": {
+      "bytes": 1020,
+      "sha256": "1edfc2667beb206552a2e4179d9c02149fd4f2820dd99d573151f3ad2bb66d04"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_card.png/1.7.18/metadata.json": {
+      "bytes": 164,
+      "sha256": "4d7bc5f88063e738187628f84a35400a965a0e82365047ead571432de9c258cf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_controller.png/1.7.18/asset": {
+      "bytes": 705,
+      "sha256": "42e88c8e0bb85494fdbeeda8daa359bf09de6be6a874850969503b4eaf109f82"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_controller.png/1.7.18/metadata.json": {
+      "bytes": 170,
+      "sha256": "63529b9fd14e3782927d5fa614deb9c6ffca2871ac59417c2234da87cea80f2b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_joystick.png/1.7.18/asset": {
+      "bytes": 555,
+      "sha256": "0210c2432ce1f1bda1a652a6aa60632fd294c0bc128ccbffb251f3855ce77719"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_joystick.png/1.7.18/metadata.json": {
+      "bytes": 168,
+      "sha256": "e190e2c363e042845ce4455ea1903762b3a4bdfc12d977804926e3f5beec32d2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_puzzle.png/1.7.18/asset": {
+      "bytes": 668,
+      "sha256": "4cd24d7a3cd46ad17fdda46d536b9a38e07e6639653f5215d43611126e1d9b85"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_hc_puzzle.png/1.7.18/metadata.json": {
+      "bytes": 166,
+      "sha256": "0ef1d1edc0bbe812a68508b1bb575b8578e1b2603cc5b6628bcf99ae326960c6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark.png/1.7.18/asset": {
+      "bytes": 1772,
+      "sha256": "a09a45ba7517515b93b30b49a37bb6c24070a6b3f56b75fb1def4e3aa36b2198"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark.png/1.7.18/metadata.json": {
+      "bytes": 169,
+      "sha256": "b20fbf8ffb34201cbb0954dd2bc8955160c3e8aa7847027602378ac919e34efd"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_card.png/1.7.18/asset": {
+      "bytes": 2263,
+      "sha256": "0fc5d90d1b7e016def7744c381b41259629a4c95eee12a81c33b09b881085fa0"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_card.png/1.7.18/metadata.json": {
+      "bytes": 174,
+      "sha256": "7a5b1dc28b921abdc31afc15d851300f74cb7fd9256d9b3c94958acf91050c8f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_controller.png/1.7.18/asset": {
+      "bytes": 2070,
+      "sha256": "5904b5172da2ac010ac979b4d2a3009f54f95c2e227d19a3751c28f986e8a5aa"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_controller.png/1.7.18/metadata.json": {
+      "bytes": 180,
+      "sha256": "a3ce78a20313ecec8def5df6f4532b790ea876816a82dbe5dc993fcff6dc3fe4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_joystick.png/1.7.18/asset": {
+      "bytes": 1260,
+      "sha256": "1c94dacac187b73b21ec0428413b1dafa9bf3f09ae3f23aea9bbde21f5ca5586"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_joystick.png/1.7.18/metadata.json": {
+      "bytes": 178,
+      "sha256": "48078b5f41d2ee0849f9da0bae81df3ce8f3039e72729330fde9ed09e8d4f196"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_puzzle.png/1.7.18/asset": {
+      "bytes": 1525,
+      "sha256": "7d0cb12d8aff489cef35ff9c073c397f21a537a5321810759098b2a7d230a2da"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_dark_puzzle.png/1.7.18/metadata.json": {
+      "bytes": 176,
+      "sha256": "04afe7b32800018fc753e2a8d7baa0bef92e87de4c56cc766f32dd97bc943751"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light.png/1.7.18/asset": {
+      "bytes": 1785,
+      "sha256": "f943debd41535898592f22cadfc7ef27df8581ad86fc52960e64d75299482d76"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light.png/1.7.18/metadata.json": {
+      "bytes": 170,
+      "sha256": "a7758882bbb1b58b7bb051506617eb21e6bbf9f04a56fc2d4f6554bee2bb1495"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_card.png/1.7.18/asset": {
+      "bytes": 2295,
+      "sha256": "e34062ab4b7f29e6b511d227f819b3654c91fb9f5eceaaad15f21ef09e15f004"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_card.png/1.7.18/metadata.json": {
+      "bytes": 175,
+      "sha256": "9091c83fa23461dc422cdbf7520c0346af2869f4d77a9aa2f702392320692e1a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_controller.png/1.7.18/asset": {
+      "bytes": 2109,
+      "sha256": "20587258ca06a62b7b34476a748afef5f8eac674a69f8120292412f28913e5d7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_controller.png/1.7.18/metadata.json": {
+      "bytes": 181,
+      "sha256": "5c9c7804636fa62d3174d1de26c74460ada995955a20e0e1a163390a22d9ae7b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_joystick.png/1.7.18/asset": {
+      "bytes": 1222,
+      "sha256": "f9b2a5e4babbf67262da9a34cb2efebfedb805824f92f528a555dc500b139c41"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_joystick.png/1.7.18/metadata.json": {
+      "bytes": 179,
+      "sha256": "9bd22715a26a32b91200990f47390d451a283e17cd3a18b91e03601e9343bb75"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_puzzle.png/1.7.18/asset": {
+      "bytes": 1500,
+      "sha256": "a819352a67af4265695a238b34cc909c2b5fa09534580e8546cee13e3afc082f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_games_maximal_light_puzzle.png/1.7.18/metadata.json": {
+      "bytes": 177,
+      "sha256": "6629c86f636d2be9bfad9ee2540478e239cb12378ce24eb5df10b6fd3b403c84"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_gmail.png/0.0.7/asset": {
+      "bytes": 1073,
+      "sha256": "17dc41f2c23582ff8b0a7ee9c005845b303014ee73f1ccf9867e2357764edd35"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_gmail.png/0.0.7/metadata.json": {
+      "bytes": 155,
+      "sha256": "5c6ea57343e2e7b130adb92f18087e18882a13173564b74c6291439faa8b90b4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_gmail.png/1.5.4/asset": {
+      "bytes": 1073,
+      "sha256": "17dc41f2c23582ff8b0a7ee9c005845b303014ee73f1ccf9867e2357764edd35"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_gmail.png/1.5.4/metadata.json": {
+      "bytes": 155,
+      "sha256": "164810b501fbee2df6b4c43b081995a7e850f04707eb2d53280df44ba3b0da5d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_gmail_hc.png/0.0.7/asset": {
+      "bytes": 905,
+      "sha256": "5b056f30ab5bf883d182ec3e74f13d307fa118886f0b9d4ba3568b06ac3d3853"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_gmail_hc.png/0.0.7/metadata.json": {
+      "bytes": 158,
+      "sha256": "05cf9b4c54f03352284474972428c37a5cfa2e3935dd5d1b5dc202a1279859e6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_help.png/1.0.1/asset": {
+      "bytes": 2620,
+      "sha256": "faa7c350e2aa972ddb0347854ffb0ba6d49cb4b85f772a5b8a23d955b517fd54"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_help.png/1.0.1/metadata.json": {
+      "bytes": 154,
+      "sha256": "9c0585e56d54e3c78086bf3b5287a1ebdaf79b3f6648e3d45cfa3e61991ed330"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_iHeart.png/1.0.3/asset": {
+      "bytes": 2720,
+      "sha256": "bc18a6bf132e5eafabaf36839e526945b42f30dad7881fd4ddee21c48ca513f6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_iHeart.png/1.0.3/metadata.json": {
+      "bytes": 156,
+      "sha256": "6f73eab63c44f666ee18f2b1c2e39addb8e1fb7a6eecf5e6d8d311e1340ab031"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_ImageCreator_DarkMode.png/1.0.25/asset": {
+      "bytes": 2305,
+      "sha256": "e6514b799b866e72c7bd62e023c74217832da297c11ca7cc06ab3e4f22fca7f4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_ImageCreator_DarkMode.png/1.0.25/metadata.json": {
+      "bytes": 172,
+      "sha256": "265a2b0b66cbc4af124e5b8ec62552665ed83d3e8f010a8da820f8173e540865"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_ImageCreator_HighContrast.png/1.0.25/asset": {
+      "bytes": 1145,
+      "sha256": "3d007e36c9c328583860bc4b64f27408576d4d4c36eab75809c7533d01815b6a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_ImageCreator_HighContrast.png/1.0.25/metadata.json": {
+      "bytes": 176,
+      "sha256": "fc2d22e882e933b80420722568886ae7a78eb17b48ada0a027033c17fe73c692"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_ImageCreator_LightMode.png/1.0.25/asset": {
+      "bytes": 2287,
+      "sha256": "95414a71383ec6f0b5c2d4b38fd4e3facc31a19e172ca92852095588eac73cee"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_ImageCreator_LightMode.png/1.0.25/metadata.json": {
+      "bytes": 173,
+      "sha256": "623cf8ecd8e0609f05849f228e6263d510295ef1de51f596771c9967449880e5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_instagram.png/0.0.8/asset": {
+      "bytes": 2062,
+      "sha256": "e703a9462776d31e2c2bd384607f7ed2fd7253f0e788db43bab725c71908acaf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_instagram.png/0.0.8/metadata.json": {
+      "bytes": 159,
+      "sha256": "6ae9ce651c835287f38fd9a87b958debaba4e0809fd18dd1a6524454517b9828"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_instagram.png/1.4.13/asset": {
+      "bytes": 2062,
+      "sha256": "e703a9462776d31e2c2bd384607f7ed2fd7253f0e788db43bab725c71908acaf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_instagram.png/1.4.13/metadata.json": {
+      "bytes": 160,
+      "sha256": "33c24cab49984a869cb548a4f40f17043e5ff6b2b0183673b64221b5480ad764"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_instagram_hc.png/0.0.8/asset": {
+      "bytes": 657,
+      "sha256": "0b3a308356b0b15d98e2f7e7112f41c376e7b827ffc869e3ddbf5babbe5bd9a8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_instagram_hc.png/0.0.8/metadata.json": {
+      "bytes": 162,
+      "sha256": "054c5c79ac3977cf1b9d355043043fcad8d492009b501799d0e95be03b8e0ad6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_M365_dark.png/1.7.43/asset": {
+      "bytes": 2282,
+      "sha256": "17c47f70c096c92fcf31044f34dd1836f454d2446a6c614e96789a9ca52d152a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_M365_dark.png/1.7.43/metadata.json": {
+      "bytes": 160,
+      "sha256": "cd5269a5eb8ba9c180b0976c96bb6ee4bf6390b75ded0bb13b784768a7ca25cb"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_M365_hc.png/1.7.43/asset": {
+      "bytes": 1108,
+      "sha256": "f77b6247d1a0d43e7c7c91ab9dece3dbc28af6f3842d98eab460a598e5698dc5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_M365_hc.png/1.7.43/metadata.json": {
+      "bytes": 158,
+      "sha256": "ff2f6d2e1da90d1ab04492ff2f4290086543849b7879ef44360d43592aae86fc"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_M365_light.png/1.7.43/asset": {
+      "bytes": 2282,
+      "sha256": "17c47f70c096c92fcf31044f34dd1836f454d2446a6c614e96789a9ca52d152a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_M365_light.png/1.7.43/metadata.json": {
+      "bytes": 161,
+      "sha256": "8f4a00cb158ab9092d34fde3bea67e10e28023a6ce451eac92f853f8b9a8ee1d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_manifest_gz/4.11.81/asset": {
+      "bytes": 1011125,
+      "sha256": "a096dfa4f53c453187b2a891418cf3318280dfc8bfcb1bc5e0e11bb084216ecc"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_manifest_gz/4.11.81/metadata.json": {
+      "bytes": 207,
+      "sha256": "86870cf6b45e9e0178ff272e29b57dd12fa75676b2bc3d13916f9c0d8676335e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_discover_dark.png/0.0.8/asset": {
+      "bytes": 1615,
+      "sha256": "39d7025ac5586bd14e43dd9bec2ade65a32daff6c64f29fa54bb95ff4ad308d6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_discover_dark.png/0.0.8/metadata.json": {
+      "bytes": 171,
+      "sha256": "1cf6356e0ced867d2ed0f1df6d500afef13be3fb2406a6b8bb62ac10a527b358"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_discover_hc.png/0.0.8/asset": {
+      "bytes": 709,
+      "sha256": "cd2be33fe1051ff84ab29328f8b979125461c76da835d19fc071f6ab5ca41dca"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_discover_hc.png/0.0.8/metadata.json": {
+      "bytes": 169,
+      "sha256": "7cb598dcaa2a706aba45b5a6a03a8d88d1c8a559129572dd89311fa935870009"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_discover_light.png/0.0.8/asset": {
+      "bytes": 1743,
+      "sha256": "99275e1658a8592f60a7f871085a773ae6a7ea20237792285e5b896a05d4e31f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_discover_light.png/0.0.8/metadata.json": {
+      "bytes": 172,
+      "sha256": "3fc7b28f1bc8ab83054091655ff2011a4dad6d5a2b09dc040b5a7bb173cb3b15"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_edrop_dark.png/0.0.5/asset": {
+      "bytes": 1513,
+      "sha256": "af71df2338acbaaa862ac297ef450431ee85b6e14916cc5c4bdef8f03a76f42d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_edrop_dark.png/0.0.5/metadata.json": {
+      "bytes": 168,
+      "sha256": "2a670aabcc34bf3aa3c9a0933e00c4b1be6a9288d8b3b7f1f3dd4ee9a6b4fe29"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_edrop_hc.png/0.0.5/asset": {
+      "bytes": 602,
+      "sha256": "1ebffe34050b958706e4450486c9f69be413715fcfbd5cdae56408f8b011f15c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_edrop_hc.png/0.0.5/metadata.json": {
+      "bytes": 166,
+      "sha256": "74569190b22f44bcfa0dc148c35a3bd357796f06b6d58bb5952b67c3905ed63f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_edrop_light.png/0.0.5/asset": {
+      "bytes": 1654,
+      "sha256": "d17c3541a0c0a3e0d2278f1a904d42397e19ce2bba718d4834faaea9f7c6bb0c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_edrop_light.png/0.0.5/metadata.json": {
+      "bytes": 169,
+      "sha256": "02740b37bd52fd693bd6d3624a39b157ae0a6eb8bf136dafc233239311411aea"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_etree_dark.png/0.0.9/asset": {
+      "bytes": 1756,
+      "sha256": "3d7b0b2fe7a1205e9b9c795a6e7d3d21ad2b394e39313e226bf22831419e2842"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_etree_dark.png/0.0.9/metadata.json": {
+      "bytes": 168,
+      "sha256": "3d2df0075b7384622f595f25c15108bf8a68e0e6c955efe084016317874e7db9"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_etree_hc.png/0.0.9/asset": {
+      "bytes": 703,
+      "sha256": "a7d55e97c91f9c98a7909c0f16fddf972ae565ed1d2ae9bea289eb3f549afe34"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_etree_hc.png/0.0.9/metadata.json": {
+      "bytes": 166,
+      "sha256": "110de156f88c2161e1b7ed673a7f654c49baffe63c81ab09395895c692f0bdf0"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_etree_light.png/0.0.9/asset": {
+      "bytes": 1766,
+      "sha256": "b5d463ab2935efe1458f9c8e234bac16b950f137d3697a4fa529a8004c873ad4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_etree_light.png/0.0.9/metadata.json": {
+      "bytes": 169,
+      "sha256": "a86f6715b648c894962d40b16fcd85cd5f193f8554a207ad33338f93784221f1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_follow_dark.png/1.1.2/asset": {
+      "bytes": 1836,
+      "sha256": "29460dcd2685fdf188cb20f4537019d33d7486acd7bff51b1ff31a9d7a729c80"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_follow_dark.png/1.1.2/metadata.json": {
+      "bytes": 169,
+      "sha256": "2e6645f4a5e459407587a8c19d6c1cfcc2d6e980a5f4c36b541a2d35dc765743"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_follow_hc.png/1.1.2/asset": {
+      "bytes": 578,
+      "sha256": "bc79793b17f1aabbd6e58ccdcf40bcab0725c022d619b1cb53522cb05de43c7c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_follow_hc.png/1.1.2/metadata.json": {
+      "bytes": 167,
+      "sha256": "e2a8dc0ad3fb924068d7d2af67ec1f1efd58388ea51b3131f99dc0918900bc1c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_follow_light.png/1.1.2/asset": {
+      "bytes": 2362,
+      "sha256": "1e83f1ba93748b9167142e8f8c9348886839fb3f4f998cbf11d8ebd9ba7cee8e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_follow_light.png/1.1.2/metadata.json": {
+      "bytes": 170,
+      "sha256": "baa90dcb729b2d3c765e52e71d2392566dd1986d53aab5fbc47993f0a35759fc"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_games_dark.png/0.0.13/asset": {
+      "bytes": 2020,
+      "sha256": "9c7cf64fba9b1127b863e72a74291ac3329e5820c25f245eb82bce74f8f04072"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_games_dark.png/0.0.13/metadata.json": {
+      "bytes": 169,
+      "sha256": "277af01f9c22bea28606ae1c911294bf8402cf803140dd70d88f635e2545cc41"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_games_hc.png/0.0.13/asset": {
+      "bytes": 713,
+      "sha256": "3e968a1b686707e60b97eac420ebaf579e522c71a978130cd61ee3405b7a6051"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_games_hc.png/0.0.13/metadata.json": {
+      "bytes": 167,
+      "sha256": "9cf418c7ca46797ae157ef2ea251d43b9c860a55b1d34e9583b773870ad11e26"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_games_light.png/0.0.13/asset": {
+      "bytes": 2178,
+      "sha256": "57f8942b9c8311bb340a7362fea9570e1a1d52b444237368e71c6896a4fa675e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_games_light.png/0.0.13/metadata.json": {
+      "bytes": 170,
+      "sha256": "9cfa9aec708e720b16515558e148446cdadcd5058cada5b434a1407c2d6148e8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_search_dark.png/0.0.7/asset": {
+      "bytes": 1542,
+      "sha256": "9ec64130e85b7f4e0f698eaad52b4a1f9dfc75ca5fa727a63bf58baa9e410033"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_search_dark.png/0.0.7/metadata.json": {
+      "bytes": 169,
+      "sha256": "66239fbb15613a9465a9cb9dcab7d586cadc4ac890084835f77dae28251db93d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_search_hc.png/0.0.7/asset": {
+      "bytes": 706,
+      "sha256": "a7a9701de1b762de10733538a2203f4c8f006f63236e08bab6f144ea2ecd6fe4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_search_hc.png/0.0.7/metadata.json": {
+      "bytes": 167,
+      "sha256": "38b3288ed389c0367ce1a2abf60d06cb035cf4751d38aab167d76b94fd44ce7a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_search_light.png/0.0.7/asset": {
+      "bytes": 1736,
+      "sha256": "a358cbc48b8b0d8d7e92da611ca5300d6453f770784bcdec31d99e7e1e08f5ca"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_search_light.png/0.0.7/metadata.json": {
+      "bytes": 170,
+      "sha256": "32629bdedbcda0f4b9085200663da6098a589c3ecd1d78074b98eef1b0c14efb"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_shopping_dark.png/0.0.7/asset": {
+      "bytes": 1415,
+      "sha256": "ee90263431b7f60f791ae04426647335cb0e019e7f2b104725d4702fe33e99f2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_shopping_dark.png/0.0.7/metadata.json": {
+      "bytes": 171,
+      "sha256": "73f719093a239470fa5f9919945d12183a7dc850f7589ce277d38c4676852d3f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_shopping_hc.png/0.0.7/asset": {
+      "bytes": 424,
+      "sha256": "615f40d9fb95545113e7ffd425bf770e6e56f06067f8f81eaca14cf2d4c5ca11"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_shopping_hc.png/0.0.7/metadata.json": {
+      "bytes": 169,
+      "sha256": "e449881ca3cc18861556de2a631a88c627f49750c271beb3735ad759625e1803"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_shopping_light.png/0.0.7/asset": {
+      "bytes": 1778,
+      "sha256": "03b847417438c95bb4ab0e43a62ed88e3c8d6510239d29e03a3246de4008c503"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_shopping_light.png/0.0.7/metadata.json": {
+      "bytes": 172,
+      "sha256": "f1334929c4dece9f4bb7d0475ccbcfe801faf3aeebdfb30e1768c2fb202884f8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_toolbox_dark.png/0.0.7/asset": {
+      "bytes": 1643,
+      "sha256": "b28197068f22b7c6db95ea76d6736f7fc6c7dd2a4bba780553f9bc10214bd452"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_toolbox_dark.png/0.0.7/metadata.json": {
+      "bytes": 170,
+      "sha256": "938595966511a95390c55c46d58596011f2b1b75855ed871c7e2f5316e6df485"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_toolbox_hc.png/0.0.7/asset": {
+      "bytes": 381,
+      "sha256": "140837f74aa1259b8c5033cb977f13a93a043a1413191cc2c37d75298c55b1ce"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_toolbox_hc.png/0.0.7/metadata.json": {
+      "bytes": 168,
+      "sha256": "3ea9b018abdb188c985d23ed38466f7a2ea70bdf04ccc32cbe0f44f5e8758306"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_toolbox_light.png/0.0.7/asset": {
+      "bytes": 1755,
+      "sha256": "f20d769248d42ccea133331d8664cda7ea02ff6b152d8be15c9e0381765b4b5a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_maximal_toolbox_light.png/0.0.7/metadata.json": {
+      "bytes": 171,
+      "sha256": "03a488a8170eec5ad9cd5fc3240df68c392fb116a090a0557597fd240be25758"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_msstart_logo_dark.png/1.2.17/asset": {
+      "bytes": 3821,
+      "sha256": "b7ee8d7be05bdac08abfe97a01a34a0595a687b1fa81b0e27aa05969ee63c5ba"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_msstart_logo_dark.png/1.2.17/metadata.json": {
+      "bytes": 168,
+      "sha256": "fa898e0d20bbe851ab529663e8f60720d45872243d044f38ceff60fd18cad2be"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_msstart_logo_light.png/1.2.17/asset": {
+      "bytes": 3443,
+      "sha256": "319728562fc3e1a583f3ac83a39f903d8dc8063b444b3bd827e6b190a958f976"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_msstart_logo_light.png/1.2.17/metadata.json": {
+      "bytes": 169,
+      "sha256": "670032f0e45be69eadd178e12f456f4f173c1a3ae4335bf6b802988812ad0718"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_mstravel_logo_dark.png/1.0.0/asset": {
+      "bytes": 1459,
+      "sha256": "c85c699eaa1cab3b2e2dac48bbe8a2d6adb73e6809643e3af9a3cfea0d912df4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_mstravel_logo_dark.png/1.0.0/metadata.json": {
+      "bytes": 168,
+      "sha256": "fa7f085b78396d24761c2ccd9feaa61dc74b03c9a88732155769313db62c01e0"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_mstravel_logo_hc.png/1.0.0/asset": {
+      "bytes": 1459,
+      "sha256": "c85c699eaa1cab3b2e2dac48bbe8a2d6adb73e6809643e3af9a3cfea0d912df4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_mstravel_logo_hc.png/1.0.0/metadata.json": {
+      "bytes": 166,
+      "sha256": "d75edffe8307c3a2da42759e69224c0a4ae4dfec18cf6a0a2930a76ff112f4f6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_mstravel_logo_light.png/1.0.0/asset": {
+      "bytes": 1459,
+      "sha256": "c85c699eaa1cab3b2e2dac48bbe8a2d6adb73e6809643e3af9a3cfea0d912df4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_mstravel_logo_light.png/1.0.0/metadata.json": {
+      "bytes": 169,
+      "sha256": "36a939f249f5fd2b4424f7f3dcaf4c84267f53267f1bb91a6c0b1829174de98e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_office.png/0.0.11/asset": {
+      "bytes": 1777,
+      "sha256": "d888d9ed781466463666a13b91d326a18b801c7dcd36163e25467e155fc3784a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_office.png/0.0.11/metadata.json": {
+      "bytes": 157,
+      "sha256": "335784cf1618386b05aaef4f24c78d0fcaf563aaa8c6001ab3c4e5b72ca50a6c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_office.png/1.7.43/asset": {
+      "bytes": 1777,
+      "sha256": "d888d9ed781466463666a13b91d326a18b801c7dcd36163e25467e155fc3784a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_office.png/1.7.43/metadata.json": {
+      "bytes": 157,
+      "sha256": "65ae593b241b2d183145c41c986a38f1a36d3347a14a3609e235f999a190daef"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote.png/0.0.8/asset": {
+      "bytes": 691,
+      "sha256": "157109e316ec3fdaad3167015a6e63fa0c97706609f2deda985b74991508b5eb"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote.png/0.0.8/metadata.json": {
+      "bytes": 157,
+      "sha256": "91accb90689c3868fc8cf498a1c006f83ebce6bc15b1b0d51bcc98e4c4e6cf09"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote_dark.png/1.4.13/asset": {
+      "bytes": 861,
+      "sha256": "fbded32c4291c0b5c97397d8aac5385256f237023beb21e90a6c8b7eb0e8aa68"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote_dark.png/1.4.13/metadata.json": {
+      "bytes": 163,
+      "sha256": "b0cf990a488ddc85757f9ea3274643adb188a8eb8d27ba32b57c389f15ad8f9a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote_hc.png/1.4.13/asset": {
+      "bytes": 623,
+      "sha256": "2774a7376bd72c2610d2e9dadb1005abf0dcb3876a062c331a7833783880abef"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote_hc.png/1.4.13/metadata.json": {
+      "bytes": 161,
+      "sha256": "989da950355790ea2df57a8206db320b651d138186e0809e89264884dec29881"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote_light.png/1.4.13/asset": {
+      "bytes": 861,
+      "sha256": "fbded32c4291c0b5c97397d8aac5385256f237023beb21e90a6c8b7eb0e8aa68"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_onenote_light.png/1.4.13/metadata.json": {
+      "bytes": 164,
+      "sha256": "39c516732aa52f93f414ce8704364a79b3ed83b4d8046b9274e090be592198d3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook.png/0.0.12/asset": {
+      "bytes": 1158,
+      "sha256": "812291ffe214a9675eff8f930bf1366675cb96c7b39112a9efd18f67c6453b93"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook.png/0.0.12/metadata.json": {
+      "bytes": 158,
+      "sha256": "6e08943f65a8b563be56cfd1e020e35a0508295d2baf56f10230b3b14e90d5e2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook_dark.png/1.12.17/asset": {
+      "bytes": 1225,
+      "sha256": "1e08328bdb799d6e1ba7fc3cc4bd43ce6509a7c9ad2a61c5176bf7d5fd88e3d8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook_dark.png/1.12.17/metadata.json": {
+      "bytes": 164,
+      "sha256": "3ac8452e3dd9bbd85130289e79dc3f5563981f718432efa1d91ffef56be6b26a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook_hc.png/1.12.17/asset": {
+      "bytes": 874,
+      "sha256": "d70024748e06a7d7804e322699bb1f5bfdcad16ac8507cda1c799fc7c8545d4d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook_hc.png/1.12.17/metadata.json": {
+      "bytes": 162,
+      "sha256": "d8cc8c1390c4ee8f674174c32a03eb51cbae46596324fc1eab2d20711d3d566f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook_light.png/1.12.17/asset": {
+      "bytes": 1225,
+      "sha256": "1e08328bdb799d6e1ba7fc3cc4bd43ce6509a7c9ad2a61c5176bf7d5fd88e3d8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_outlook_light.png/1.12.17/metadata.json": {
+      "bytes": 165,
+      "sha256": "86242e636f24c907381010f79bd0622427e3c68d5b3e961692e3b3bcf9e9084f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_dark.png/0.0.4/asset": {
+      "bytes": 1872,
+      "sha256": "9424edde5372ec78619f63e3048c2bbffca8bf88d8985102f02b7ef1f3fe0256"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_dark.png/0.0.4/metadata.json": {
+      "bytes": 166,
+      "sha256": "996d918f180a2df5df5258ae651dcd2bf4fdbf98f7fcaa8ee6a43953fef0dfb5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_hc.png/0.0.4/asset": {
+      "bytes": 567,
+      "sha256": "c8893df9762f43b6f8236415c1c9888beca107a9f002abfba5b2e91e3cbb9c99"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_hc.png/0.0.4/metadata.json": {
+      "bytes": 164,
+      "sha256": "ed69eee8f93ad4629753cc759c40cd4845af3c211f75d475bc726142da30ad67"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_hc.png/1.1.3/asset": {
+      "bytes": 841,
+      "sha256": "522a96d17fc3af4e9f0cca13d5918627ac85ab92ff227c65cd81f1c7f62cdc1d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_hc.png/1.1.3/metadata.json": {
+      "bytes": 164,
+      "sha256": "e0da6ca3fbccda9e15671d8247c37c1b5cbb5ae3c05b88721625fce860f7b07e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_light.png/0.0.4/asset": {
+      "bytes": 2125,
+      "sha256": "104968b6ffb275116df9e48eb5e805a8bf31c4865298d8cd90aa7127b1ddb7fe"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_light.png/0.0.4/metadata.json": {
+      "bytes": 167,
+      "sha256": "6304c2531882b694cbca9790909e0601972b9f70b79e60b4a7391af115738aab"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_maximal_dark.png/1.1.3/asset": {
+      "bytes": 1662,
+      "sha256": "34a855d34d561354585450d5a9a5b8543ecce4b24e1b69049a55aad06ec344ba"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_maximal_dark.png/1.1.3/metadata.json": {
+      "bytes": 174,
+      "sha256": "01ea61a9b8946a1f569278b93a02c6523bff96128b47349afd80b61fec0fb494"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_maximal_light.png/1.1.3/asset": {
+      "bytes": 1762,
+      "sha256": "2174aa2f578ad7cd779ccd953bee6935b5b9650bbe12cbc042ed96aca855842f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_performance_maximal_light.png/1.1.3/metadata.json": {
+      "bytes": 175,
+      "sha256": "fcf4b2d01051a37fa576cab7d3e868173a003734b4541c23b9b98f34d478aa87"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_power_point.png/1.7.43/asset": {
+      "bytes": 747,
+      "sha256": "fff386f05522372be88207a81ffa7528b9be1923c1cae48d3ecffd6b57344c2d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_power_point.png/1.7.43/metadata.json": {
+      "bytes": 162,
+      "sha256": "ef02a1d34f16256eccecabe235fb051c0722445dcfe09661c313df2361605c0d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_rewards_hc.png/1.2.1/asset": {
+      "bytes": 830,
+      "sha256": "35b17b59c9677f10863f5cee981f038bd202203893f88df68123033e574629e7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_rewards_hc.png/1.2.1/metadata.json": {
+      "bytes": 160,
+      "sha256": "f6f479a4ac23db2c0080b3b32bcf9efb53c0d70e69d9e0034eab1a91bca96dba"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_rewards_maximal_dark.png/1.2.1/asset": {
+      "bytes": 1906,
+      "sha256": "c1404a9f322445e8c283006d8102a0ddc971738c2aa78fc0345d1404716a7646"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_rewards_maximal_dark.png/1.2.1/metadata.json": {
+      "bytes": 170,
+      "sha256": "4e76f321a91faf25189c05d62eafa6a5d218f922cfddb5dc28d2b6e50e5f8cc1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_rewards_maximal_light.png/1.2.1/asset": {
+      "bytes": 1940,
+      "sha256": "d37498af6014865b10c4548c1cb50c18803534638b6c845751d2d3ab0ec1fcb5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_rewards_maximal_light.png/1.2.1/metadata.json": {
+      "bytes": 171,
+      "sha256": "f948067ce898bb7373b5c12f2c1157facfce4fb8ba7a2efabc7911cd9b40359c"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_search_hc.png/1.3.20/asset": {
+      "bytes": 1012,
+      "sha256": "199b70f69ef2d92d50a1e6c42f20d53d6500f1531130cbdfcd15bd5bd54c554b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_search_hc.png/1.3.20/metadata.json": {
+      "bytes": 160,
+      "sha256": "bf819c43ee6539c2a475c4ec0df0a96202d2256f0450b4d8e714482a78f8fdf3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_search_maximal_dark.png/1.3.20/asset": {
+      "bytes": 1353,
+      "sha256": "da14a7b3fcb812065615cd6e332cc2571594c9d0fedb3e9e924957bffba0f100"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_search_maximal_dark.png/1.3.20/metadata.json": {
+      "bytes": 170,
+      "sha256": "a98a2286cfe04e91a0d6ac59d36f286d2e87fc5234fec2e5305018c01afb3108"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_search_maximal_light.png/1.3.20/asset": {
+      "bytes": 1311,
+      "sha256": "e62bf2c4c85ba3ca50bb6c206f2a823b85b1263da786937c291bf3f068916dcf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_search_maximal_light.png/1.3.20/metadata.json": {
+      "bytes": 171,
+      "sha256": "3bb570e5fe4fb4b6bbc11c96ac48d5d636d730b063f74fb0a025270e3960198d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_dark.png/1.1.18/asset": {
+      "bytes": 1132,
+      "sha256": "7ef95732ee6e615496d505b1696c6fa24e29d544e788c43db26e6ace8132d86e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_dark.png/1.1.18/metadata.json": {
+      "bytes": 164,
+      "sha256": "00c27196df65cababf446ad60ab7e7a157fa7f61e4a248acba9752856ae21368"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_dark.png/1.5.18/asset": {
+      "bytes": 261,
+      "sha256": "3a67a7777664dfca7ae45d7168cdb841cc5743b2b00f7cd2bf2ea21d57947fa1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_dark.png/1.5.18/metadata.json": {
+      "bytes": 164,
+      "sha256": "2a52141bd648affd96a7efa2102ce820654173d99322d4ebadeab2be34c75ddf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_dark.png/1.5.7/asset": {
+      "bytes": 1132,
+      "sha256": "7ef95732ee6e615496d505b1696c6fa24e29d544e788c43db26e6ace8132d86e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_dark.png/1.5.7/metadata.json": {
+      "bytes": 163,
+      "sha256": "de534118e2e83419d7f9f5a0079ad4b638dbe8f09102333debf3b870c3a36043"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_hc.png/1.1.18/asset": {
+      "bytes": 1294,
+      "sha256": "f353ca269811e78272e9db7f79e5af00f73b8af4602129e4665dfe2d1da0b9d5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_hc.png/1.1.18/metadata.json": {
+      "bytes": 162,
+      "sha256": "814ff08dd3cb3696ed181f010722cec88ffb3ced83fdc98790f7f519ab48b9af"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_hc.png/1.5.18/asset": {
+      "bytes": 256,
+      "sha256": "9fcd4bf1e7e327e9e66766959a0f697ba69378b09c1d0fc13e289e4e62f5178b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_hc.png/1.5.18/metadata.json": {
+      "bytes": 162,
+      "sha256": "9fc772fce4e355a92b1c499e9ccf50519de7503b42e2780bd37951a6de204b54"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_hc.png/1.5.7/asset": {
+      "bytes": 1294,
+      "sha256": "f353ca269811e78272e9db7f79e5af00f73b8af4602129e4665dfe2d1da0b9d5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_hc.png/1.5.7/metadata.json": {
+      "bytes": 161,
+      "sha256": "e46ef9d40d2f7234b3144f7c6aea4d856c20ee93de0e4ed33b062dfadd373f10"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_light.png/1.1.18/asset": {
+      "bytes": 1294,
+      "sha256": "f353ca269811e78272e9db7f79e5af00f73b8af4602129e4665dfe2d1da0b9d5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_light.png/1.1.18/metadata.json": {
+      "bytes": 165,
+      "sha256": "d36855c29369640b1b6b14080144a56d0d1c395697f6fef3de67657966432956"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_light.png/1.5.18/asset": {
+      "bytes": 256,
+      "sha256": "9fcd4bf1e7e327e9e66766959a0f697ba69378b09c1d0fc13e289e4e62f5178b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_light.png/1.5.18/metadata.json": {
+      "bytes": 165,
+      "sha256": "77fe3f8920ded9fd48235d2d35eb51f4c137b8166bbf65463cb7fce227d630f8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_light.png/1.5.7/asset": {
+      "bytes": 1294,
+      "sha256": "f353ca269811e78272e9db7f79e5af00f73b8af4602129e4665dfe2d1da0b9d5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_settings_light.png/1.5.7/metadata.json": {
+      "bytes": 164,
+      "sha256": "14ad17f629c4f8c5258bbb521a2c7e4ee1d32633c3eae29c198c653065b11412"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_shopping_hc.png/1.5.7/asset": {
+      "bytes": 619,
+      "sha256": "514cae733e30fa9c37241c018a88369f4a2a3704747c2f8779a00cbac9a82b50"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_shopping_hc.png/1.5.7/metadata.json": {
+      "bytes": 161,
+      "sha256": "5bd91adca4566c6e58e26c9bbc0e8ac7ea3ce08f698103da40594a771fb6d715"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_shopping_maximal_dark.png/1.5.7/asset": {
+      "bytes": 1586,
+      "sha256": "45c11eff4dcf2dfbb2244c90d4b30ff3a79576c4345268657e64ceb72a869da6"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_shopping_maximal_dark.png/1.5.7/metadata.json": {
+      "bytes": 171,
+      "sha256": "157ab65332912c8363ff91842e8409f17adbd8da903e56f79d4b8fa8db628f76"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_shopping_maximal_light.png/1.5.7/asset": {
+      "bytes": 1638,
+      "sha256": "6bb99c5bc12f9ed720b8eaba38f9759ddb49ab13e4764be2823f300be2c11363"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_shopping_maximal_light.png/1.5.7/metadata.json": {
+      "bytes": 172,
+      "sha256": "a9cd5cf9ef985e877a1930e2e19cd84e88452437edc62132120aea2b4cfc4965"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_sound_cloud.png/1.0.3/asset": {
+      "bytes": 1360,
+      "sha256": "67c7d24b78d0784e7e3bdd7184286eb05b7a3c8082b0b029e096ac2485cb536e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_sound_cloud.png/1.0.3/metadata.json": {
+      "bytes": 161,
+      "sha256": "a8d1ac71cfcc80152d78151fcb2c2ede6d16c23c3ea69f71dbedb2559539a3be"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_spotify.png/0.0.6/asset": {
+      "bytes": 1690,
+      "sha256": "26781054eb1010667bd307cf420224744f25df24f45372187a07e55fb66c2dff"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_spotify.png/0.0.6/metadata.json": {
+      "bytes": 157,
+      "sha256": "d23b797a1a6601e0a785a7cd02728057ecb6ef70de03ccd8660a99f0bf3e86ce"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_spotify.png/1.4.14/asset": {
+      "bytes": 1690,
+      "sha256": "26781054eb1010667bd307cf420224744f25df24f45372187a07e55fb66c2dff"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_spotify.png/1.4.14/metadata.json": {
+      "bytes": 158,
+      "sha256": "7e60c579673372260e7de8224815cef4dd6063a9a591ebf15a73b95db3099dd1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_spotify_hc.png/0.0.6/asset": {
+      "bytes": 659,
+      "sha256": "f84679a79b596aaa277cf53eb8a935de049810d8c6667af3873e29e212b8d7b2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_spotify_hc.png/0.0.6/metadata.json": {
+      "bytes": 160,
+      "sha256": "a988391a9dc49383ca50f36900b6802a1151516d926291a8d3c087d91ba7b8b8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_StreamCameraIcon_Dark.png/0.0.8/asset": {
+      "bytes": 1228,
+      "sha256": "a479696630f94cded0cbd070def56591b7cdbb53f8d9b7682141616c714e495e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_StreamCameraIcon_Dark.png/0.0.8/metadata.json": {
+      "bytes": 171,
+      "sha256": "a92f67a0d9059a70290ff0b67191823efb9161f6b1d724985520389f5e65e5e3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_StreamCameraIcon_HC.png/0.0.8/asset": {
+      "bytes": 367,
+      "sha256": "798254a653f145c98d95e89ae6338d33b2e4b5593eb7500ae7a56ad2be911cb4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_StreamCameraIcon_HC.png/0.0.8/metadata.json": {
+      "bytes": 169,
+      "sha256": "170767006cfd954b4ae78263eeb18b94b089bfc79141cf15974b7f470717db4b"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_StreamCameraIcon_Light.png/0.0.8/asset": {
+      "bytes": 1210,
+      "sha256": "3537b948a23a80a6e5aa24336ed7bbc56f63add601e13eb8c5cbf03f4f197dd7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_StreamCameraIcon_Light.png/0.0.8/metadata.json": {
+      "bytes": 172,
+      "sha256": "69e2cdfce3dc929046475ab59a5ea85acc495d557b55368211bb65ff1fc8b646"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams.png/0.0.2/asset": {
+      "bytes": 833,
+      "sha256": "aafafe2f07fb1e0e9ecdca29706ca5b6217b50bdcb08a30879a3aaa5b04eced3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams.png/0.0.2/metadata.json": {
+      "bytes": 155,
+      "sha256": "e1d6aa183da2a74a0967443dc48acf3d689a84e954631a0a53f5630c618742a9"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams_dark.png/1.5.15/asset": {
+      "bytes": 998,
+      "sha256": "7204f78497cd59dfcec76dc185b204af293922a18e1722c5cbe47e3fabd2e118"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams_dark.png/1.5.15/metadata.json": {
+      "bytes": 161,
+      "sha256": "80c4eec4dbe215e76e6a88c812946f316c05f98734af27760ed4cbc156a6caae"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams_hc.png/1.5.15/asset": {
+      "bytes": 866,
+      "sha256": "f87684fdb952287f6046324437295504621a738c4d75a41f87c28ea31597a319"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams_hc.png/1.5.15/metadata.json": {
+      "bytes": 159,
+      "sha256": "f8ece6c9009fc150b8ee0db6ea430c6f17df5aaae2b7cbe242d21c2395ef12e9"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams_light.png/1.5.15/asset": {
+      "bytes": 998,
+      "sha256": "7204f78497cd59dfcec76dc185b204af293922a18e1722c5cbe47e3fabd2e118"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_teams_light.png/1.5.15/metadata.json": {
+      "bytes": 162,
+      "sha256": "c0e7028a14bd5f66bae7f4b418d54640def2e4e6dc36957907c83e9aa10a6bb5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_telegram.png/1.0.4/asset": {
+      "bytes": 1944,
+      "sha256": "c962e0d74827029e80c27896b4abbfd571ae48d360b0150b15e246cea5583475"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_telegram.png/1.0.4/metadata.json": {
+      "bytes": 158,
+      "sha256": "b37e7c2f3af7bf51bfeb074a183944d27a06db3d8bc553ea9976bfb78142cff4"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_theater_hc.png/1.0.9/asset": {
+      "bytes": 802,
+      "sha256": "66d8649b9a13953bd351a5b7e5834e1656745df96a25cf8642afaa81f453eae2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_theater_hc.png/1.0.9/metadata.json": {
+      "bytes": 160,
+      "sha256": "ac39649192460681fdc532839f247fc634a4135c9b36da5a344be4d11a3e0431"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_theater_maximal_dark.png/1.0.9/asset": {
+      "bytes": 1886,
+      "sha256": "0997438bda8d23bf5f5ea5baf5d1d9423e5bda0525e0a11c20b81858b1897bd2"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_theater_maximal_dark.png/1.0.9/metadata.json": {
+      "bytes": 170,
+      "sha256": "b957a274044b0a232a9fb41ce496cce018bacb1f087d30eab3aa055a05f957d1"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_theater_maximal_light.png/1.0.9/asset": {
+      "bytes": 1960,
+      "sha256": "f9080b043b3d27babe16a18a5f8c475a4b49a54f93ceb0e733cd3fbde9b7486d"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_theater_maximal_light.png/1.0.9/metadata.json": {
+      "bytes": 171,
+      "sha256": "539e36a34e221bc79b09035ea5601e6dff852a78c9592011a539ac76aef6a916"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_tidal.png/1.0.3/asset": {
+      "bytes": 1028,
+      "sha256": "39ce3958b9a95477666c690c23c3e39e0a6cfc2acea21583ee6b0ed3c96df091"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_tidal.png/1.0.3/metadata.json": {
+      "bytes": 155,
+      "sha256": "848b9a9539db622b4a0ce8b8b278ef38283e5cc1289e7ae0b8edda6b1b036fb0"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_toolbox_hc.png/1.5.18/asset": {
+      "bytes": 579,
+      "sha256": "938add111df9cfb26725bd21b7bf513a4517083fd4c278a16b0dfbae13c98fa5"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_toolbox_hc.png/1.5.18/metadata.json": {
+      "bytes": 161,
+      "sha256": "7a741b98e213e2c41980f2b82a1fa3ac3229403f4cc54a3408dcea000c92a5fd"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_toolbox_maximal_dark.png/1.5.18/asset": {
+      "bytes": 1476,
+      "sha256": "6faa19ae87e4012aa1e0b221fb0b317b2f5bb6c0a45242073b8cda2f1e9f7e8f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_toolbox_maximal_dark.png/1.5.18/metadata.json": {
+      "bytes": 171,
+      "sha256": "a0ac804b331df23b20ce7a6aaaaaeb7dc3607240575d1fc8327c29398bd92e16"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_toolbox_maximal_light.png/1.5.18/asset": {
+      "bytes": 1493,
+      "sha256": "74298037889845af2739bcb382ad676b10d07449fff98388b785c2b0878a2aca"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_toolbox_maximal_light.png/1.5.18/metadata.json": {
+      "bytes": 172,
+      "sha256": "4313f24f7cb24bfca60baac3f52b785d2489797931557331cb7e3e686dcf3bd8"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_twitter_light.png/1.0.9/asset": {
+      "bytes": 3020,
+      "sha256": "14b62599d52b97cca580a3d7517c290b4da05f2755aeab802538704af6715b6e"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_twitter_light.png/1.0.9/metadata.json": {
+      "bytes": 163,
+      "sha256": "0eef0df10df3f3d714cb093affa0f3582a6eaaca5a9d669494efd4da095b7945"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whatsapp.png/0.0.8/asset": {
+      "bytes": 2743,
+      "sha256": "a227328421b6aedc4e03f18257bd192937eb70e1d8c907e8763002e1cec06113"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whatsapp.png/0.0.8/metadata.json": {
+      "bytes": 158,
+      "sha256": "74820b0663aad9ca58b73f1b43d316d39d8d3ef17175153bb13ad62d809dceae"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whatsapp_hc.png/0.0.8/asset": {
+      "bytes": 703,
+      "sha256": "0d9eaa58f834838a1cca4b8bcfa88de28b3a5d0afa440d6c4c37ebf0e69e1a30"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whatsapp_hc.png/0.0.8/metadata.json": {
+      "bytes": 161,
+      "sha256": "2d3a798986461999ca04a7cbb8ffdd4f0ef0d4f70cdee95fa2501c415a44c84f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whatsapp_light.png/1.4.12/asset": {
+      "bytes": 5639,
+      "sha256": "178f59cb1e93865749e0a38b44b16a68f8e76ce50b3418e40700bffd72df8708"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whatsapp_light.png/1.4.12/metadata.json": {
+      "bytes": 165,
+      "sha256": "53adbe8e45f72e9809bd0f59c82f2f2743ba5080e227b2c2370c1be04bfa86f7"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whats_new.png/1.0.1/asset": {
+      "bytes": 1770,
+      "sha256": "119b110f8babeb0c61f0d53e2110b5e19db91e760c9a0a5ee2be3d53c3617e12"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_whats_new.png/1.0.1/metadata.json": {
+      "bytes": 159,
+      "sha256": "d1365c03be0fad1502f131e690a15184462e45a4940915a6858c5bcf9adcd8e3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_word.png/1.7.43/asset": {
+      "bytes": 885,
+      "sha256": "c27ce932f5370fb6b3ddc914fbc5da77ed8e5137ea0ecbd4067f29aa24e34ecf"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_word.png/1.7.43/metadata.json": {
+      "bytes": 155,
+      "sha256": "120f3a9c2766552f030f794654820a95f3cd6e7aed31528d17727a902b20c829"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_wrench.png/1.0.1/asset": {
+      "bytes": 1136,
+      "sha256": "8a1a0f1615d2bc4dd0e90d83878bc385937d69ef18a8ad55826aaf5c698cdea3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_wrench.png/1.0.1/metadata.json": {
+      "bytes": 156,
+      "sha256": "b96ad7086ee0c067b3743e67a5c7c2a6b908ae782d551225dfca1f63f93e9c49"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_yandex_music.png/1.0.10/asset": {
+      "bytes": 1407,
+      "sha256": "ec6c5ca6c057e195200b78e05056c042a4da8dd017872d8809447fd93430b7aa"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_yandex_music.png/1.0.10/metadata.json": {
+      "bytes": 163,
+      "sha256": "168da050e5e77fead3938597575001e016b527bd429dee985f91bff232d5c10a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_youtube.png/0.0.4/asset": {
+      "bytes": 451,
+      "sha256": "04cc7a34de2de21261cfffde014cb4927bd2ead5c70bbdbccfd351fc23f3fe83"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_youtube.png/0.0.4/metadata.json": {
+      "bytes": 157,
+      "sha256": "b54f3f98f7a809218de30107d81a95bd11667ef1ea5393ffb72e1f8507464459"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_youtube.png/1.4.14/asset": {
+      "bytes": 451,
+      "sha256": "04cc7a34de2de21261cfffde014cb4927bd2ead5c70bbdbccfd351fc23f3fe83"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_youtube.png/1.4.14/metadata.json": {
+      "bytes": 158,
+      "sha256": "2772787742bff5d070dd0119a5af29e41592c3c5c3cc4254ef7fb43f5d97b10a"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_youtube_hc.png/0.0.4/asset": {
+      "bytes": 638,
+      "sha256": "8358a93d6cc3db4c87e39c9b1aa56652df4754d02852370a8457295b67ab2f3f"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/edge_hub_apps_youtube_hc.png/0.0.4/metadata.json": {
+      "bytes": 160,
+      "sha256": "f48328f8c081d9e23cd043eda7877078a80c99a7b049fdd4db4b2752b2e266b3"
+    },
+    "browser-profile-debug/Edge Sidebar/2026.2.24.1/manifest.json": {
+      "bytes": 74,
+      "sha256": "677afb8a4258e82498f67a3ba59bdee3b167d283c8798ccd4cf919b5df98f672"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/39.0.3/asset": {
+      "bytes": 21029,
+      "sha256": "d9b217d473ebdefcece40259f08678c2f11cfc790e157a7999fce1fe4e0957d2"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/39.0.3/metadata.json": {
+      "bytes": 173,
+      "sha256": "a11534d839b2b9f50982352c2f84785080b992058011e733a99ebf4e3932a577"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/40.0.2/asset": {
+      "bytes": 21436,
+      "sha256": "2f1bc234a006f67058e7a24f805a691bdd858b0fd8fb7a63f8956114a73d0027"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/40.0.2/metadata.json": {
+      "bytes": 173,
+      "sha256": "a73ff06e170c9a4cfd32d1d82dffe5924c81bea0384ae009216250b0f461477e"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/41.0.1/asset": {
+      "bytes": 21491,
+      "sha256": "b9179b5e73bf369cd8ff0f751a42dda2479de8f1a5d994c1f4731465794bfb23"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/41.0.1/metadata.json": {
+      "bytes": 173,
+      "sha256": "ca51c2c16aba6f86ed79f7bc72b96487d598cf5b19b673574792a927bd968a65"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/42.0.0/asset": {
+      "bytes": 21426,
+      "sha256": "aaa241ca007da0a3caaf617aadafea9dc18d053e5dc95af7df5d5f2b341fe0ed"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/arbitration_priority_list/42.0.0/metadata.json": {
+      "bytes": 173,
+      "sha256": "22937f0addf0d3b643f9e9246caa14582b695f886ca37f3ceb0798040e77514e"
+    },
+    "browser-profile-debug/EdgeArbitration/2026.11.12.1/manifest.json": {
+      "bytes": 93,
+      "sha256": "ed09ad09dbef8a88707ac5fbac9c56173e9649d56614e9510d8f93d763e1cdbf"
+    },
+    "browser-profile-debug/EdgeLanguageDetectionModel/2026.1.30.1/manifest.json": {
+      "bytes": 95,
+      "sha256": "7ab2209f3bfa7b6ddfe031101bf67d1be6e5c7a8b78cb51a4054312d927870fe"
+    },
+    "browser-profile-debug/EdgeLanguageDetectionModel/2026.1.30.1/model.ftz": {
+      "bytes": 3334766,
+      "sha256": "4bbf90cb7ca689fded250fec7afc466a3b629cca62c541beaa12ff09030d73cd"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/manifest.json": {
+      "bytes": 104,
+      "sha256": "110570df53a29b3471033d2f74106feba7d21916221f117572f064e20a68d6c9"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/qnn-npu/configs/prompt_api.binarypb": {
+      "bytes": 522,
+      "sha256": "1b059c32a4f93eb92d16dc5b9138693ddfc36913a4dc9b3d12dda794905e4138"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/qnn-npu/configs/proofreader_api.binarypb": {
+      "bytes": 1637,
+      "sha256": "4b18dad18cfb2242f2bf9023f4cd53dcc1213d28f542e8d221294cdf62312dbb"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/qnn-npu/configs/summarizer_api.binarypb": {
+      "bytes": 3720,
+      "sha256": "0a4f6d2494aa5a2ff5151a547a0defb0c2de0e94a26d4c4a1787f94992eefa5c"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/qnn-npu/configs/writing_assistance_api.binarypb": {
+      "bytes": 1053,
+      "sha256": "5b855e7d76b12ec3a4d6449e9bbcf90d986f149f3aee015f349c1d3b04e14ef5"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/qnn-npu/manifest.binarypb": {
+      "bytes": 1604,
+      "sha256": "06b0cea2aeb64818319fdedad0233f79c33c354976c7b7a590ebe368feaeef5e"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16/configs/prompt_api.binarypb": {
+      "bytes": 524,
+      "sha256": "7e85924a81801fd8f7ff216b19a3db0bd76feba9c94ec8353fcd4f27397e6af2"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16/configs/proofreader_api.binarypb": {
+      "bytes": 1639,
+      "sha256": "4b894248cf685114e1b3b455911230f1b19369ed371bc7ac2028c7c4806a727f"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16/configs/summarizer_api.binarypb": {
+      "bytes": 3722,
+      "sha256": "d8272113d3ae20f63f0f1ac0146130cb8b8b5de4f091829e6c61eddc24109e55"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16/configs/writing_assistance_api.binarypb": {
+      "bytes": 1055,
+      "sha256": "ee648758f5e6221dd16b67b69599eb3e6d80f7749e20288ec55737425b3414fc"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16/manifest.binarypb": {
+      "bytes": 1603,
+      "sha256": "717aefcc2d41eafd2d0c7890836ff29ecb0afc94e3a096b1ae4fb9591d0bb47f"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16-prerelease/configs/prompt_api.binarypb": {
+      "bytes": 522,
+      "sha256": "1b059c32a4f93eb92d16dc5b9138693ddfc36913a4dc9b3d12dda794905e4138"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16-prerelease/configs/proofreader_api.binarypb": {
+      "bytes": 1491,
+      "sha256": "108ba8330c804fa033cc2abc390e8456e0eaf622e02023199b3a70eedad70bea"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16-prerelease/configs/summarizer_api.binarypb": {
+      "bytes": 3720,
+      "sha256": "0a4f6d2494aa5a2ff5151a547a0defb0c2de0e94a26d4c4a1787f94992eefa5c"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16-prerelease/configs/writing_assistance_api.binarypb": {
+      "bytes": 1053,
+      "sha256": "5b855e7d76b12ec3a4d6449e9bbcf90d986f149f3aee015f349c1d3b04e14ef5"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp16-prerelease/manifest.binarypb": {
+      "bytes": 1603,
+      "sha256": "5bdb3f711443aee65d8665a310e3228acb2bd97204214e0eb62624a6747a27fa"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32/configs/prompt_api.binarypb": {
+      "bytes": 524,
+      "sha256": "7e85924a81801fd8f7ff216b19a3db0bd76feba9c94ec8353fcd4f27397e6af2"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32/configs/proofreader_api.binarypb": {
+      "bytes": 1639,
+      "sha256": "4b894248cf685114e1b3b455911230f1b19369ed371bc7ac2028c7c4806a727f"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32/configs/summarizer_api.binarypb": {
+      "bytes": 3722,
+      "sha256": "d8272113d3ae20f63f0f1ac0146130cb8b8b5de4f091829e6c61eddc24109e55"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32/configs/writing_assistance_api.binarypb": {
+      "bytes": 1055,
+      "sha256": "ee648758f5e6221dd16b67b69599eb3e6d80f7749e20288ec55737425b3414fc"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32/manifest.binarypb": {
+      "bytes": 1603,
+      "sha256": "631cd82c658c631c516b56c5518c32e0c0abbf8524a573e15b6022e3af90b6cc"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32-prerelease/configs/prompt_api.binarypb": {
+      "bytes": 522,
+      "sha256": "1b059c32a4f93eb92d16dc5b9138693ddfc36913a4dc9b3d12dda794905e4138"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32-prerelease/configs/proofreader_api.binarypb": {
+      "bytes": 1491,
+      "sha256": "108ba8330c804fa033cc2abc390e8456e0eaf622e02023199b3a70eedad70bea"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32-prerelease/configs/summarizer_api.binarypb": {
+      "bytes": 3720,
+      "sha256": "0a4f6d2494aa5a2ff5151a547a0defb0c2de0e94a26d4c4a1787f94992eefa5c"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32-prerelease/configs/writing_assistance_api.binarypb": {
+      "bytes": 1053,
+      "sha256": "5b855e7d76b12ec3a4d6449e9bbcf90d986f149f3aee015f349c1d3b04e14ef5"
+    },
+    "browser-profile-debug/EdgeOptimizationGuideModelsManifest/2026.12.1.1/variants/webgpu-fp32-prerelease/manifest.binarypb": {
+      "bytes": 1603,
+      "sha256": "cc284ba36edaf5c06e2f02310128ae69fe38e6519c2b3a35afa032d4df64f347"
+    },
+    "browser-profile-debug/extensions_crx_cache/metadata.json": {
+      "bytes": 13,
+      "sha256": "2771d13c637c267132afff9db67537bef95708534b79ae8d954254c4e64e4e0f"
+    },
+    "browser-profile-debug/FirstLaunchAfterInstallation": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/GPUPersistentCache/DawnGraphiteCache/IJJICRHIKXILGDQE2YZMDJ6ISY4OJJCG/cache.db": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/GPUPersistentCache/DawnGraphiteCache/IJJICRHIKXILGDQE2YZMDJ6ISY4OJJCG/cache.db-wal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/GPUPersistentCache/DawnGraphiteCache/IJJICRHIKXILGDQE2YZMDJ6ISY4OJJCG/cache.journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/GrShaderCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/GrShaderCache/data_1": {
+      "bytes": 270336,
+      "sha256": "902f30c1fb0597d0734bc34b979ec5d131f8f39a4b71b338083821216ec8d61b"
+    },
+    "browser-profile-debug/GrShaderCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/GrShaderCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/GrShaderCache/index": {
+      "bytes": 262512,
+      "sha256": "08869b178fb3e1eab7743e4378f5cc3382711d5963239703db5e5d4364b3c298"
+    },
+    "browser-profile-debug/Last Browser": {
+      "bytes": 120,
+      "sha256": "9c70f766d3b84fc2bb298efa37cc9191f28bec336329cc11468cfadbc3b137f4"
+    },
+    "browser-profile-debug/Last Version": {
+      "bytes": 13,
+      "sha256": "6f9f84d07d066b5b92aa2a01c483a938caf69bfea09d9578fada604bcc956838"
+    },
+    "browser-profile-debug/Local State": {
+      "bytes": 104590,
+      "sha256": "659616602e76b44ced0528a5d87d5789866ebd5f81f6486bf868a1d61519e35b"
+    },
+    "browser-profile-debug/Nurturing/campaign_history": {
+      "bytes": 20480,
+      "sha256": "45b266c88e9bb842219cc73695ff398b0ac7718e64fc57c05bf06aafab0554f5"
+    },
+    "browser-profile-debug/Nurturing/campaign_history-journal": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "browser-profile-debug/OriginTrials/0.0.1.7/manifest.json": {
+      "bytes": 43,
+      "sha256": "81bd82ac27612a58be30a72dd8956b13f883e32ffb54a58076bd6a42b8afaeea"
+    },
+    "browser-profile-debug/ShaderCache/data_0": {
+      "bytes": 8192,
+      "sha256": "d6a5fe39cd672781b256e0e3102f7022635f1d4bb7cfcc90a80fffe4d0f3877e"
+    },
+    "browser-profile-debug/ShaderCache/data_1": {
+      "bytes": 270336,
+      "sha256": "902f30c1fb0597d0734bc34b979ec5d131f8f39a4b71b338083821216ec8d61b"
+    },
+    "browser-profile-debug/ShaderCache/data_2": {
+      "bytes": 8192,
+      "sha256": "ec1702806f4cc7c42a82fc2b38e89835fde7c64bb32060e0823c9077ca92efb7"
+    },
+    "browser-profile-debug/ShaderCache/data_3": {
+      "bytes": 8192,
+      "sha256": "e09f42c398d688dce168570291f1f92d079987deda3099a34adb9e8c0522b30c"
+    },
+    "browser-profile-debug/ShaderCache/index": {
+      "bytes": 262512,
+      "sha256": "a0e772f80143f6123e76135f8fedceca2946c645dde6dc161958413b35a68064"
+    },
+    "browser-profile-debug/SmartScreen/local/downloadCache": {
+      "bytes": 14,
+      "sha256": "6e5ddba6d7aa3b287ea364034e1f843e4146ff92c07d8426f4a7c4b0e6435006"
+    },
+    "browser-profile-debug/SmartScreen/local/downloadCache_": {
+      "bytes": 29,
+      "sha256": "87c1ba0f3a75480bef554b38abd51d7858bbe2cff07d4fd29162b4468d2b6c43"
+    },
+    "browser-profile-debug/SmartScreen/local/uriCache": {
+      "bytes": 9,
+      "sha256": "3d6f3f8f1456d7ce78dd9dfa8187318b38e731a658e513f561ee178766e74d39"
+    },
+    "browser-profile-debug/SmartScreen/local/uriCache_": {
+      "bytes": 10562,
+      "sha256": "cb6884c828eabda2a85ed8611a4f0a07ed57bd8870ea684877594a1d4359b1fc"
+    },
+    "browser-profile-debug/SmartScreen/RemoteData/customSettings": {
+      "bytes": 47,
+      "sha256": "d8d672f953e823063955bd9981532fc3453800c2e74c0cc3653d091088abd3b3"
+    },
+    "browser-profile-debug/SmartScreen/RemoteData/customSettings_F95BA787499AB4FA9EFFF472CE383A14": {
+      "bytes": 35,
+      "sha256": "2bae8302f9bd2d87ae26acf692663df1639b8e2068157451da4773bd8bd30a2b"
+    },
+    "browser-profile-debug/SmartScreen/RemoteData/edgeSettings": {
+      "bytes": 81,
+      "sha256": "25061326abc0b0e25214ffae5b90b1edcb73ded7b65c48a5555749544ebb2a08"
+    },
+    "browser-profile-debug/SmartScreen/RemoteData/edgeSettings_2.0-a82cb2897a8bf9445d68dcc2be05af89ad4b2fda1fddb2952693be7cd5353ad3": {
+      "bytes": 130578,
+      "sha256": "a82cb2897a8bf9445d68dcc2be05af89ad4b2fda1fddb2952693be7cd5353ad3"
+    },
+    "browser-profile-debug/SmartScreen/RemoteData/topTraffic": {
+      "bytes": 29,
+      "sha256": "f81b7b9ce24f5a2b94182e817037b5f1089dc764bc7e55a9b0a6227a7e121f32"
+    },
+    "browser-profile-debug/SmartScreen/RemoteData/topTraffic_638004170464094982": {
+      "bytes": 460992,
+      "sha256": "5a6b49358772db0b5c682575f02e8630083568542b984d6d00727740506569d4"
+    },
+    "browser-profile-debug/Variations": {
+      "bytes": 87,
+      "sha256": "0922ee618bd87370d4be05b633a50563878891f30505a5d8b43dcaf2613e4ab9"
+    },
+    "browser-profile-debug/VariationsRuntimeSeedV2": {
+      "bytes": 541,
+      "sha256": "8fdb00e39552dc3aa2fd27c27fbce1478761b4bf60ee7b85c63651c3f73f8efb"
+    },
+    "browser-profile-debug/VariationsSafeSeedV2": {
+      "bytes": 11,
+      "sha256": "b4cc4174735c28360b9081be3c3d0552d8a4b3cdb54431ac00ed0d622bab6296"
+    },
+    "browser-profile-debug/VariationsSeedV2": {
+      "bytes": 963,
+      "sha256": "0c2448d28ec8e7eb0a57d7518262c12cbee20f5a2c18bee38b57f4ff9b4c694a"
+    },
+    "browser-regression-receipt.json": {
+      "bytes": 1890,
+      "sha256": "05a79b62e2ec147c7b6d2cffd2dbce69fe5fac57c02cbb3c2b0d902a95ba1c2a"
+    },
+    "browser-regression.log": {
+      "bytes": 20558,
+      "sha256": "ecdc912a621aa3af78609a3bc81eb60e3b3a1c10dd3ca5262bc96386f4a82acb"
+    },
+    "browser-startup.log": {
+      "bytes": 249963,
+      "sha256": "779615fac29dfe873c7f1f59242723f47eb76067fbae169c71b7fe381f7c7b68"
+    },
+    "build-workspace.json": {
+      "bytes": 8960,
+      "sha256": "313822d43ed0ecbf6ff5ed517336070eae5cba8d19b13cd66d0be383706d06f5"
+    },
+    "change-review.diff": {
+      "bytes": 130785,
+      "sha256": "49bd5cc15f6b1a93f85821f2a5f60b94a1e3c8de4a40006c2cd9a8d9e2cab56c"
+    },
+    "check-local-links.mjs": {
+      "bytes": 1017,
+      "sha256": "647201f2adfb4d45e8b9ea06dbe5c08485172b979dcf90c66e23e477f5f20759"
+    },
+    "command-regression.log": {
+      "bytes": 542,
+      "sha256": "a2e17df8df9442d19471a18f907a85bbb1a1028d78f572ee74c22e48bf4695c3"
+    },
+    "delivery-input-verification.json": {
+      "bytes": 780,
+      "sha256": "cfbd1fcb91afbf9aeae3abfb572b610e215f5bcb046284824883e6f6d3f5e393"
+    },
+    "delivery-verification.json": {
+      "bytes": 524,
+      "sha256": "d144deb5d6c7c835ee40f74eb19cc14dfc08c0b692aa59bf5bf10044ec4d1aba"
+    },
+    "device-status.json": {
+      "bytes": 290,
+      "sha256": "06bce7187500acf5b8a6c62e0cca5de132938cf3bb93f5218aea32c050915b92"
+    },
+    "diagnostics.json": {
+      "bytes": 63726,
+      "sha256": "7a366ed66303d9e1671a28f96a6e3f56f1282872c9eaadab1ec796a54695a157"
+    },
+    "engine-code-current.json": {
+      "bytes": 257,
+      "sha256": "3711a18abf80a4d2c3dceb1be01d7431a23be7dce6b3105712a3191dc9083c18"
+    },
+    "execution-summary.json": {
+      "bytes": 792,
+      "sha256": "7723745bdf73ba352502e1fd1a5861f144380094104931a061ba6e99a9da4f0b"
+    },
+    "failure.txt": {
+      "bytes": 549,
+      "sha256": "7db32423c5d58479a4584153ef7817204d6304d1508747313bf5d260d434aba8"
+    },
+    "finalize-local.mjs": {
+      "bytes": 10362,
+      "sha256": "778d99e134d0e71f8f95e142b26b472583b395d2551127ffa474259ba267a864"
+    },
+    "fixture.epub": {
+      "bytes": 26041,
+      "sha256": "4852fabc82d2cf3c2241237f12fa14e0182976964be838eb3ce5331dd80b2d46"
+    },
+    "groups-images-changes.json": {
+      "bytes": 6019,
+      "sha256": "f4ab51a6acc6a74b449e570aaa4ce39b6c31c8fe5c3911a4fef42e4f9f1fb1d4"
+    },
+    "groups-images-final-review.diff": {
+      "bytes": 161863,
+      "sha256": "6c1060caa857048fb5579f376301f48511a3dbe11ae9ee6e5d736e586ae088b8"
+    },
+    "hap-verification.json": {
+      "bytes": 698,
+      "sha256": "a876878c743c5142a7bb01b5367e5850a021d3f15697f838258ea96a9686b6de"
+    },
+    "host-current.log": {
+      "bytes": 54052,
+      "sha256": "7c3337bf836b7be46dbfe3c433ba76b08db0d460477720fcab0c12ec98bf34eb"
+    },
+    "host-regression-prior.log": {
+      "bytes": 6120,
+      "sha256": "b814d49fa7c29905c3044c21dc46f4d51fbe34177517b08618d73ffb6bb0676c"
+    },
+    "host-regression.log": {
+      "bytes": 11188,
+      "sha256": "e2f7b77217619918b80a2071be4c5d2c9e25619a1b7b202588e850b5eeb98d05"
+    },
+    "host-runs.json": {
+      "bytes": 12705,
+      "sha256": "bdd3c05cb4b43d22d282a3f3c85b79ecc219240b646f846cdf3ebe657cb4c01b"
+    },
+    "Lora-OFL.txt": {
+      "bytes": 4314,
+      "sha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3"
+    },
+    "lora.woff2": {
+      "bytes": 21128,
+      "sha256": "eaf050a20a71fbb341dbaffea96dc4f447fc4f80ce49ce3ee1fa3bf31e1a51e3"
+    },
+    "previous-regression-logs.utf8.txt": {
+      "bytes": 515,
+      "sha256": "c32e6899d3d21e0785028230b5e71e189b7add7247f72ddffd2259e38ed98deb"
+    },
+    "reading-stats-regression.log": {
+      "bytes": 2039,
+      "sha256": "1f1e9da4fcd45fa2d98e7f160d22b33906569ce4826ad5d1d70944ec3df501be"
+    },
+    "regression-review.json": {
+      "bytes": 817,
+      "sha256": "88f9479cc8f61f1a99b81d3a0bbe56a0fe8d14fbdd3a97df33facb80d8437b70"
+    },
+    "results.json": {
+      "bytes": 25054,
+      "sha256": "75d3101f7774b5c81d61701f7e1b53029e4f6498347bf7f719f0e2f3f3bdd4d9"
+    },
+    "review-diff.py": {
+      "bytes": 1028,
+      "sha256": "8ceee8e5c1c701ae27099a18ec84ad2d4b283a176a29cf8a967d09929eb72bd5"
+    },
+    "run-integrity.json": {
+      "bytes": 3163,
+      "sha256": "f70dd09cfb49479376c7a965233acec7842b9074e4fc5a31ff8343dfbdb07869"
+    },
+    "source-manifest.json": {
+      "bytes": 7976,
+      "sha256": "e394bc9dedf233b48ff785196c913e95413ebe2cc6d1e3861a9a76d030c37484"
+    },
+    "zip-regression.log": {
+      "bytes": 343,
+      "sha256": "edff05d7067a0b1058e93dd320ac045f7d2acee04897b34c60abf677a74f55bd"
+    }
+  },
+  "deliverables": {
+    "build-annotation-defaults-20261211.log": {
+      "bytes": 16818,
+      "sha256": "b5f06713f3e7f19ee669df7928b134b18fcc8bc904bf577b4d55bf98ffaea2ce"
+    },
+    "build-final.log": {
+      "bytes": 13753,
+      "sha256": "c882183a7212ad9bcb0ba06fcdfe39fce34d7356bc2aa5683e9f18ba2464888a"
+    },
+    "build-notes-20261211.log": {
+      "bytes": 16799,
+      "sha256": "df62e18b49be3107696592912cc73e07d47eb5152d06f94add9012fc3f6ce43c"
+    },
+    "build-notes-view-20261211.log": {
+      "bytes": 16818,
+      "sha256": "fb54bc502b8c8773e73b2df58f8103c59060f02e37823efe4e88e5b28ba65c50"
+    },
+    "entry-default-unsigned.hap": {
+      "bytes": 886925,
+      "sha256": "0ea18e13459e4ba92c5cf18c740be2e86a04330e45297eaebc8c88550da1ceb8"
+    },
+    "PaperBoat-annotation-defaults-20261211-unsigned.hap": {
+      "bytes": 1196207,
+      "sha256": "e5402251894105fdcb9371320bb6109fb1d19130ab449407dea5b87c837aba58"
+    },
+    "PaperBoat-notes-20261211-unsigned.hap": {
+      "bytes": 1064720,
+      "sha256": "2c30fdff62a232af4c7d511fb2b82cbd052a460f723186d01636a6dbf7c23873"
+    },
+    "PaperBoat-notes-view-20261211-unsigned.hap": {
+      "bytes": 1135514,
+      "sha256": "59ba694a737526e65eb5d93fedfe5231ccaf3ce164dabb618bd2e7a0354ea1b8"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 9506,
+      "sha256": "805543c31435adbe463b838b95b8ea88b93adc8512f0872a7103550bf8d7de72"
+    }
+  }
+}

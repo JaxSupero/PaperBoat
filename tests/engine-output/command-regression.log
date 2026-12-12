@@ -1,7 +1,8 @@
-START 2026-12-10T05:52:31.475Z
-NODE D:\DevEcoStudio\tools\node\node.exe (v24.14.1)
-SCRIPT tests/engine-commands.mjs
-PASS: delayed bridge/bootstrap/session/snapshot; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle
+START 2026-12-12T00:03:14.998Z
+NODE C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe (v24.21.0)
+ARGS ["tests/engine-commands.mjs"]
+ANNOTATION {"checks":3,"passed":["opened barrier; exact selection text/CFI/bounds; style/color/opacity; scoped taps and clearSelection","100-item reset/final; no partial invalid batch pollution; malformed/101-item rejection; empty reset","whitespace normalization; isolated anchor/draw failures; overlay recreation; stale book/session/callback isolation"]}
+PASS: delayed bridge/bootstrap/session/snapshot; immediate closeImagePreview during pending navigation, scoped imagePreview events and stale-session/book rejection; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle
 
-END 2026-12-10T05:52:31.897Z
+END 2026-12-12T00:03:15.874Z
 RESULT {"exitCode":0,"signal":null}

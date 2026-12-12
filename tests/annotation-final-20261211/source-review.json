@@ -1,0 +1,61 @@
+{
+  "baseline": "F:\\DSH\\鸿蒙阅读工作区\\PaperBoat-alignment-20261210",
+  "scope": "Cumulative runtime difference from frozen release; includes earlier group and image work",
+  "files": [
+    {
+      "path": "entry/src/main/ets/data/NoteTransfer.ets",
+      "oldSha256": null,
+      "newSha256": "448ca6a9e0afdf3a4ceebc09bca6ab9f4f3ebdabf07e09ed588a9362f805d82e"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderStore.ets",
+      "oldSha256": "ca0de587a7b4bb6fb8f26b63211612a316666c6ea53b2b202247ba5ed3cc85fd",
+      "newSha256": "6b6cde28a4cc4b5a0b0b59ac730a77c78ef0e18d6deb93f9a601ad084e010664"
+    },
+    {
+      "path": "entry/src/main/ets/data/ShelfLibrary.ets",
+      "oldSha256": "368984a915f69f56412829b521e0e1349db066ee06606bd3d42ddcb79476b475",
+      "newSha256": "e7d44a3f9e501781060955839f6965ca2c741c54a76c808956964c3e3066f1ab"
+    },
+    {
+      "path": "entry/src/main/ets/model/AnnotationModels.ets",
+      "oldSha256": null,
+      "newSha256": "fe85644edf0e4ef5c89408106268f03720c900cd476cdfec2a08f91917096af9"
+    },
+    {
+      "path": "entry/src/main/ets/model/ReaderModels.ets",
+      "oldSha256": "5a2dfa0dface1c3b9ba35a242a772636469c35fabb5b365eddc2e1b5649e29c8",
+      "newSha256": "8b98f62c11c88f733b782b629f46c380b730cc5c6510b0a43e4354c916cd9006"
+    },
+    {
+      "path": "entry/src/main/ets/pages/Index.ets",
+      "oldSha256": "4407477bcf275b6d695a3f554b635c6f2490be8b56c867dabf402bb6bfb68da1",
+      "newSha256": "00b1c7bea30f78187eed7e1dbd15bceecf9a8bd7468b415316279d2dffb99b7a"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/index.html",
+      "oldSha256": "2cb72f45a1c413e3f2fd4a6de4f51bd7fbe89250ea3b8bf8c9d52925cd934ba8",
+      "newSha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/reader.css",
+      "oldSha256": "4cfde5da5fafb6e15b515f62019195e6016115bba6d158c52ffee3196992e015",
+      "newSha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/reader.js",
+      "oldSha256": "4a4fabbb200c3e95c457c45a02dc4e3e363a6b08012c962d30ff39a016102e94",
+      "newSha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js",
+      "oldSha256": "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6",
+      "newSha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/provenance.json",
+      "oldSha256": "2201271044411748e1573fb55fa8ae8bb3a7c6d60a5484a3c05032b658f9e623",
+      "newSha256": "0a47f4db651988db3fa3250c5813ff77ec7a6ed85c88f3869420c56d8620da93"
+    }
+  ]
+}

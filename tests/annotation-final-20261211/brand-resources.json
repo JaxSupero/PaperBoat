@@ -1,0 +1,101 @@
+{
+  "bundleName": "com.example.harmonyreader",
+  "moduleName": "entry",
+  "resource": [
+    {
+      "id": 16777216,
+      "name": "app_name",
+      "type": "string",
+      "entryCount": 2,
+      "entryValues": [
+        {
+          "value": "纸舟"
+        },
+        {
+          "value": "PaperBoat",
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "id": 16777217,
+      "name": "app_icon",
+      "type": "media",
+      "entryCount": 1,
+      "entryValues": [
+        {
+          "value": "entry/resources/base/media/app_icon.svg"
+        }
+      ]
+    },
+    {
+      "id": 16777218,
+      "name": "EntryAbility_desc",
+      "type": "string",
+      "entryCount": 2,
+      "entryValues": [
+        {
+          "value": "纸舟离线阅读器"
+        },
+        {
+          "value": "PaperBoat offline reader",
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "id": 16777219,
+      "name": "EntryAbility_label",
+      "type": "string",
+      "entryCount": 2,
+      "entryValues": [
+        {
+          "value": "纸舟"
+        },
+        {
+          "value": "PaperBoat",
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "id": 16777220,
+      "name": "module_desc",
+      "type": "string",
+      "entryCount": 2,
+      "entryValues": [
+        {
+          "value": "离线 TXT 和 EPUB 阅读器"
+        },
+        {
+          "value": "Offline TXT and EPUB reader",
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "id": 16777221,
+      "name": "start_window_background",
+      "type": "color",
+      "entryCount": 1,
+      "entryValues": [
+        {
+          "value": "#F6F4ED"
+        }
+      ]
+    },
+    {
+      "id": 16777222,
+      "name": "main_pages",
+      "type": "profile",
+      "entryCount": 1,
+      "entryValues": [
+        {
+          "value": "entry/resources/base/profile/main_pages.json"
+        }
+      ]
+    }
+  ],
+  "verifiedAt": "2026-12-11T05:02:14.137Z",
+  "hapSha256": "2c30fdff62a232af4c7d511fb2b82cbd052a460f723186d01636a6dbf7c23873"
+}

@@ -1,0 +1,25 @@
+{
+  "verifiedAt": "2026-12-11T05:38:52.504Z",
+  "file": "entry-default-unsigned.hap",
+  "bytes": 1135514,
+  "sha256": "59ba694a737526e65eb5d93fedfe5231ccaf3ce164dabb618bd2e7a0354ea1b8",
+  "bundleName": "com.example.harmonyreader",
+  "versionName": "0.1.0",
+  "appNames": {
+    "base": "纸舟",
+    "en": "PaperBoat"
+  },
+  "moduleName": "entry",
+  "deviceTypes": [
+    "phone"
+  ],
+  "targetApiVersion": 260001026,
+  "minApiVersion": 50000012,
+  "compiledArktsBytes": 535276,
+  "verifiedReaderAssets": 20,
+  "noInternetPermission": true,
+  "signing": "unsigned; no matching debug profile configured",
+  "buildMode": "verified-input-snapshot",
+  "verifiedBuildInputs": 52,
+  "packageEntries": 28
+}

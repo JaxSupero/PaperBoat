@@ -1,0 +1,143 @@
+﻿✔ opened restores empty and 205-item annotation collections only in scoped reset/final batches (25.2327ms)
+✔ opening notes during a delayed opened restore still sends one complete final collection (22.7081ms)
+✔ selection bridge rejects stale and malformed data and saving covers both kinds with all five colors (32.5676ms)
+✔ saving a former selection cannot clear the new selection or its draft after delayed Web acknowledgement (7.2669ms)
+✔ a saved note survives Web sync failure and cannot be duplicated by retrying the same selection (9.8665ms)
+✔ saving or loading notes for a previous session never changes the next book (21.6553ms)
+✔ annotation tap edits the original ID, CFI and creation time, and delete requires confirmation (12.5449ms)
+✔ note deletion failure keeps the note and confirmation open; successful persistence is not reported as lost (8.6998ms)
+✔ Anx import waits for identity confirmation, writes once atomically, then restores scoped batches (10.1913ms)
+✔ Anx import DB failure permits a clean retry; Web failure after commit cannot repeat the import (6.9438ms)
+✔ a late import picker cannot attach confirmation or notes to a different book (9.7716ms)
+✔ EPUB metadata refresh preserves the latest CFI and notes export reads the database with the real identity (7.2393ms)
+✔ same-selection draft edits during DB or Web acknowledgement remain pending and reuse the committed annotation (24.2273ms)
+✔ opened metadata and annotation restore window blocks mutations without leaving a loading lock (7.0914ms)
+✔ metadata persistence failure still restores annotations and releases the initial loading guard (5.1661ms)
+✔ Anx export handles short UTF8 writes and rejects zero-progress writes without reporting success (12.2379ms)
+✔ a late export picker never opens a file or changes the next book (10.6423ms)
+✔ notes lazy data source retains unchanged row keys and replaces edited rows without relying on timestamp changes (1.7059ms)
+✖ notes mutations immediately rebuild the active filtered list while renderer restore retains hidden records (6.4702ms)
+✔ notes view starts in numeric CFI order and every sort click reverses direction with a global preference write (6.3577ms)
+✔ notes filters toggle independent type-color pairs, invert mixed rows and keep bookmarks separate (5.7865ms)
+✔ notes refresh and closing the filter sheet retain temporary filters while a new reader resets filters and keeps global sorting (13.3114ms)
+✔ filtered notes export still reads every supported annotation and list editing resolves the original stored annotation (8.6666ms)
+✔ delayed notes bookmark lookup cannot fill the next reader and filters remain usable after loading (10.4052ms)
+✔ notes preference load failures preserve the library and old sort-save failures cannot disturb later clicks or readers (9.6328ms)
+✔ search starts with scoped commands, replaces a query and ignores old request/session/book events (10.5336ms)
+✔ actual bridge accepts contiguous 20-result batches up to 200 and paginates every result (9.6378ms)
+✔ empty heartbeats and partial batches use result offsets rather than batch numbers (6.8856ms)
+▶ search rejects malformed batches at the actual bridge without unhandled field errors
+  ✔ out-of-order offset (13.753ms)
+  ✔ fractional offset (9.1567ms)
+  ✔ non-array results (7.655ms)
+  ✔ 21 results (8.1651ms)
+  ✔ negative total (8.0683ms)
+  ✔ too many sections (8.8471ms)
+  ✔ fractional total (8.7396ms)
+  ✔ negative scanned (8.9575ms)
+  ✔ scanned beyond total (8.4288ms)
+  ✔ fractional scanned (8.8953ms)
+  ✔ missing done (8.6934ms)
+  ✔ non-boolean done (6.6128ms)
+  ✔ missing truncated (8.2903ms)
+  ✔ non-boolean truncated (6.5494ms)
+  ✔ null result (7.4948ms)
+  ✔ missing label (6.7176ms)
+  ✔ non-string label (6.7447ms)
+  ✔ non-string excerpt (6.7051ms)
+  ✔ non-string CFI (6.7889ms)
+  ✔ oversized label (6.8078ms)
+  ✔ empty excerpt (8.0721ms)
+  ✔ oversized excerpt (6.6198ms)
+  ✔ non-CFI target (8.648ms)
+  ✔ oversized CFI (7.6335ms)
+✔ search rejects malformed batches at the actual bridge without unhandled field errors (199.1547ms)
+✔ search rejects a changing total, decreasing progress and more than 200 cumulative results (24.0614ms)
+✔ terminal search state rejects late batches, and truncated zero results never claim full-book absence (14.2412ms)
+✔ search heartbeats renew a 30-second inactivity deadline, while stale traffic does not (7.4789ms)
+✔ cancel, switching panels and clicking search again stop work and reject late events (35.46ms)
+node.exe : [HarmonyReader] renderer exited
+所在位置 行:1 字符: 129
++ ... ew($false); & 'C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\d ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([HarmonyReader] renderer exited:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+✔ search error preserves valid results from its final batch and failure/retry clears its session (10.4443ms)
+✔ search waits for a usable reader and rejected or failed transport leaves no timer (43.5704ms)
+✔ selecting a search hit cancels the scanner and sends its exact scoped CFI (9.3896ms)
+✔ closing a searching reader cancels before snapshot and reopening rejects the old completed batch (18.7551ms)
+✔ cancelled chapter read failure does not show a stale native notice (15.9269ms)
+✔ real shelf derivation searches titles/authors, combines filters and never changes persisted book order (17.0145ms)
+✔ shelf pagination exposes 50 books per page and refresh/query/filter reset to the first page (1.4763ms)
+✔ shelf group filtering composes with search, format, status and sort (1.3343ms)
+✔ moving one book replaces its old group, and ungrouping preserves the book (1.3704ms)
+✔ group create, rename and confirmed delete refreshes the shelf and preserves books (1.5774ms)
+✔ group assignment failure preserves membership and keeps selection open; duplicate async writes are blocked (1.4018ms)
+✔ creating a group then failing membership write reports partial success and refreshes the new group (1.0131ms)
+✔ Dock navigates shelf and settings both ways and refuses reader, import, deletion and group transitions (1.0184ms)
+✔ image preview events are scoped to the active book/session and system back closes only the preview (7.7293ms)
+[HarmonyReader] preview renderer exited
+✔ failed preview close leaves it open, and reader failure/retry/close reset preview state (12.0789ms)
+✔ page initialization loads persisted shelf settings through the real module and update failures remain visible (1.2691ms)
+✔ settings waits for runtime persistence before loading statistics and reports load failures (1.5052ms)
+[HarmonyReader] render process exited
+✔ page starts reading only for current opened and stops before close snapshot; late opened cannot resume it (13.6297ms)
+✔ batch import isolates each failure, imports sequentially and reports exact result counts (1.2521ms)
+✔ batch import cancellation finishes the active file then skips the rest, including a failed active import (1.7307ms)
+✔ batch import caps failure details while counting every failure and recovers for the next batch (1.1564ms)
+✔ document picker limits one batch to 50 and always clears its loading state (1.664ms)
+✔ book removal is inert until confirmation, cancel preserves it and confirmed failure remains visible (1.3734ms)
+✔ removal confirmation blocks navigation and duplicate deletion until the active removal settles (1.0846ms)
+✔ 20,000 TOC items cross the actual bridge in 32-item batches and paginate by 100 (150.9056ms)
+✔ TOC rejects out-of-order/invalid batches and ignores old book or session events (10.0968ms)
+✔ snapshot callback requires matching session/request and confirms only after the native flush (7.1751ms)
+✔ adding a bookmark waits for a confirmed snapshot and reads the newly confirmed position (5.5328ms)
+✔ bookmark add and refresh completions cannot replace a later reader session (19.6808ms)
+✔ bookmark delete and refresh completions cannot mutate a later book and failures stay scoped (26.8097ms)
+✔ a delayed bookmark or annotation jump cannot close the next book panel (10.1724ms)
+✔ closing cancels a pending bookmark and concurrent close does not start another snapshot (7.9506ms)
+✔ replacing a reader, including reopening the same book, cannot save its pending old bookmark (28.4162ms)
+✔ snapshot timeout and failed Web transport return false and never create a bookmark (12.9396ms)
+✔ empty snapshot acknowledgement preserves the last valid position (5.4648ms)
+✔ boot probes tolerate a late controller/bridge and start a session only once (6.9058ms)
+[HarmonyReader] 阅读页面未能启动，请重试。
+[HarmonyReader] 阅读页面未能启动，请重试。
+✔ missing bootstrap/module or a hung JS probe reaches a bounded error and closes promptly (2.2352ms)
+[HarmonyReader] boot: Module MIME rejected
+[HarmonyReader] 阅读资源加载失败，请重试。
+✔ bootstrap dependency failure reports an error immediately (1.0189ms)
+[HarmonyReader] 打开失败：阅读引擎未接受命令（error）
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+✔ open command rejection and stalled book/chapter loading cannot leave a spinner running (8.7227ms)
+[HarmonyReader] first failure
+✔ retry creates a new session, resets failed TOC and ignores old asynchronous results (4.9596ms)
+[HarmonyReader] old open timed out
+[HarmonyReader] 阅读页面未能启动，请返回书架后重试。
+✔ late EPUB chunk acknowledgement cannot replace the retry startup deadline or status (1.5499ms)
+[HarmonyReader] old document error
+[HarmonyReader] 阅读页面加载失败，请重试。
+✔ retry cannot handshake the old document before the single new navigation commits (3.4878ms)
+[HarmonyReader] render process exited
+[HarmonyReader] 阅读页面无法重新加载，请返回书架后再打开。
+✔ refresh failure remains recoverable and a dead Web process cannot block returning to shelf (5.7796ms)
+ℹ tests 100
+ℹ suites 0
+ℹ pass 99
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1914.5936
+
+✖ failing tests:
+
+test at tests\native-page.test.cjs:663:1
+✖ notes mutations immediately rebuild the active filtered list while renderer restore retains hidden records (6.4702ms)
+  ReferenceError: selectionFixture is not defined
+      at TestContext.<anonymous> (F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\native-page.test.cjs:666:39)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

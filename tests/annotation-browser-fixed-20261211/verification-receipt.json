@@ -1,0 +1,92 @@
+{
+  "verifiedAt": "2026-12-11T04:17:41.529Z",
+  "browser": {
+    "startedAt": "2026-12-11T04:12:22.016Z",
+    "finishedAt": "2026-12-11T04:12:31.801Z",
+    "executable": "C:\\Users\\WINGS\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\bin\\node.exe",
+    "node": "v24.21.0",
+    "exitCode": 0,
+    "signal": null,
+    "product": "Edg/158.0.4370.61",
+    "checks": 40
+  },
+  "commands": {
+    "startedAt": "2026-12-11T04:14:35.982Z",
+    "finishedAt": "2026-12-11T04:14:36.864Z",
+    "executable": "C:\\Users\\WINGS\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\bin\\node.exe",
+    "node": "v24.21.0",
+    "exitCode": 0,
+    "signal": null,
+    "annotationGroups": 3,
+    "result": "PASS"
+  },
+  "transport": "CDP Fetch fulfills packaged bytes; no application HTTP server",
+  "applicationServer": false,
+  "arkwebDeviceTested": false,
+  "changedSourceFiles": [
+    "tests/engine-browser.mjs"
+  ],
+  "sourceHashes": {
+    "entry/src/main/resources/rawfile/reader/reader.js": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e",
+    "tests/engine-browser.mjs": "b24aaf5685a637bc8d43ac7ebc9a308f6f924d476b9ed180ff7e381229aaca90",
+    "tests/engine-commands.mjs": "e9af915ecf38fceeef1f1e85f300adc755149ec5e75388edb394de50d165cf01"
+  },
+  "readerUnchangedSinceDelegation": true,
+  "readerHashMatchedFulfilledBytes": true,
+  "chapterTwo": {
+    "loadedDocumentAndOverlayerBarrier": true,
+    "annotationGroups": 0,
+    "rawSVG": "<svg style=\"position: absolute; top: 0px; left: 754px; width: 88218px; height: 100%; pointer-events: none; margin: 0px;\"></svg>"
+  },
+  "uncaughtErrors": 0,
+  "externalRequests": 0,
+  "interceptionErrors": 0,
+  "finalBrowserJob": "pwsh-495cf780d8ab4d18",
+  "finalBrowserJobCollected": true,
+  "earlierRuns": [
+    {
+      "job": "pwsh-9bd0ca6b13dd4cf4",
+      "exitCode": 0,
+      "checks": 40,
+      "role": "earlier click fix; chapter barrier subsequently strengthened",
+      "artifactsPrefix": "first-pass-"
+    },
+    {
+      "job": "pwsh-522736aa813d478e",
+      "exitCode": 1,
+      "role": "wrapper quoting syntax failed before browser ran; no source/product failure"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "tests/annotation-browser-fixed-20261211/results.json",
+      "sha256": "1c6e77f4018af26cfc8e1a66fbc4e8b81cbf6cd165b6c0cb945ee32686f0ff2f",
+      "bytes": 27824
+    },
+    {
+      "path": "tests/annotation-browser-fixed-20261211/diagnostics.json",
+      "sha256": "c8b4645233d579c14efd17c80330ba57485d2d4d21a1c99f8f111096a6a2922d",
+      "bytes": 79834
+    },
+    {
+      "path": "tests/annotation-browser-fixed-20261211/browser-process.json",
+      "sha256": "f0c9a41cbbf47db70db2183b2d194cfc4534c6be9ba8c1321bc75c0054f305b2",
+      "bytes": 259
+    },
+    {
+      "path": "tests/annotation-browser-fixed-20261211/browser-regression.log",
+      "sha256": "1c6e77f4018af26cfc8e1a66fbc4e8b81cbf6cd165b6c0cb945ee32686f0ff2f",
+      "bytes": 27824
+    },
+    {
+      "path": "tests/annotation-browser-fixed-20261211/command-process.json",
+      "sha256": "34117794605b423aac94343698e71f65f36cca2343269d56253160c471a8b0de",
+      "bytes": 259
+    },
+    {
+      "path": "tests/annotation-browser-fixed-20261211/command-regression.log",
+      "sha256": "5ffbd8e3e8f0a5b569a51420ba2552888d81a123752455160ce9dc965d1bd7d8",
+      "bytes": 715
+    }
+  ]
+}

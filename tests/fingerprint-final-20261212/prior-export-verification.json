@@ -1,0 +1,10 @@
+{
+  "verifiedAt": "2026-12-11T23:51:48.035Z",
+  "sourcesUnchangedSinceRegression": true,
+  "mismatches": [],
+  "hap": {
+    "path": "deliverables/PaperBoat-notes-export-20261212-unsigned.hap",
+    "bytes": 1501695,
+    "sha256": "a576789d0e158c05debc57b93f8e9cc5daa821199bb3c9c5a0dd4e6fcec6bd7d"
+  }
+}

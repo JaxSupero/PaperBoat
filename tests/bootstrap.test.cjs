@@ -26,7 +26,9 @@ function createHost({ session = SESSION, withStatus = true } = {}) {
     style: { setProperty() {} },
     addEventListener() {}, close() {}, showModal() {}, replaceChildren() {}, remove() {}
   });
-  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close'].map(id => [id, node()]));
+  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close',
+    'image-preview', 'preview-image', 'image-viewport', 'image-status', 'image-close',
+    'image-zoom-in', 'image-zoom-out', 'image-zoom-reset'].map(id => [id, node()]));
   if (!withStatus) nodes.delete('status');
   class HostCustomEvent {
     constructor(type, { detail }) { this.type = type; this.detail = detail; }

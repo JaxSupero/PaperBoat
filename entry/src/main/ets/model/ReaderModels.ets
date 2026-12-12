@@ -16,6 +16,7 @@ export interface Book {
   chapterLabel: string;
   encoding: string;
   manifestPath: string;
+  fileMd5: string;
 }
 
 export interface Chapter {
@@ -42,6 +43,18 @@ export interface ShelfSettings {
   sort: string;
   format: string;
   status: string;
+  group: string;
+}
+
+export interface ShelfGroup {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+export interface ShelfBookGroup {
+  bookId: string;
+  groupId: string;
 }
 
 export interface ReaderSettings {

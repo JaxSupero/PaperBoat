@@ -1,52 +1,59 @@
 # 纸舟 · PaperBoat 验证记录
 
-更新时间：2026-12-10（Asia/Shanghai）。应用 `com.example.harmonyreader`，版本 0.1.0；ArkTS / ArkUI Stage 手机应用。
+更新时间：2026-12-11（Asia/Shanghai）。当前目标为固定 Anx Reader `v1.15.0-beta.3` / commit `ba108a33dc54b276f1e1689ca7a92260d6d4b394` 的完整对齐。本记录保留上一批批注与笔记基础的验收；最新单书笔记见[NOTE-05验证记录](<notes-view-verification.md>)；自动标注与默认样式见[NOTE-04验证记录](<annotation-defaults-verification.md>)。整体尚未达到100%，各未完项见[完整矩阵](<anx-v1.15.0-beta.3-matrix.md>)。
 
-## 本轮结果
+## 本批实现
 
-本轮完成正文搜索、书架查找 / 排序 / 筛选、批量导入、删除确认和本机阅读统计。中文“纸舟”、英文“PaperBoat”和包名保留；阅读桥 v1 保持兼容，新增搜索命令与事件。数据库 v1 → v2 仅新增统计表和索引，既有原书、目录、书签、设置与 CFI 保留。范围与剩余差距见[功能对齐记录](<alignment.md>)。
+正文真实 Range 发送精确 CFI、文本与选区标识；原生菜单可保存两类五色标记和想法。点击已有标记进入编辑，保持原 ID、CFI、选文及创建时间；笔记列表支持跳转、编辑及确认删除。初次恢复在 `opened` 后分批提交，空集合也有 reset/final；同会话的旧查询、换书后的写入回执、重试会话及旧选区均不能改动新的编辑状态。
 
-| 验证层 | 实际结果 | 证据与范围 |
-| --- | --- | --- |
-| 宿主与统计回归合计 | **111/111 通过**，两条命令均退出码 0 | [页面 / 数据层 / 资源 / bootstrap 97 项日志](<../tests/engine-output/host-regression.log>)、[统计 14 项日志](<../tests/engine-output/reading-stats-regression.log>)；运行实际 ArkTS 源码，真实临时文件和 SQLite |
-| 引擎命令回归 | PASS，退出码 0 | [命令日志](<../tests/engine-output/command-regression.log>)；原脚本未输出用例总数；包括搜索跳章、预算、取消、offset 与单终态 |
-| ZIP 回归 | **9/9 通过**，退出码 0 | [ZIP 日志](<../tests/engine-output/zip-regression.log>)；真实压缩与畸形 / 超限输入 |
-| Edge 集成 | **27/27 通过**，退出码 0 | [结果](<../tests/engine-output/results.json>)、[日志](<../tests/engine-output/browser-regression.log>)；Edg/158.0.4370.61，真实排版、搜索准确 CFI、超限首章后的正常章命中 |
-| Hvigor 编译 / 打包 | **成功，退出码 0** | [最终日志](<../deliverables/build-final.log>)：`BUILD SUCCESSFUL in 18 s 219 ms`；34 项任务全部执行 |
-| HAP 核验 | 通过 | [报告](<../tests/engine-output/hap-verification.json>)；20 个阅读器资源与源码逐字节相同，313,824 字节 ArkTS 字节码，28 个包条目 |
-| 编译输入 | 通过 | [构建证明](<../tests/engine-output/build-workspace.json>)；47 个输入在快照复制及构建后逐个核对 SHA-256；HAP 与当前源码绑定 |
-| 品牌与权限 | 通过 | [SDK 资源转储](<../tests/engine-output/brand-resources.json>)绑定同一 HAP 哈希；默认“纸舟” / en“PaperBoat”、App / EntryAbility 标签、phone、无 INTERNET 权限 |
-| 签名 / 手机验收 | 未执行 | [设备状态](<../tests/engine-output/device-status.json>)为 `[Empty]`；当前 HAP 未签名，没有匹配调试 Profile |
+保存期间继续输入时保留未保存草稿，并复用已提交 ID 再次更新。数据库已经保存而正文绘制失败时明确区分结果，不误报数据丢失或重复新增。书签保存、删除、刷新和目录/笔记跳转也补齐异步切书守卫。
 
-## 新功能与关键回归
+纸舟数据库增量到v4，仅新增批注表和索引，保留旧书籍、目录、进度、书签、统计、分组和偏好。Anx Notes JSON v1导入先完整验证再整批事务提交；内容重复跳过，有效原始时间保留，任一插入或容量检查失败整批回滚。支持原版两类五色子集，每文件10 MiB UTF-8预算、最多10,000条；单书累计最多10,000条。导出按实际UTF-8写入字节数循环完成，零进展报错且关闭文件。
 
-- 书架搜索书名 / 作者，组合格式与阅读状态，四种排序、50 本分页；偏好重启保留，排序不修改源记录。一次选择最多 50 本，逐本失败隔离，停止仅影响后续书籍，错误计数与 loading 清理覆盖回归。
-- 搜索结果最多 200 条、20 条一批，原生每页显示 20 条；校验连续 offset、会话 / requestId 和字段。取消、旧会话、超时、失败及换面板不恢复旧结果。搜索使用独立任务，不阻塞翻页和导航快照。
-- EPUB 单章搜索在解压 / DOM 解析前限制大小和结构，跳过超限章后继续；只有终态报告跳过数量。实际浏览器核对跨节点、块边界、Unicode、未访问 XHTML 回退、TXT 续分段和 CFI 精确 Range。全书 50 Mi 字符预算、200 条上限或失败都明确显示部分覆盖。
-- 阅读统计仅在有效 opened 后计时；重复 opened 去重、加载 / 关闭 / 后台暂停、静态 30 秒检查点、本地午夜切分、七天缺日补零。毫秒批次独立保存，失败前及提交后重试复用原 batchId，避免双算。
-- 修复并发 flush 成功收尾时迟到的新进度可能滞留内存的窗口；最后一轮清空检查与锁释放连续执行，迟到 waiter 不能提前成功。统计写失败时仍保存最新 CFI，原统计批次留待后续重试；相应失败与微任务竞态已加入真实 SQLite 回归。
-- 删除确认拦截背景点击；取消保持书籍，确认期间防重入并阻止打开 / 导入 / 设置和返回键提前关闭。主机回归验证逻辑顺序，真实触控仍待设备。
+## 实际验证
 
-## 产物和可复验性
+| 验证层 | 结果 | 原始证据与边界 |
+|---|---|---|
+| 宿主联合回归 | **143/143，退出0** | [日志](<../tests/annotation-final-20261211/host-regression.log>)、[执行前后源码哈希](<../tests/annotation-final-20261211/host-runs.json>)；含页面、实际SQLite、Notes解析、资源和bootstrap |
+| 阅读统计 | **14/14，退出0** | [统计日志](<../tests/annotation-final-20261211/reading-stats-regression.log>)；宿主合计157/157 |
+| SQLite独立复核 | **20/20，退出0** | [独立日志](<../tests/annotation-sqlite-final.log>)；属于联合回归的同一数据测试集，不额外累计用例数 |
+| 引擎命令 | **PASS，退出0** | [命令日志](<../tests/annotation-final-20261211/command-regression.log>)；无独立用例总数 |
+| ZIP | **9/9，退出0** | [ZIP日志](<../tests/annotation-final-20261211/zip-regression.log>) |
+| Edge真实排版 | **40/40，退出0** | [结果](<../tests/annotation-browser-fixed-20261211/results.json>)、[详细诊断](<../tests/annotation-browser-fixed-20261211/diagnostics.json>)、[进程与资源回执](<../tests/annotation-browser-fixed-20261211/verification-receipt.json>) |
+| Hvigor / ArkTS | **构建成功，退出0** | [日志](<../tests/annotation-final-20261211/build-final.log>)：32 s 116 ms，34项全部执行 |
+| HAP、资源、编译输入 | **通过** | [包核验](<../tests/annotation-final-20261211/hap-verification.json>)：20个阅读器资源逐字节匹配，49个构建输入匹配，489,168字节ArkTS字节码，28个包条目 |
+| 品牌 / 权限 | **通过** | [SDK编译资源](<../tests/annotation-final-20261211/brand-resources.json>)：“纸舟”/“PaperBoat”、phone，无INTERNET权限 |
+| 签名、ArkWeb真机、原版Anx往返 | **未执行** | 不以宿主或Edge测试替代 |
 
-[本轮未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-alignment.20261210/PaperBoat-0.1.0-alignment-20261210-unsigned.hap)：**781,473 字节**。
+宿主联合回归执行于UTC `2026-12-11T04:57:53.337Z`—`04:58:11.821Z`，Node `v24.21.0`。Edge `158.0.4370.61` 执行于UTC `2026-12-11T04:12:22.016Z`—`04:12:31.801Z`；其后未更改阅读器资源，最终归档重新核对相关源码、原始结果和诊断哈希。CDP Fetch直接履行当前打包资源字节，无应用HTTP服务。
+
+[最终验证绑定](<../tests/annotation-final-20261211/final-verification.json>)重新比较当前已测试源码、构建输入、浏览器证据和交付HAP。集成代理审查了[相对历史冻结版本的差异](<../tests/annotation-final-20261211/source-review.diff>)；该差异也包含先前分组/Dock/图片修复，不把这些重复计为本批新增。
+
+## 关键异常回归
+
+- 205条批注按100/100/5传输，先reset、最后final；恢复途中打开笔记列表仍完整提交。初次metadata延迟、失败或读取延迟不会留下永久加载锁。
+- 同选区内继续输入、换新选区、关闭、换书及同书重试，不会被旧数据库/Web回执清空草稿或改动面板；已保存内容和未保存草稿各自保留。
+- SQLite第二条INSERT触发器失败后，独立连接见0条；撤掉触发器可整批重试。无效后项在任何数据库操作前被拒绝。9999+2失败回滚；已有/批内重复不消耗最后一个容量名额；满额仍可重复导入。
+- 重导入时忽略生成ID及fallback时间差，以CFI、选文、章节、类型、颜色、想法判重，不覆盖本地已编辑想法。有效创建/更新时间经过数据库重开仍一致。
+- 真实DOM覆盖跨文本节点、翻页和字体变更后的CFI标记及两类五色、点击、删除、恢复、畸形CFI隔离。进入另一章并确认文档/overlayer实际加载后，SVG标记组严格为0。正常流程未捕获异常、外部请求和拦截错误均为0。
+- UTF-8短写使用7字节分段回归，含中文JSON保持完整；零写入明确失败。选文件期间切书后不打开或写入旧目标；API23+选择器设置不预建空文件，旧设备实际行为仍待验。
+
+## 新产物
+
+[本批未签名HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)：**1,064,720字节**。
 
 ```text
-SHA-256 444ca174b3faad36b0b55b264898321cb89fe224ed62f3abd9c4fe932bbb796f
+SHA-256 2c30fdff62a232af4c7d511fb2b82cbd052a460f723186d01636a6dbf7c23873
 ```
 
-[运行源码清单](<../tests/engine-output/source-manifest.json>)记录本轮 HAP 与运行源码哈希；[包核验工具](<../tools/verify-hap.mjs>)同时核对实际编译输入、资源、依赖补丁来源和元数据。哈希报告不宣称能由 ArkTS 字节码反推出源码。目标 SDK 26.0.1 / API 26，最低兼容声明 API 12（50000012），不表示已覆盖所有旧设备。
+[构建输入快照](<../tests/annotation-final-20261211/build-workspace.json>)使用隔离英文目录 `F:\DSH\.paperboat-build\paperboat-8XUarw`，构建后重新校验并回写产物。目标SDK为26.0.1 / API26，最低兼容声明API12；声明不代替旧设备验收。保留可抛异常、getContext弃用、模块SemVer及无签名配置警告，不称零警告构建。[独立构建日志副本](<../deliverables/build-notes-20261211.log>)随新HAP保留。
 
-Hvigor 拒绝中文真实路径；目录联接仍会被 SDK 还原。因此[构建入口](<../tools/build-project.mjs>)把已核验输入复制到 F 盘 DSH 下的英文隔离目录，构建后再次核对源码才回写产物。它不修改 SDK，也不迁移项目；调试映射保留在构建目录。新增封装曾暴露正常 mapping 子目录的处理问题，已修复，以上最终命令完整返回 0。
+[历史冻结交付](<../../PaperBoat-alignment-20261210/README.md>)及[已发布alignment预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)不变。本批HAP与笔记功能没有上传GitHub；旧[默认交付HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)属于之前批次，使用新产物链接区分。
 
-独立导出工程与源码包保存在工作区同级的新交付位置；包括 HAP、成功构建日志、测试、来源记录与校验清单，排除构建缓存、浏览器配置和签名凭据。历史更名版工程及其压缩包保留。[已发布的历史 Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)保留，本轮已同步到独立的 [v0.1.0-alignment.20261210](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)，历史 Release 保留。冻结源码 ZIP、HAP 和附件校验见[产物入口](<../deliverables/ARTIFACTS.md>)；仓库文档为下载入口做了调整，未改动已验证的运行源码。
+## 待验与下一批
 
-## 验证边界
+本批未连接、安装或启动HarmonyOS手机；无匹配调试签名，HAP为unsigned。需在授权设备上验收真实长按/拖柄、键盘与选区菜单避让、滚动/分页、点击标记、二次确认、系统选择器取消/拒绝、关闭重开、前后台及结束进程后的恢复。异常时验证原书籍、分组、进度、书签与统计仍在。
 
-宿主测试转译实际 ArkTS 业务代码，以 Kit / timer / Web 适配器连接临时文件和 Node SQLite；不会模拟 ArkUI 布局、DocumentViewPicker、设备 taskpool 或鸿蒙 RDB 的生命周期。SQLite 的 experimental 提示是宿主 Node 提示，设备应用不依赖 Node SQLite。
+当前不计算本地MD5；JSON导入仅匹配书名/作者后要求确认，导出fileMd5为null。五色之外拒绝整批，不宣称所有JSON v1实例均兼容。缺失或无效日期采用已记录的fallback策略，创建时间写入本地时回退导入时刻；无法重定位的CFI不画错位置，仍保留其它笔记。Anx原生生成文件的双端往返、v7数据库、完整备份及WebDAV仍待实现/验收。
 
-Edge 在固定 `https://reader.local.invalid` 源通过 CDP 返回实际资源字节，未运行应用 HTTP 服务器。浏览器结果时间为 `2026-12-10T05:52:41.235Z`；正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0，两个预期模块启动故障和 CSP 拒绝恶意事件处理器单列。执行与完整性证明见[摘要](<../tests/engine-output/execution-summary.json>)、[复核](<../tests/engine-output/regression-review.json>)、[源码完整性](<../tests/engine-output/run-integrity.json>)；浏览器运行后仅更新了 vendor 元数据来源说明，未更改被测引擎代码。
-
-当前无手机连接，未安装、未运行真机交互。固定 HTTPS 本地拦截、桥注入、Blob CSP、手势、前后台计时、结束进程恢复、模态触控与文件选择器仍待设备。编译保留 API 弃用 / 可抛异常和缺少签名的警告；`SignHap` 完成不表示已签名。需要为当前包名配置合法匹配调试签名后，按[设备验收步骤](<../README.md>)安装验证。
-
-统计从本版开始记录，不重建此前历史时长；手动调时或时区改变可能影响区间归属。只认识 v1 的旧构建无法读取新 v2 数据库。大书、复杂固定排版、混淆字体及接近大小上限的设备性能仍待覆盖。全文搜索有资源预算和停滞超时，没有全书绝对墙钟时限；部分搜索结果不会被表述为全书无命中。
+本记录形成时，后续计划为单书笔记排序/筛选、自动标记、全局笔记及导出；现已分别在[NOTE-04](<annotation-defaults-verification.md>)、[NOTE-05](<notes-view-verification.md>)和[NOTE-06](<global-search-verification.md>)记录本地实现与验证。NOTE-07多选及更多导出仍待实现。五项导航、完整书架/标签/详情、六格式、TTS、翻译、AI及系统集成继续按矩阵推进，不能把本批通过记为整体完成。

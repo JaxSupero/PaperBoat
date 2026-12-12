@@ -11,14 +11,18 @@ import { fileURLToPath } from 'node:url';
 import { zipSync, strToU8 } from '../entry/src/main/resources/rawfile/reader/vendor/fflate.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'entry/src/main/resources/rawfile/reader');
-const output = path.join(root, 'tests/engine-output');
+const output = path.resolve(process.env.READER_TEST_OUTPUT || path.join(root, 'tests/engine-output'));
 await mkdir(output, { recursive: true });
 // Fixtures are retained in the project; this regression never downloads dependencies.
-const font = await readFile(path.join(output, 'lora.woff2'));
+const fixtures = path.join(root, 'tests/engine-output');
+const font = await readFile(path.join(fixtures, 'lora.woff2'));
 assert.ok(font.length > 1000, 'Existing Lora font fixture is required');
-assert.ok((await readFile(path.join(output, 'Lora-OFL.txt'), 'utf8')).includes('SIL OPEN FONT LICENSE'));
+assert.ok((await readFile(path.join(fixtures, 'Lora-OFL.txt'), 'utf8')).includes('SIL OPEN FONT LICENSE'));
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 const xhtml = (title, content) => `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${title}</title><link rel="stylesheet" href="style.css"/></head><body>${content}</body></html>`;
+const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDuvC+haPceEtGmm0qxklksYHd3t0LMxjUkkkckmiiivzvFfx5+r/M5Kv8AEl6s/9k=', 'base64');
+const imageName = 'Images/插 图 100%.png';
+const imageHref = imageName.split('/').map(encodeURIComponent).join('/');
 const paras = Array.from({ length: 160 }, (_, i) => `<p id="p-${i}">Paragraph ${i}. A real offline book with enough text to turn pages and restore a precise position. 离线排版与进度恢复测试，图片和字体来自 EPUB 包内。</p>`).join('');
 const hostileInline = '<style>@import "https://blocked.invalid/inline-import.css";#inline-css {background-image:url("https://blocked.invalid/style-element");color:inherit}</style><p id="inline-css" style="background-image:url(https://blocked.invalid/style-attribute);color:inherit">Sanitized inline styles</p>';
 const files = {
@@ -32,6 +36,15 @@ const files = {
   'OEBPS/pixel.png': png,
   'OEBPS/lora.woff2': new Uint8Array(font),
 };
+const imageMarkup = `<img id="fragment-image" src="pixel.png#preview"/><img id="encoded-image" src="${imageHref}?version=1#view"/><img id="jpeg-image" src="photo.jpg"/><img id="svg-image" src="illustration.svg#view"/><img id="svg-xlink-image" src="illustration-xlink.svg"/><svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><image id="svg2-inline" href="${imageHref}" width="2" height="2"/></svg>`;
+files['OEBPS/ch1.xhtml'] = strToU8(new TextDecoder().decode(files['OEBPS/ch1.xhtml']).replace('</h1>', '</h1>' + imageMarkup));
+files['OEBPS/book.opf'] = strToU8(new TextDecoder().decode(files['OEBPS/book.opf']).replace('</manifest>', `<item id="encoded-image" href="${imageHref}" media-type="image/png"/><item id="jpeg-image" href="photo.jpg" media-type="image/jpeg"/><item id="svg-image" href="illustration.svg" media-type="image/svg+xml"/><item id="svg-xlink-image" href="illustration-xlink.svg" media-type="image/svg+xml"/></manifest>`));
+files['OEBPS/' + imageName] = png;
+files['OEBPS/photo.jpg'] = jpeg;
+files['OEBPS/illustration.svg'] = strToU8(`<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2"><image href="${imageHref}" width="2" height="2"/></svg>`);
+files['OEBPS/illustration-xlink.svg'] = strToU8(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2" height="2" viewBox="0 0 2 2"><image xlink:href="${imageHref}" width="2" height="2"/></svg>`);
+const annotationMarkup = '<p id="annotation-space">Whitespace\t  selection\nvalue keeps its source text.</p><p id="annotation-line">Underline color persists across layout changes.</p>';
+files['OEBPS/ch1.xhtml'] = strToU8(new TextDecoder().decode(files['OEBPS/ch1.xhtml']).replace('<p id="search-target">', annotationMarkup + '<p id="search-target">'));
 const epub = zipSync(files, { level: 6 });
 const hits = [];
 const origin = 'https://reader.local.invalid';
@@ -213,6 +226,7 @@ try {
   checks.push('Ready event emitted by real browser');
   const sendEPUB = async (location, bytes = epub) => {
     await command({ type: 'begin', bookId: 'epub-test', format: 'epub', title: 'Fixture', size: bytes.byteLength, location, settings: { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' } });
+    assert.equal(await command({ type: 'annotations', bookId: 'epub-test', reset: true, final: true, items: [] }), 'not-open', 'EPUB cannot receive annotations before transfer and opened');
     for (let offset = 0; offset < bytes.length; offset += 48 * 1024) await command({ type: 'chunk', data: Buffer.from(bytes.subarray(offset, offset + 48 * 1024)).toString('base64') });
     await command({ type: 'end' });
   };
@@ -237,10 +251,164 @@ try {
   assert.equal(cfiRange, 'bridge needle', 'CFI resolves the exact real publication range');
   checks.push('Real EPUB cross-node search returns a precise CFI which resolves and navigates to the match');
   let context = await getFrameContext();
+  const annotationProbe = () => evaluate(`(()=>{
+    const v=document.getElementById('reader').firstChild;
+    return v.renderer.getContents().map(({index,doc,overlayer})=>({index,groups:Array.from(overlayer?.element.children||[]).map(g=>({fill:g.getAttribute('fill'),opacity:getComputedStyle(g).opacity,rects:Array.from(g.children).map(r=>({x:+r.getAttribute('x'),y:+r.getAttribute('y'),width:+r.getAttribute('width'),height:+r.getAttribute('height')}))})),selected:doc.getSelection()?.toString()}));
+  })()`);
+  const createRangeCFI = (id, options = {}) => evaluate(`(()=>{
+    const v=document.getElementById('reader').firstChild;
+    const c=v.renderer.getContents().find(c=>c.index===0);
+    const p=c.doc.getElementById(${JSON.stringify(id)}),r=c.doc.createRange();
+    ${options.crossNode ? "r.setStart(p.firstChild,p.firstChild.nodeValue.indexOf('bridge'));r.setEnd(p.querySelector('em').firstChild,6);" : 'r.setStart(p.firstChild,0);r.setEnd(p.lastChild,p.lastChild.nodeValue.length);'}
+    const rect=r.getBoundingClientRect();
+    return {location:v.getCFI(c.index,r),text:r.toString(),rect:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height}};
+  })()`);
+  const selectedRange = await createRangeCFI('search-target', { crossNode: true });
+  assert.equal(selectedRange.text, 'bridge needle');
+  assert.ok(selectedRange.location.includes(','), 'Actual noncollapsed DOM selection yields a range CFI');
+  const selectionStart = await evaluate(`__events.filter(e=>e.type==='selection'&&e.selectionId).length`);
+  await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents().find(c=>c.index===0);const r=v.resolveNavigation(${JSON.stringify(selectedRange.location)}).anchor(c.doc);const s=c.doc.getSelection();s.removeAllRanges();s.addRange(r);c.doc.dispatchEvent(new Event('selectionchange'));})()`);
+  const selected = await wait(`__events.filter(e=>e.type==='selection'&&e.selectionId).length>${selectionStart} && __events.filter(e=>e.type==='selection'&&e.selectionId).at(-1)`);
+  assert.equal(selected.text, selectedRange.text); assert.equal(selected.location, selectedRange.location);
+  assert.equal(selected.bookId, 'epub-test'); assert.equal(selected.sessionId, activeSession);
+  assert.ok(Object.values(selected.bounds).every(value => value >= 0 && value <= 1));
+  assert.ok(selected.bounds.right > selected.bounds.left && selected.bounds.bottom > selected.bounds.top, 'Actual visible selection has nonzero normalized bounds');
+  const exactSelectedText = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents().find(c=>c.index===0);return v.resolveNavigation(${JSON.stringify(selected.location)}).anchor(c.doc).toString()})()`);
+  assert.equal(exactSelectedText, 'bridge needle', 'Emitted CFI resolves the exact cross-node selection');
+  assert.equal(await command({ type: 'clearSelection', bookId: 'epub-test' }), 'accepted');
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='selection').at(-1).selectionId`), '');
+  assert.equal((await annotationProbe())[0].selected, '');
+  diagnostics.annotationSelection = selected;
+  checks.push('Real cross-node DOM selection emits exact range CFI/text and visible bounds, and clearSelection removes it');
+  const whitespaceRange = await createRangeCFI('annotation-space');
+  const lineRange = await createRangeCFI('annotation-line');
+  const makeAnnotation = (id, range = selectedRange, overrides = {}) => ({ id, bookId: 'epub-test', location: range.location, text: range.text, chapter: 'Chapter One', kind: 'highlight', color: '#ffd700', note: '', createdAt: 1, updatedAt: 2, progress: 0.2, ...overrides });
+  const savedAnnotations = [makeAnnotation('selection-highlight'),
+    makeAnnotation('selection-underline', lineRange, { kind: 'underline', color: '#66ccff' }),
+    makeAnnotation('whitespace-highlight', whitespaceRange, { text: whitespaceRange.text.replace(/\s+/gu, ' '), color: '#00ff00' })];
+  assert.equal(await command({ type: 'annotations', bookId: 'epub-test', reset: true, final: true, items: savedAnnotations }), 'accepted');
+  const drawn = (await annotationProbe()).find(c => c.index === 0).groups;
+  diagnostics.annotationRanges = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents()[0];return ${JSON.stringify(savedAnnotations)}.map(a=>{try{const resolved=v.resolveNavigation(a.location);const r=resolved.anchor(c.doc);return {id:a.id,cfi:a.location,index:resolved.index,expected:a.text,actual:r.toString(),collapsed:r.collapsed,rects:r.getClientRects().length}}catch(e){return {id:a.id,error:String(e)}}})})()`);
+  diagnostics.annotationDrawing = drawn;
+  assert.equal(drawn.length, 3, 'All exact and whitespace-normalized range annotations are drawn');
+  const yellow = drawn.find(g => g.fill === 'rgba(255,215,0,1)');
+  const cyan = drawn.find(g => g.fill === '#66CCFF');
+  assert.ok(yellow?.rects.length > 0 && yellow.rects.every(r => r.width > 0 && r.height > 0));
+  assert.ok(Math.abs(+yellow.opacity - 88 / 255) < 0.001, 'Highlight uses the original 0x58 opacity');
+  assert.ok(cyan?.rects.length > 0 && cyan.rects.every(r => r.height === 2 && r.width > 0), 'Underline is a two-pixel stroke with the selected color');
+  assert.ok(drawn.some(g => g.fill === 'rgba(0,255,0,1)'), 'Whitespace-normalized imported annotation is visible');
+  diagnostics.annotationDrawing = drawn;
+  checks.push('Actual SVG overlays draw highlighter and underline geometry with selected colors, opacity and normalized whitespace');
+  // Click a real measured range: foliate hitTest dispatches show-annotation,
+  // which the adapter must forward under the current book/session owner.
+  const tapStart = await evaluate(`__events.filter(e=>e.type==='annotationTapped').length`);
+  await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents().find(c=>c.index===0);const r=v.resolveNavigation(${JSON.stringify(selectedRange.location)}).anchor(c.doc).getClientRects()[0];c.doc.getElementById('search-target').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));})()`);
+  const tapped = await wait(`__events.filter(e=>e.type==='annotationTapped').length>${tapStart} && __events.filter(e=>e.type==='annotationTapped').at(-1)`);
+  assert.deepEqual(tapped, { version: 1, type: 'annotationTapped', bookId: 'epub-test', sessionId: activeSession, annotationId: 'selection-highlight' });
+  checks.push('Clicking measured highlighted text passes real overlayer hitTest and emits a scoped annotationTapped event');
+  const colorCases = ['#66CCFF', '#FF0000', '#00FF00', '#EB3BFF', '#FFD700'];
+  for (const color of colorCases) {
+    assert.equal(await command({ type: 'annotationSet', annotation: makeAnnotation('palette', lineRange, { kind: 'underline', color }) }), 'accepted');
+    assert.ok((await annotationProbe())[0].groups.some(g => g.fill === color && g.rects.every(r => r.height === 2)));
+  }
+  await command({ type: 'annotationRemove', annotationId: 'palette' });
+  assert.equal((await annotationProbe())[0].groups.length, 3);
+  checks.push('All five annotation palette colors update actual underline SVG and annotationRemove clears it');
+  const groupCount = () => annotationProbe().then(contents => contents.reduce((count, content) => count + content.groups.length, 0));
+  const hundred = Array.from({ length: 100 }, (_, index) => makeAnnotation('bulk-' + index));
+  assert.equal(await command({ type: 'annotations', items: hundred, reset: true, final: false }), 'accepted');
+  assert.equal(await groupCount(), 3, 'Non-final reset does not replace visible annotations');
+  assert.equal(await command({ type: 'annotations', items: [makeAnnotation('poison'), makeAnnotation('bad', selectedRange, { color: '#123456' })], reset: false, final: true }), 'invalid');
+  assert.equal(await command({ type: 'annotations', items: [makeAnnotation('bulk-100')], reset: false, final: true }), 'accepted');
+  assert.equal(await groupCount(), 101, 'Final commits 100+1 items without retaining the invalid batch prefix');
+  assert.equal(await command({ type: 'annotations', items: [...hundred, makeAnnotation('excess')], reset: true, final: true }), 'invalid');
+  assert.equal(await groupCount(), 101, '101-item reset cannot erase the visible collection');
+  assert.equal(await command({ type: 'annotations', items: [makeAnnotation('staged')], reset: true, final: false }), 'accepted');
+  assert.equal(await command({ type: 'annotations', items: [makeAnnotation('invalid-reset'), null], reset: true, final: false }), 'invalid');
+  assert.equal(await command({ type: 'annotations', items: [], reset: false, final: true }), 'accepted');
+  assert.equal(await groupCount(), 1, 'Invalid reset cannot replace the previous valid staging set');
+  assert.equal(await command({ type: 'annotations', items: savedAnnotations, reset: true, final: true }), 'accepted');
+  for (const bad of [null, makeAnnotation('wrong-owner', selectedRange, { bookId: 'wrong-book' }), makeAnnotation('not-cfi', selectedRange, { location: 'epubcfi(/6/2' }), makeAnnotation('bad-time', selectedRange, { createdAt: -1 })]) {
+    assert.equal(await command({ type: 'annotationSet', annotation: bad }), 'invalid');
+    assert.equal(await groupCount(), 3);
+  }
+  for (const type of ['annotations', 'annotationSet', 'annotationRemove', 'clearSelection']) {
+    const mutation = { type, items: [], reset: true, final: true, annotation: makeAnnotation('stale'), annotationId: 'selection-highlight' };
+    assert.equal(await command({ ...mutation, sessionId: 'old-session' }), 'stale');
+    assert.equal(await command({ ...mutation, bookId: 'wrong-book' }), 'stale');
+  }
+  assert.equal(await groupCount(), 3);
+  checks.push('Actual annotations honor atomic reset/final batches of at most 100 and reject malformed or stale input without pollution');
+  // Use a deterministic injected anchor failure, while all healthy ranges still
+  // resolve via the actual foliate view and render real SVG geometry.
+  await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const original=v.resolveNavigation.bind(v);v.resolveNavigation=t=>t==='epubcfi(/6/2!/4/2,/1:777,/1:778)'?{index:0,anchor(){throw new Error('Imported CFI no longer exists')}}:original(t);})()`);
+  assert.equal(await command({ type: 'annotations', reset: true, final: true, items: [makeAnnotation('broken-anchor', selectedRange, { location: 'epubcfi(/6/2!/4/2,/1:777,/1:778)' }), ...savedAnnotations] }), 'accepted');
+  assert.equal(await groupCount(), 3, 'Broken imported anchor cannot stop later healthy real overlays');
+  checks.push('A failing imported CFI anchor is isolated while later annotations still render and reading remains usable');
+  // Keep the saved collection for chapter/overlay reconstruction and reopen below.
+  assert.equal(await command({ type: 'annotations', reset: true, final: true, items: savedAnnotations }), 'accepted');
+  diagnostics.annotationCount = await groupCount();
   assert.equal(await evaluate(`document.getElementById('local-image').complete && document.getElementById('local-image').naturalWidth`, context), 1);
   assert.equal(await evaluate(`document.fonts.ready.then(()=>document.fonts.check('20px "Fixture Lora"'))`, context), true);
   assert.ok((await evaluate(`Array.from(document.fonts).map(f=>({family:f.family,status:f.status}))`, context)).some(f => f.family.includes('Fixture Lora') && f.status === 'loaded'));
   checks.push('Packaged image and embedded WOFF2 font loaded');
+  const imageChecks = await evaluate(`(async()=>{
+    const ids=['local-image','fragment-image','encoded-image','jpeg-image','svg-image','svg-xlink-image'];
+    const images=await Promise.all(ids.map(async id=>{
+      const image=document.getElementById(id);
+      if(!image.complete) await new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true});});
+      const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
+      const ctx=canvas.getContext('2d');
+      if(image.naturalWidth) ctx.drawImage(image,0,0,2,2);
+      const rgba=Array.from(ctx.getImageData(0,0,2,2).data);
+      const alpha=rgba.filter((_,index)=>index%4===3);
+      return {id,src:image.getAttribute('src'),width:image.naturalWidth,height:image.naturalHeight,rgba,alpha};
+    }));
+    return {images,svg2:document.getElementById('svg2-inline').getAttribute('href')};
+  })()`, context);
+  for (const image of imageChecks.images) {
+    assert.ok(image.src.startsWith('blob:' + origin + '/'), 'Image resource stays on its Blob URL: ' + image.id);
+    assert.ok(image.width > 0 && image.height > 0, 'Actual browser decoded image: ' + image.id);
+    assert.ok(image.alpha.some(value => value > 0), 'Actual image contains rendered pixels: ' + image.id);
+  }
+  assert.ok(imageChecks.svg2.startsWith('data:image/png;base64,'), 'SVG2 image[href] embeds only its packaged raster bytes');
+  diagnostics.images = imageChecks;
+  const rasterPixels = imageChecks.images.find(image => image.id === 'encoded-image').rgba;
+  assert.deepEqual(imageChecks.images.find(image => image.id === 'svg-image').rgba, rasterPixels,
+    'Standalone SVG must paint the nested PNG exactly, not a nontransparent broken-image icon');
+  assert.deepEqual(imageChecks.images.find(image => image.id === 'svg-xlink-image').rgba, rasterPixels,
+    'Standalone SVG xlink:href must paint the nested PNG exactly');
+  checks.push('PNG/JPEG/SVG decode with fragments and Chinese, space and percent-encoded resource paths; SVG2 href embeds packaged raster bytes');
+  checks.push('Standalone SVG href and xlink:href paint the exact nested PNG RGBA pixels, excluding blank images and broken-image icons');
+  const previewLocation = JSON.parse(await command({ type: 'snapshot' })).location;
+  await evaluate(`getSelection().removeAllRanges();document.getElementById('jpeg-image').click()`, context);
+  await wait(`document.getElementById('image-preview').open && document.getElementById('preview-image').naturalWidth===2`);
+  assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='imagePreview').at(-1)`),
+    { version: 1, type: 'imagePreview', bookId: 'epub-test', sessionId: activeSession, open: true });
+  const previewWidth = await evaluate(`parseFloat(document.getElementById('preview-image').style.width)`);
+  await evaluate(`document.getElementById('image-zoom-in').click()`);
+  assert.ok(await evaluate(`parseFloat(document.getElementById('preview-image').style.width)` ) > previewWidth);
+  await evaluate(`document.getElementById('image-zoom-reset').click()`);
+  assert.equal(await evaluate(`parseFloat(document.getElementById('preview-image').style.width)`), previewWidth);
+  await evaluate(`document.getElementById('image-close').click()`);
+  assert.equal(await evaluate(`document.getElementById('image-preview').open`), false);
+  assert.equal(await evaluate(`document.getElementById('preview-image').getAttribute('src')`), null);
+  await evaluate(`getSelection().removeAllRanges();document.getElementById('svg2-inline').dispatchEvent(new MouseEvent('click',{bubbles:true}))`, context);
+  await wait(`document.getElementById('image-preview').open && document.getElementById('preview-image').naturalWidth===2`);
+  const previewPixels = await evaluate(`(()=>{const c=document.createElement('canvas');c.width=2;c.height=2;const ctx=c.getContext('2d');ctx.drawImage(document.getElementById('preview-image'),0,0,2,2);return Array.from(ctx.getImageData(0,0,2,2).data)})()`);
+  assert.deepEqual(previewPixels, rasterPixels, 'Inline SVG preview paints its nested PNG exactly');
+  assert.equal(await command({ type: 'closeImagePreview', sessionId: 'old-session' }), 'stale');
+  assert.equal(await command({ type: 'closeImagePreview', bookId: 'wrong-book' }), 'stale');
+  assert.equal(await evaluate(`document.getElementById('image-preview').open`), true);
+  assert.equal(await command({ type: 'closeImagePreview', bookId: 'epub-test' }), 'accepted');
+  assert.equal(await evaluate(`document.getElementById('image-preview').open`), false);
+  assert.equal(await evaluate(`document.getElementById('preview-image').getAttribute('src')`), null);
+  assert.equal(await command({ type: 'closeImagePreview' }), 'accepted');
+  assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='imagePreview').map(e=>e.open)`), [true, false, true, false]);
+  assert.equal(JSON.parse(await command({ type: 'snapshot' })).location, previewLocation, 'Preview operations preserve the reading CFI');
+  diagnostics.imagePreview = { pixels: previewPixels, events: await evaluate(`__events.filter(e=>e.type==='imagePreview')`), locationPreserved: true };
+  checks.push('Clicking raster and inline SVG opens a local preview; zoom/reset/close work without leaving the reading location');
+  checks.push('Native closeImagePreview rejects stale sessions and wrong books, closes synchronously, and emits scoped imagePreview open/close events once');
   assert.equal(await evaluate(`document.querySelectorAll('script,[onerror],iframe').length`, context), 0);
   assert.equal(await evaluate(`window.__compromised === true`), false);
   assert.equal((await evaluate(`__events.filter(e=>e.type==='error')`)).length, 0);
@@ -253,11 +421,35 @@ try {
   await evaluate(`document.getElementById('outside').click()`, context);
   await wait(`__events.some(e=>e.type==='externalBlocked')`);
   checks.push('External link blocked without navigation');
+  const beforeAnnotationPage = JSON.parse(await command({ type: 'snapshot' })).location;
+  await command({ type: 'next' });
+  await command({ type: 'snapshot', requestId: 'annotation-page-turn' });
+  await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId==='annotation-page-turn')`);
+  assert.notEqual((await evaluate(`__events.find(e=>e.type==='snapshot'&&e.requestId==='annotation-page-turn')`)).location, beforeAnnotationPage);
+  assert.equal(await groupCount(), 3, 'A real page turn retains annotation overlays');
+  await evaluate(`window.__annotationFirstDoc=document.getElementById('reader').firstChild.renderer.getContents()[0].doc`);
+  await command({ type: 'go', target: epubToc[1].href });
+  await command({ type: 'snapshot', requestId: 'annotation-chapter-two' });
+  await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId==='annotation-chapter-two'&&e.bookId==='epub-test'&&e.sessionId===${JSON.stringify(activeSession)}&&e.index===1)`);
+  await wait(`(()=>{const c=document.getElementById('reader').firstChild.renderer.getContents()[0];return c?.index===1&&c.overlayer&&c.doc.getElementById('anchor')?.textContent==='Chapter Two'})()`);
+  diagnostics.annotationChapterTwo = await annotationProbe();
+  diagnostics.annotationChapterTwoSVG = await evaluate(`document.getElementById('reader').firstChild.renderer.getContents().map(c=>({index:c.index,svg:c.overlayer?.element.outerHTML}))`);
+  assert.equal(await groupCount(), 0, 'Annotations for chapter one are absent in chapter two');
+  await command({ type: 'go', target: selectedRange.location });
+  await wait(`(()=>{const c=document.getElementById('reader').firstChild.renderer.getContents()[0];return c?.index===0&&c.doc!==__annotationFirstDoc&&c.overlayer?.element.children.length===3})()`);
+  context = await getFrameContext();
+  assert.equal(await groupCount(), 3, 'Returning to a re-created chapter rebuilds all saved annotation SVG');
+  checks.push('Real page turns retain overlays; leaving and returning to a chapter recreates its document and restores annotations');
   await command({ type: 'settings', settings: { fontSize: 28, lineHeight: 2.2, theme: 'dark', flow: 'scrolled' } });
   await new Promise(resolve => setTimeout(resolve, 250));
   const styles = await evaluate(`({font:getComputedStyle(document.body).fontSize,line:getComputedStyle(document.body).lineHeight,bg:getComputedStyle(document.body).backgroundColor})`, context);
   assert.equal(styles.font, '28px'); assert.equal(styles.bg, 'rgb(28, 36, 32)'); assert.ok(parseFloat(styles.line) > 60);
   checks.push('Font size, line height, dark theme and scroll layout applied');
+  assert.equal(await groupCount(), 3);
+  const layoutAnnotation = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents()[0];const r=v.resolveNavigation(${JSON.stringify(lineRange.location)}).anchor(c.doc).getClientRects()[0];const g=Array.from(c.overlayer.element.children).find(g=>g.getAttribute('fill')==='#66CCFF');const rect=g?.firstElementChild;return {expected:{x:r.left,y:r.bottom-2,width:r.width,height:2},actual:rect&&Object.fromEntries(['x','y','width','height'].map(k=>[k,+rect.getAttribute(k)]))}})()`);
+  for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(layoutAnnotation.actual[key] - layoutAnnotation.expected[key]) < 0.1, 'Overlay geometry follows changed layout: ' + key);
+  diagnostics.annotationLayout = layoutAnnotation;
+  checks.push('Changing font size and reading flow redraws underline against the current real Range geometry');
   await command({ type: 'go', target: epubToc[1].href });
   await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.index===1`);
   await command({ type: 'next' });
@@ -270,14 +462,36 @@ try {
   const confirmed = await evaluate(`__events.find(e=>e.type==='snapshot'&&e.requestId==='persist-epub')`);
   assert.equal(confirmed.sessionId, activeSession); assert.equal(confirmed.location, saved.location);
   checks.push('Session-scoped navigation snapshot acknowledged after the command queue');
+  await evaluate(`window.__oldAnnotationView=document.getElementById('reader').firstChild;window.__oldAnnotationDoc=__oldAnnotationView.renderer.getContents()[0].doc`);
+  const annotationSession = activeSession;
   await command({ type: 'close' });
   await evaluate(`__events=[]`);
   await sendEPUB(saved.location);
   await wait(`__events.some(e=>e.type==='opened')`);
+  assert.equal(await groupCount(), 0, 'Reopening does not inherit a prior session collection before native restore');
+  assert.equal(await command({ type: 'annotations', reset: true, final: true, items: savedAnnotations, sessionId: annotationSession }), 'stale');
+  assert.equal(await command({ type: 'annotations', reset: true, final: true, items: savedAnnotations }), 'accepted');
+  assert.equal(await groupCount(), 0, 'Restored chapter-one notes do not draw on reopened chapter two');
+  await evaluate(`__oldAnnotationView.dispatchEvent(new CustomEvent('show-annotation',{detail:{value:'selection-highlight'}}));__oldAnnotationView.dispatchEvent(new CustomEvent('create-overlay',{detail:{index:0}}));__oldAnnotationDoc.dispatchEvent(new Event('selectionchange'))`);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='annotationTapped'||e.type==='selection'&&e.selectionId).length`), 0, 'Detached old view cannot emit annotation or nonempty selection events');
   const restored = await evaluate(`__events.filter(e=>e.type==='relocate').at(-1)`);
   assert.equal(restored.index, 1);
   assert.ok(restored.fraction > 0.3 && restored.fraction < 1);
   checks.push('Directory jump, page/scroll advance and CFI reopen restoration');
+  await command({ type: 'go', target: selectedRange.location });
+  await wait(`(()=>{const c=document.getElementById('reader').firstChild.renderer.getContents()[0];return c?.index===0&&c.overlayer?.element.children.length===3})()`);
+  const reopenTapCount = await evaluate(`__events.filter(e=>e.type==='annotationTapped').length`);
+  await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents()[0];const r=v.resolveNavigation(${JSON.stringify(selectedRange.location)}).anchor(c.doc).getClientRects()[0];c.doc.getElementById('search-target').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));})()`);
+  const reopenTapped = await wait(`__events.filter(e=>e.type==='annotationTapped').length>${reopenTapCount}&&__events.filter(e=>e.type==='annotationTapped').at(-1)`);
+  assert.equal(reopenTapped.sessionId, activeSession); assert.notEqual(reopenTapped.sessionId, annotationSession);
+  assert.equal(reopenTapped.annotationId, 'selection-highlight');
+  assert.equal(await command({ type: 'annotations', items: [], reset: true, final: true }), 'accepted');
+  assert.equal(await groupCount(), 0, 'Empty final reset clears restored annotations');
+  diagnostics.annotationReopen = { restoredItems: savedAnnotations.length, oldSession: annotationSession, newSession: activeSession, tapped: reopenTapped, cleared: true };
+  checks.push('Reopen restores native-supplied annotations only after opened, rejects old sessions/documents, and taps use the new owner');
+  await command({ type: 'go', target: saved.location });
+  await wait(`document.getElementById('reader').firstChild.renderer.getContents()[0]?.index===1`);
   await command({ type: 'search', requestId: 'epub-chunk-boundary', query: 'cross-boundary-search-token' });
   await wait(`__events.some(e=>e.type==='searchResults'&&e.requestId==='epub-chunk-boundary'&&e.done)`);
   const boundaryResults = await evaluate(`__events.filter(e=>e.type==='searchResults'&&e.requestId==='epub-chunk-boundary').flatMap(e=>e.results)`);
@@ -427,7 +641,7 @@ try {
   assert.ok(normalResources.some(r => r.name === 'vendor/foliate/paginator.js' && r.mime === 'text/javascript'));
   checks.push('Static module graph and dynamic paginator load exact packaged bytes with correct MIME at fixed HTTPS origin');
   checks.push('No external HTTP requests while reading, including hostile remote image/CSS');
-  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
+  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, images: diagnostics.images, imagePreview: diagnostics.imagePreview, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
   await capturePage();
   await writeFile(path.join(output, 'diagnostics.json'), JSON.stringify(diagnostics, null, 2) + '\n');
   await writeFile(path.join(output, 'results.json'), JSON.stringify(summary, null, 2) + '\n');

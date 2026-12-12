@@ -1,0 +1,7 @@
+{
+  "exitCode": null,
+  "signal": null,
+  "error": "Error: spawnSync git ENOENT",
+  "log": "git-diff.log",
+  "logSha256": "53b63f1e176c57de4bac7138f61866fe47cf5e073025b36e401487874010d224"
+}

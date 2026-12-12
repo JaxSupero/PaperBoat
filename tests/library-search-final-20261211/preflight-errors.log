@@ -1,0 +1,21 @@
+Preflight tool call (before execution):
+Error: invalid justification: expected a non-empty sentence
+No command executed by that rejected tool call.
+
+PowerShell preflight (exit code 1; file hashes were emitted before Get-Command failed):
+Get-Command : 无法将“node”项识别为 cmdlet、函数、脚本文件或可运行程序的名称。请检查名称的拼写，如果包括路径，请确保路径正确，然后再试一次。
+所在位置 行:1 字符: 265
++ ... ' -Algorithm SHA256 | Format-List Path,Hash; Get-Command node | Selec ...
++                                                  ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (node:String) [Get-Command], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException,Microsoft.PowerShell.Commands.GetCommandCommand
+
+PowerShell git diff attempt (exit code 1):
+git : 无法将“git”项识别为 cmdlet、函数、脚本文件或可运行程序的名称。请检查名称的拼写，如果包括路径，请确保路径正确，然后再试一次。
+所在位置 行:1 字符: 129
++ ... OutputEncoding = [System.Text.UTF8Encoding]::new($false); git diff -- ...
++                                                               ~~~
+    + CategoryInfo          : ObjectNotFound: (git:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+The later verification wrapper preserves the native git launch failure in git-diff.log and git-diff-result.json. The session-bundled Node was discovered with load_workspace_dependencies and used by absolute path for all test/build execution. These failures did not trigger any permission change.

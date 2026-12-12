@@ -1,0 +1,2330 @@
+{
+  "origin": "https://reader.local.invalid",
+  "transport": "CDP Fetch fulfills packaged bytes; no application HTTP server",
+  "arkwebDeviceTested": false,
+  "checks": [
+    "Missing ES module surfaces a visible bootstrap error before Reader exists",
+    "Wrong ES module MIME surfaces a visible bootstrap error before Reader exists",
+    "Full ES module graph initializes before native bridge injection and reports bridge-pending",
+    "Late native bridge injection reconnects through a session-scoped ready handshake",
+    "Old document rejects the next session before navigation and only the new document handshakes",
+    "Ready event emitted by real browser",
+    "Real EPUB ZIP/OPF/spine/navigation parsed and rendered",
+    "Real EPUB cross-node search returns a precise CFI which resolves and navigates to the match",
+    "Real cross-node DOM selection emits exact range CFI/text and visible bounds, and clearSelection removes it",
+    "Actual SVG overlays draw highlighter and underline geometry with selected colors, opacity and normalized whitespace",
+    "Clicking measured highlighted text passes real overlayer hitTest and emits a scoped annotationTapped event",
+    "All five annotation palette colors update actual underline SVG and annotationRemove clears it",
+    "Actual annotations honor atomic reset/final batches of at most 100 and reject malformed or stale input without pollution",
+    "A failing imported CFI anchor is isolated while later annotations still render and reading remains usable",
+    "Packaged image and embedded WOFF2 font loaded",
+    "PNG/JPEG/SVG decode with fragments and Chinese, space and percent-encoded resource paths; SVG2 href embeds packaged raster bytes",
+    "Standalone SVG href and xlink:href paint the exact nested PNG RGBA pixels, excluding blank images and broken-image icons",
+    "Clicking raster and inline SVG opens a local preview; zoom/reset/close work without leaving the reading location",
+    "Native closeImagePreview rejects stale sessions and wrong books, closes synchronously, and emits scoped imagePreview open/close events once",
+    "Publication script/event handlers removed and not executed",
+    "Cross-chapter footnote opens safe text popup",
+    "External link blocked without navigation",
+    "Real page turns retain overlays; leaving and returning to a chapter recreates its document and restores annotations",
+    "Font size, line height, dark theme and scroll layout applied",
+    "Changing font size and reading flow redraws underline against the current real Range geometry",
+    "Session-scoped navigation snapshot acknowledged after the command queue",
+    "Directory jump, page/scroll advance and CFI reopen restoration",
+    "Reopen restores native-supplied annotations only after opened, rejects old sessions/documents, and taps use the new owner",
+    "Long EPUB text-node match crossing a search chunk boundary preserves exact CFI",
+    "Actual DOM search distinguishes inline and block boundaries, escapes literal queries, preserves Unicode offsets, overlap and scan budget",
+    "Unvisited no-namespace and malformed XHTML chapters share renderer HTML fallback and exact search CFI",
+    "EPUB search rejects an oversized unvisited section before decompression and reports partial scanning",
+    "EPUB search skips an oversized first chapter, finds a later chapter and resolves its exact CFI while reporting partial coverage",
+    "TXT requests first chapter only and accepts chunked native reply",
+    "Real TXT search treats script-looking book text as inert text, returns a bounded CFI result and navigates to exact match",
+    "TXT directory jump, safe literal text and CFI restoration without whole-book load",
+    "20,000-section TXT opens with bounded directory batches below native bridge limit",
+    "Truncated EPUB produces actionable error",
+    "Static module graph and dynamic paginator load exact packaged bytes with correct MIME at fixed HTTPS origin",
+    "No external HTTP requests while reading, including hostile remote image/CSS"
+  ],
+  "consoleErrors": [],
+  "consoleMessages": [
+    {
+      "source": "network",
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "timestamp": 1796962343266.217,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "networkRequestId": "15356.5"
+    },
+    {
+      "source": "javascript",
+      "level": "error",
+      "text": "Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"text/plain\". Strict MIME type checking is enforced for module scripts per HTML spec.",
+      "timestamp": 1796962343377.987,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js"
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962343660.979,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadReplaced",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 841,
+            "columnNumber": 24
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962343681.384,
+      "url": "https://reader.local.invalid/reader/security.js",
+      "lineNumber": 172,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "sanitizeMarkup",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 172,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 182,
+            "columnNumber": 62
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962343968.238,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 1076,
+            "columnNumber": 15
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962344653.284,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadReplaced",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 841,
+            "columnNumber": 24
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962344663.647,
+      "url": "https://reader.local.invalid/reader/security.js",
+      "lineNumber": 172,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "sanitizeMarkup",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 172,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 182,
+            "columnNumber": 62
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962345979.368,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadReplaced",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 841,
+            "columnNumber": 24
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962345989.23,
+      "url": "https://reader.local.invalid/reader/security.js",
+      "lineNumber": 172,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "sanitizeMarkup",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 172,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 182,
+            "columnNumber": 62
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346157.037,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 1076,
+            "columnNumber": 15
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346361.298,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadReplaced",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 841,
+            "columnNumber": 24
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346372,
+      "url": "https://reader.local.invalid/reader/security.js",
+      "lineNumber": 172,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "sanitizeMarkup",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 172,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 182,
+            "columnNumber": 62
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346569.366,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 1076,
+            "columnNumber": 15
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346728.454,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadReplaced",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 841,
+            "columnNumber": 24
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346737.623,
+      "url": "https://reader.local.invalid/reader/security.js",
+      "lineNumber": 172,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "sanitizeMarkup",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 172,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 182,
+            "columnNumber": 62
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962346880.004,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 1076,
+            "columnNumber": 15
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962347061.141,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadReplaced",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 841,
+            "columnNumber": 24
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962347072.455,
+      "url": "https://reader.local.invalid/reader/security.js",
+      "lineNumber": 172,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "sanitizeMarkup",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 172,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "",
+            "scriptId": "10",
+            "url": "https://reader.local.invalid/reader/security.js",
+            "lineNumber": 182,
+            "columnNumber": 62
+          }
+        ]
+      }
+    },
+    {
+      "source": "security",
+      "level": "error",
+      "text": "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked.",
+      "timestamp": 1796962347299.925,
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "lineNumber": 27,
+      "stackTrace": {
+        "callFrames": [
+          {
+            "functionName": "parsePublicationDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 27,
+            "columnNumber": 30
+          },
+          {
+            "functionName": "loadDocument",
+            "scriptId": "7",
+            "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+            "lineNumber": 1076,
+            "columnNumber": 15
+          }
+        ]
+      }
+    }
+  ],
+  "networkEvents": [
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/index.html?session=78a7702a-7db2-4a16-a191-cb547b9d167c",
+      "status": 200,
+      "mimeType": "text/html"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "status": 404,
+      "mimeType": "text/plain"
+    },
+    {
+      "type": "Script",
+      "requestId": "15356.5",
+      "timestamp": 43320.277793,
+      "errorText": "net::ERR_ABORTED",
+      "canceled": true
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/security.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/search.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/index.html?session=3df7ebac-1fe5-4c76-b1d5-be1b28a4e80c",
+      "status": 200,
+      "mimeType": "text/html"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "status": 200,
+      "mimeType": "text/plain"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/security.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/search.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epubcfi.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/progress.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/text-walker.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/index.html?session=291c4819-dfa8-47e5-b29c-7613cfaca4ff",
+      "status": 200,
+      "mimeType": "text/html"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/security.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/search.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epubcfi.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/progress.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/text-walker.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/fflate.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/index.html?session=24f3324f-2547-4c87-b431-7b0d2d447be6",
+      "status": 200,
+      "mimeType": "text/html"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/security.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/search.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/progress.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epubcfi.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/text-walker.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/fflate.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "https://reader.local.invalid/reader/vendor/foliate/paginator.js",
+      "status": 200,
+      "mimeType": "text/javascript"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/b143c112-0d29-4462-ac82-863d81d41565",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/c380f033-cbcb-4191-a62b-2bcdbdd1a1c9",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cd5d89b6-c512-409f-8ad5-4cd3e4a64ef2",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/e28fffd8-d792-4870-8f13-f86fd160d667",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/5c6694eb-866b-4ed2-b6a0-38d58c858a9c",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cbc36fc1-5a9b-42de-bcb8-d2e51c1a9630",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/d53e583f-5aa4-4d99-96bc-8891a0e91a20",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cd5d89b6-c512-409f-8ad5-4cd3e4a64ef2",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cf1b62b3-0e2e-4ac0-9ef0-e1458830a528",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/5c6694eb-866b-4ed2-b6a0-38d58c858a9c",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/d3ad2edb-8ab8-4b59-b9fc-c25f6665fe19",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/1fee56d9-ac73-4702-b951-b838d9a222cd",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/c380f033-cbcb-4191-a62b-2bcdbdd1a1c9",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cf1b62b3-0e2e-4ac0-9ef0-e1458830a528",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/a19cf84d-bb82-4df9-a5f6-77914e15afdc",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/c380f033-cbcb-4191-a62b-2bcdbdd1a1c9",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/9a2336b2-daa5-4b13-8711-ced78bfdb217",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/ba6071a3-e0df-444e-b582-0dc7d0b567f1",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cf1b62b3-0e2e-4ac0-9ef0-e1458830a528",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/bb919465-0bbc-4fe7-8e35-0c9751e93390",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/268f80e8-3af2-495d-942c-bbb11e3346ed",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/5406e9da-5b3c-4b58-bfad-c14e352b2e33",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/9a2336b2-daa5-4b13-8711-ced78bfdb217",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/6d67c7ff-1854-492b-af89-1f488edb3b4e",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/c380f033-cbcb-4191-a62b-2bcdbdd1a1c9",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cf1b62b3-0e2e-4ac0-9ef0-e1458830a528",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/117c989a-07c8-4d91-bac8-067eee547fb8",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/05aea2b7-a1b8-4b28-b81f-462279e192f1",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/34851926-ea13-4086-a2fc-125889f545b2",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/e7b0569f-72c5-48de-92db-1cf50dbddfa6",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/05aea2b7-a1b8-4b28-b81f-462279e192f1",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/8185a890-782c-4d0b-a9e8-4d830ef49989",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/34851926-ea13-4086-a2fc-125889f545b2",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/f233b0d7-6c13-4fe7-b784-a1ecbf57e5cb",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/4a10c07d-c37d-4cb8-a3a0-7ddecd85310e",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/ab71bddb-62ee-4de1-824f-cc96dc37222e",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/819c3658-be59-4fa1-854f-51039c9f8164",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/8185a890-782c-4d0b-a9e8-4d830ef49989",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/b850290b-1627-425f-b9be-531e46237920",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/05aea2b7-a1b8-4b28-b81f-462279e192f1",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/34851926-ea13-4086-a2fc-125889f545b2",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/fd936d8d-5803-45fa-b471-b90a58ea9cff",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/580e3635-7203-4b53-8d8b-9d395f2a2c43",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cd386a35-d9ec-4a71-8b66-628d77cb93fa",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/b739fe68-69ce-4bf6-aa63-308c598e083a",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/6800bf55-31bb-457e-9f9a-930d2fc4b2b8",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/db38340d-d679-4130-9b73-9a4dee7243ee",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/97b73faa-cddf-4dfd-a587-0adecd69621f",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cd386a35-d9ec-4a71-8b66-628d77cb93fa",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/ba22761b-99f4-4b9a-8753-9a14cb1df55b",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/b266f8ce-7566-4204-8772-46aeb87b916e",
+      "status": 200,
+      "mimeType": "text/html"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/7ab078b4-8137-4c61-8737-e8e357eac127",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/ed7674d9-e0a7-4015-80cc-d40e3f79eabe",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/91ce96e8-40d3-4e9c-9034-e0629a355339",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/34272103-8608-43b8-9add-6d81ecc461e4",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/23a94866-3541-453c-90be-0b4c2ce9a28d",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/c6696d10-b3ff-4397-b870-737d42c84318",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/b30b3809-d70b-457d-8dd1-ca6902d5b1dd",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/91ce96e8-40d3-4e9c-9034-e0629a355339",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/d5f283c0-08de-4621-be21-0b8b2e47c488",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/ff525796-e8db-4d1f-811f-fc51f57a4b03",
+      "status": 200,
+      "mimeType": "text/html"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/e0075e24-165d-4d99-8e11-60cfbedf892a",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/f627e800-4b5c-4a30-995d-2cee1bd51135",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/09ba5cd3-a924-4f3a-a0c0-5d20af20ec98",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/9fbe3392-1d3c-4762-be20-15a0e378853c",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/9d93f550-d547-4222-beae-a8b70698db2b",
+      "status": 200,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/d026ec9f-862a-4447-86f0-92a3344db48f",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/9e4ac517-3118-4704-8569-84d955679e88",
+      "status": 200,
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/09ba5cd3-a924-4f3a-a0c0-5d20af20ec98",
+      "status": 200,
+      "mimeType": "image/png"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/0d8fefe3-ced1-4d29-baf0-bc174a666a5c",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/cd4d04b1-c73d-4fe4-a00e-fe1d6e033ba1",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/660c70fe-efa1-4598-9e2a-1d5f7f27f05f",
+      "status": 200,
+      "mimeType": "text/css"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/4f17ad95-d790-4dbd-981f-a7b35c89fb4d",
+      "status": 200,
+      "mimeType": "font/woff2"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/5e208253-1809-460d-b54a-5ff11e3ea9b5",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/6cb04b79-7466-492b-b7c0-8692ebc9bace",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/8a2a2a02-5ca1-441f-ba96-4b24b2c8d4ba",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    },
+    {
+      "type": "response",
+      "url": "blob:https://reader.local.invalid/8cad3e92-b924-415a-bbbf-67ce0a0c2ede",
+      "status": 200,
+      "mimeType": "application/xhtml+xml"
+    }
+  ],
+  "externalRequests": [],
+  "localRequests": [
+    "/reader/index.html?session=78a7702a-7db2-4a16-a191-cb547b9d167c",
+    "/reader/reader.css",
+    "/reader/bootstrap.js",
+    "/reader/reader.js",
+    "/reader/vendor/foliate/view.js",
+    "/reader/vendor/foliate/epub.js",
+    "/reader/zip-loader.js",
+    "/reader/text-book.js",
+    "/reader/security.js",
+    "/reader/search.js",
+    "/reader/vendor/foliate/overlayer.js",
+    "/reader/index.html?session=3df7ebac-1fe5-4c76-b1d5-be1b28a4e80c",
+    "/reader/reader.css",
+    "/reader/bootstrap.js",
+    "/reader/reader.js",
+    "/reader/vendor/foliate/view.js",
+    "/reader/vendor/foliate/epub.js",
+    "/reader/zip-loader.js",
+    "/reader/text-book.js",
+    "/reader/security.js",
+    "/reader/search.js",
+    "/reader/vendor/foliate/overlayer.js",
+    "/reader/vendor/foliate/epubcfi.js",
+    "/reader/vendor/foliate/progress.js",
+    "/reader/vendor/foliate/text-walker.js",
+    "/reader/index.html?session=291c4819-dfa8-47e5-b29c-7613cfaca4ff",
+    "/reader/reader.css",
+    "/reader/bootstrap.js",
+    "/reader/reader.js",
+    "/reader/vendor/foliate/view.js",
+    "/reader/vendor/foliate/epub.js",
+    "/reader/zip-loader.js",
+    "/reader/text-book.js",
+    "/reader/security.js",
+    "/reader/search.js",
+    "/reader/vendor/foliate/overlayer.js",
+    "/reader/vendor/foliate/epubcfi.js",
+    "/reader/vendor/foliate/progress.js",
+    "/reader/vendor/foliate/text-walker.js",
+    "/reader/vendor/fflate.js",
+    "/reader/index.html?session=24f3324f-2547-4c87-b431-7b0d2d447be6",
+    "/reader/reader.css",
+    "/reader/bootstrap.js",
+    "/reader/reader.js",
+    "/reader/vendor/foliate/view.js",
+    "/reader/vendor/foliate/epub.js",
+    "/reader/zip-loader.js",
+    "/reader/text-book.js",
+    "/reader/security.js",
+    "/reader/search.js",
+    "/reader/vendor/foliate/overlayer.js",
+    "/reader/vendor/foliate/epubcfi.js",
+    "/reader/vendor/foliate/progress.js",
+    "/reader/vendor/foliate/text-walker.js",
+    "/reader/vendor/fflate.js",
+    "/reader/vendor/foliate/paginator.js"
+  ],
+  "fulfilledResources": [
+    {
+      "url": "https://reader.local.invalid/reader/index.html?session=78a7702a-7db2-4a16-a191-cb547b9d167c",
+      "name": "index.html",
+      "responseCode": 200,
+      "mime": "text/html",
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "name": "reader.css",
+      "responseCode": 200,
+      "mime": "text/css",
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "name": "bootstrap.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1535,
+      "sha256": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "name": "reader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 41789,
+      "sha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "name": "vendor/foliate/view.js",
+      "responseCode": 404,
+      "mime": "text/plain",
+      "bytes": 28,
+      "sha256": "87876175678387ccfdedec219a327b1ee4cf80d26fc85508fdba5615861b0ec3",
+      "injectedFault": "missing"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "name": "vendor/foliate/epub.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "name": "zip-loader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 2383,
+      "sha256": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "name": "text-book.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4614,
+      "sha256": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/security.js",
+      "name": "security.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 9711,
+      "sha256": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/search.js",
+      "name": "search.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7531,
+      "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "name": "vendor/foliate/overlayer.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7051,
+      "sha256": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/index.html?session=3df7ebac-1fe5-4c76-b1d5-be1b28a4e80c",
+      "name": "index.html",
+      "responseCode": 200,
+      "mime": "text/html",
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "name": "reader.css",
+      "responseCode": 200,
+      "mime": "text/css",
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "name": "bootstrap.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1535,
+      "sha256": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "name": "reader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 41789,
+      "sha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "name": "vendor/foliate/view.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 22850,
+      "sha256": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "name": "vendor/foliate/epub.js",
+      "responseCode": 200,
+      "mime": "text/plain",
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc",
+      "injectedFault": "mime"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "name": "zip-loader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 2383,
+      "sha256": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "name": "text-book.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4614,
+      "sha256": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/security.js",
+      "name": "security.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 9711,
+      "sha256": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/search.js",
+      "name": "search.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7531,
+      "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "name": "vendor/foliate/overlayer.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7051,
+      "sha256": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epubcfi.js",
+      "name": "vendor/foliate/epubcfi.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 13233,
+      "sha256": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/progress.js",
+      "name": "vendor/foliate/progress.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4255,
+      "sha256": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/text-walker.js",
+      "name": "vendor/foliate/text-walker.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1531,
+      "sha256": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/index.html?session=291c4819-dfa8-47e5-b29c-7613cfaca4ff",
+      "name": "index.html",
+      "responseCode": 200,
+      "mime": "text/html",
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "name": "reader.css",
+      "responseCode": 200,
+      "mime": "text/css",
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "name": "bootstrap.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1535,
+      "sha256": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "name": "reader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 41789,
+      "sha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "name": "vendor/foliate/view.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 22850,
+      "sha256": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "name": "vendor/foliate/epub.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "name": "zip-loader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 2383,
+      "sha256": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "name": "text-book.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4614,
+      "sha256": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/security.js",
+      "name": "security.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 9711,
+      "sha256": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/search.js",
+      "name": "search.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7531,
+      "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "name": "vendor/foliate/overlayer.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7051,
+      "sha256": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epubcfi.js",
+      "name": "vendor/foliate/epubcfi.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 13233,
+      "sha256": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/progress.js",
+      "name": "vendor/foliate/progress.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4255,
+      "sha256": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/text-walker.js",
+      "name": "vendor/foliate/text-walker.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1531,
+      "sha256": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/fflate.js",
+      "name": "vendor/fflate.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 89198,
+      "sha256": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/index.html?session=24f3324f-2547-4c87-b431-7b0d2d447be6",
+      "name": "index.html",
+      "responseCode": 200,
+      "mime": "text/html",
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.css",
+      "name": "reader.css",
+      "responseCode": 200,
+      "mime": "text/css",
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/bootstrap.js",
+      "name": "bootstrap.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1535,
+      "sha256": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/reader.js",
+      "name": "reader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 41789,
+      "sha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+      "name": "vendor/foliate/view.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 22850,
+      "sha256": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js",
+      "name": "vendor/foliate/epub.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/zip-loader.js",
+      "name": "zip-loader.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 2383,
+      "sha256": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/text-book.js",
+      "name": "text-book.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4614,
+      "sha256": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/security.js",
+      "name": "security.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 9711,
+      "sha256": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/search.js",
+      "name": "search.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7531,
+      "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/overlayer.js",
+      "name": "vendor/foliate/overlayer.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 7051,
+      "sha256": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/epubcfi.js",
+      "name": "vendor/foliate/epubcfi.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 13233,
+      "sha256": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/progress.js",
+      "name": "vendor/foliate/progress.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 4255,
+      "sha256": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/text-walker.js",
+      "name": "vendor/foliate/text-walker.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 1531,
+      "sha256": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/fflate.js",
+      "name": "vendor/fflate.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 89198,
+      "sha256": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7"
+    },
+    {
+      "url": "https://reader.local.invalid/reader/vendor/foliate/paginator.js",
+      "name": "vendor/foliate/paginator.js",
+      "responseCode": 200,
+      "mime": "text/javascript",
+      "bytes": 48265,
+      "sha256": "4ce80a9740c05e15fac0f62097bb770846c986a158a427bb5f0c3004c5250d81"
+    }
+  ],
+  "interceptionErrors": [],
+  "startupFailures": [
+    {
+      "name": "vendor/foliate/view.js",
+      "kind": "missing",
+      "sessionId": "78a7702a-7db2-4a16-a191-cb547b9d167c",
+      "failure": {
+        "phase": "error",
+        "message": "阅读资源加载失败：https://reader.local.invalid/reader/reader.js"
+      },
+      "consoleErrors": [],
+      "consoleMessages": [
+        {
+          "source": "network",
+          "level": "error",
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "timestamp": 1796962343266.217,
+          "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
+          "networkRequestId": "15356.5"
+        }
+      ]
+    },
+    {
+      "name": "vendor/foliate/epub.js",
+      "kind": "mime",
+      "sessionId": "3df7ebac-1fe5-4c76-b1d5-be1b28a4e80c",
+      "failure": {
+        "phase": "error",
+        "message": "阅读资源加载失败：https://reader.local.invalid/reader/reader.js"
+      },
+      "consoleErrors": [],
+      "consoleMessages": [
+        {
+          "source": "javascript",
+          "level": "error",
+          "text": "Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"text/plain\". Strict MIME type checking is enforced for module scripts per HTML spec.",
+          "timestamp": 1796962343377.987,
+          "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "description": "",
+      "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/inspector.html?ws=127.0.0.1:56083/devtools/page/E42B15E2B3F7C346B443DA776DA6251E",
+      "id": "E42B15E2B3F7C346B443DA776DA6251E",
+      "title": "",
+      "type": "page",
+      "url": "about:blank",
+      "webSocketDebuggerUrl": "ws://127.0.0.1:56083/devtools/page/E42B15E2B3F7C346B443DA776DA6251E"
+    }
+  ],
+  "target": {
+    "description": "",
+    "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/inspector.html?ws=127.0.0.1:56083/devtools/page/E42B15E2B3F7C346B443DA776DA6251E",
+    "id": "E42B15E2B3F7C346B443DA776DA6251E",
+    "title": "",
+    "type": "page",
+    "url": "about:blank",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:56083/devtools/page/E42B15E2B3F7C346B443DA776DA6251E"
+  },
+  "annotationSelection": {
+    "version": 1,
+    "type": "selection",
+    "bookId": "epub-test",
+    "sessionId": "browser-1",
+    "selectionId": "sel-browser-1-1",
+    "location": "epubcfi(/6/2!/4/30[search-target],/1:11,/2/1:6)",
+    "text": "bridge needle",
+    "chapter": "Chapter One",
+    "progress": 0.009815521121166203,
+    "bounds": {
+      "left": 0.014575465404024067,
+      "top": 0.5801526717557252,
+      "right": 0.016626771042246233,
+      "bottom": 0.6755725190839694
+    }
+  },
+  "annotationRanges": [
+    {
+      "id": "selection-highlight",
+      "cfi": "epubcfi(/6/2!/4/30[search-target],/1:11,/2/1:6)",
+      "index": 0,
+      "expected": "bridge needle",
+      "actual": "bridge needle",
+      "collapsed": false,
+      "rects": 2
+    },
+    {
+      "id": "selection-underline",
+      "cfi": "epubcfi(/6/2!/4/28[annotation-line],/1:0,/1:47)",
+      "index": 0,
+      "expected": "Underline color persists across layout changes.",
+      "actual": "Underline color persists across layout changes.",
+      "collapsed": false,
+      "rects": 1
+    },
+    {
+      "id": "whitespace-highlight",
+      "cfi": "epubcfi(/6/2!/4/26[annotation-space],/1:0,/1:51)",
+      "index": 0,
+      "expected": "Whitespace selection value keeps its source text.",
+      "actual": "Whitespace\t  selection\nvalue keeps its source text.",
+      "collapsed": false,
+      "rects": 1
+    }
+  ],
+  "annotationDrawing": [
+    {
+      "fill": "rgba(255,215,0,1)",
+      "opacity": "0.345098",
+      "rects": [
+        {
+          "x": 901.171875,
+          "y": 152,
+          "width": 64.953125,
+          "height": 25
+        },
+        {
+          "x": 966.125,
+          "y": 152,
+          "width": 61.875,
+          "height": 25
+        }
+      ]
+    },
+    {
+      "fill": "#66CCFF",
+      "opacity": "1",
+      "rects": [
+        {
+          "x": 786.78125,
+          "y": 126,
+          "width": 437.59375,
+          "height": 2
+        }
+      ]
+    },
+    {
+      "fill": "rgba(0,255,0,1)",
+      "opacity": "0.345098",
+      "rects": [
+        {
+          "x": 786.78125,
+          "y": 54,
+          "width": 454.625,
+          "height": 25
+        }
+      ]
+    }
+  ],
+  "annotationCount": 3,
+  "images": {
+    "images": [
+      {
+        "id": "local-image",
+        "src": "blob:https://reader.local.invalid/cd5d89b6-c512-409f-8ad5-4cd3e4a64ef2",
+        "width": 1,
+        "height": 1,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "fragment-image",
+        "src": "blob:https://reader.local.invalid/cd5d89b6-c512-409f-8ad5-4cd3e4a64ef2#preview",
+        "width": 1,
+        "height": 1,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "encoded-image",
+        "src": "blob:https://reader.local.invalid/e28fffd8-d792-4870-8f13-f86fd160d667#view",
+        "width": 1,
+        "height": 1,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "jpeg-image",
+        "src": "blob:https://reader.local.invalid/5c6694eb-866b-4ed2-b6a0-38d58c858a9c",
+        "width": 2,
+        "height": 2,
+        "rgba": [
+          94,
+          58,
+          26,
+          255,
+          112,
+          76,
+          44,
+          255,
+          80,
+          44,
+          12,
+          255,
+          232,
+          196,
+          164,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "svg-image",
+        "src": "blob:https://reader.local.invalid/cbc36fc1-5a9b-42de-bcb8-d2e51c1a9630#view",
+        "width": 2,
+        "height": 2,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "svg-xlink-image",
+        "src": "blob:https://reader.local.invalid/d53e583f-5aa4-4d99-96bc-8891a0e91a20",
+        "width": 2,
+        "height": 2,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      }
+    ],
+    "svg2": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  },
+  "imagePreview": {
+    "pixels": [
+      0,
+      0,
+      0,
+      255,
+      0,
+      0,
+      0,
+      255,
+      0,
+      0,
+      0,
+      255,
+      0,
+      0,
+      0,
+      255
+    ],
+    "events": [
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": true
+      },
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": false
+      },
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": true
+      },
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": false
+      }
+    ],
+    "locationPreserved": true
+  },
+  "annotationChapterTwo": [
+    {
+      "index": 1,
+      "groups": [],
+      "selected": ""
+    }
+  ],
+  "annotationChapterTwoSVG": [
+    {
+      "index": 1,
+      "svg": "<svg style=\"position: absolute; top: 0px; left: 754px; width: 88218px; height: 100%; pointer-events: none; margin: 0px;\"></svg>"
+    }
+  ],
+  "annotationLayout": {
+    "expected": {
+      "x": 40.109375,
+      "y": 704.71875,
+      "width": 365.78125,
+      "height": 2
+    },
+    "actual": {
+      "x": 40.109375,
+      "y": 704.71875,
+      "width": 365.78125,
+      "height": 2
+    }
+  },
+  "annotationReopen": {
+    "restoredItems": 3,
+    "oldSession": "browser-1",
+    "newSession": "browser-2",
+    "tapped": {
+      "version": 1,
+      "type": "annotationTapped",
+      "bookId": "epub-test",
+      "sessionId": "browser-2",
+      "annotationId": "selection-highlight"
+    },
+    "cleared": true
+  },
+  "page": {
+    "url": "https://reader.local.invalid/reader/index.html?session=24f3324f-2547-4c87-b431-7b0d2d447be6",
+    "title": "阅读",
+    "state": "complete",
+    "html": "<html lang=\"zh-CN\" style=\"--paper: #eee1c6; --ink: #44382a; color-scheme: light;\"><head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1\">\n  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; frame-src blob:; child-src blob:; img-src blob: data:; font-src blob: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">\n  <title>阅读</title>\n  <link rel=\"stylesheet\" href=\"reader.css\">\n</head>\n<body>\n  <main id=\"reader\" aria-label=\"书籍正文\"></main>\n  <div id=\"status\" role=\"status\">EPUB 传输不完整</div>\n  <dialog id=\"note\"><div id=\"note-content\">Offline footnote content.</div><button id=\"note-close\" type=\"button\">返回正文</button></dialog>\n  <dialog id=\"image-preview\" aria-label=\"图片预览\">\n    <div id=\"image-toolbar\"><span id=\"image-title\">图片预览</span><button id=\"image-zoom-out\" type=\"button\" aria-label=\"缩小图片\">−</button><button id=\"image-zoom-reset\" type=\"button\">适应</button><button id=\"image-zoom-in\" type=\"button\" aria-label=\"放大图片\">＋</button><button id=\"image-close\" type=\"button\">关闭</button></div>\n    <div id=\"image-viewport\"><img id=\"preview-image\" alt=\"书中图片\" style=\"width: 2px; height: 2px;\"></div>\n    <div id=\"image-status\" role=\"status\">适应窗口 · 可放大后滑动查看</div>\n  </dialog>\n  <script src=\"bootstrap.js\"></script>\n  <script type=\"module\" src=\"reader.js\"></script>\n\n\n</body></html>",
+    "bridge": "object",
+    "reader": "object",
+    "events": [
+      {
+        "version": 1,
+        "type": "error",
+        "bookId": "bad",
+        "sessionId": "browser-10",
+        "code": "READ_FAILED",
+        "message": "EPUB 传输不完整",
+        "recoverable": false
+      }
+    ]
+  },
+  "frames": {
+    "frameTree": {
+      "frame": {
+        "id": "E42B15E2B3F7C346B443DA776DA6251E",
+        "loaderId": "3A546042E63CF4AA4430F385240AAE54",
+        "url": "https://reader.local.invalid/reader/index.html?session=24f3324f-2547-4c87-b431-7b0d2d447be6",
+        "domainAndRegistry": "local.invalid",
+        "securityOrigin": "https://reader.local.invalid",
+        "securityOriginDetails": {
+          "isLocalhost": false
+        },
+        "mimeType": "text/html",
+        "adFrameStatus": {
+          "adFrameType": "none"
+        },
+        "secureContextType": "Secure",
+        "crossOriginIsolatedContextType": "NotIsolated",
+        "gatedAPIFeatures": []
+      }
+    }
+  }
+}

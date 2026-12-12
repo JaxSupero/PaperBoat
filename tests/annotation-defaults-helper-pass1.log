@@ -1,0 +1,13 @@
+﻿✔ annotation defaults are fresh highlight/blue/manual values and corrupt root values fall back safely (2.0549ms)
+✔ only the two exact annotation types are accepted and an invalid type leaves other valid fields intact (0.3459ms)
+✔ all five supported colors accept bare or prefixed mixed case while unsupported colors independently fall back to blue (0.4661ms)
+✔ auto marking is enabled only by the primitive boolean true and never by truthy disk-like values (0.3876ms)
+✔ normalizing a frozen draft creates an independent canonical snapshot and excludes current-record fields (0.2446ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 412.3421

@@ -1,0 +1,160 @@
+﻿✔ opening independent library search clears prior state without running an empty query and respects home navigation guards (16.802ms)
+✔ library search drafts debounce for 300 ms, trim whitespace, submit immediately and cap both input and submitted queries at 256 characters (4.9713ms)
+✔ late library search success or failure cannot replace a later query result or release its in-flight loading state (2.9194ms)
+✔ library search retains separate books and grouped notes for each empty or populated result section (4.749ms)
+✔ search note and bookmark results open the current book and exact CFI in EPUB and TXT, then close back to the unchanged search results (31.7583ms)
+✔ a book search result opens its saved position and returns to the same search query and results (15.2847ms)
+✔ search actions reject absent or mismatched results and use the current projected book rather than stale row arguments (1.4393ms)
+✔ clearing or leaving library search cancels debounce and ignores pending success and failure completions (5.8983ms)
+✔ library search failure releases the request and explicit retry replaces its error with successful results (1.2643ms)
+✔ global notes opens the notes route and populates actual book cards and total counts (1.5723ms)
+✔ opening one global notes card loads its book snapshot and keeps all three note types in the actual list (2.2858ms)
+✔ library note jumps start both EPUB and TXT with the exact CFI instead of the previous reading position (9.021ms)
+✔ closing a library reader waits for both refreshes, returns to bookNotes and blocks a new jump until the closing gate releases (8.7519ms)
+✔ opened restores empty and 205-item annotation collections only in scoped reset/final batches (16.5399ms)
+✔ opening notes during a delayed opened restore still sends one complete final collection (11.2705ms)
+✔ selection bridge rejects stale and malformed data and saving covers both kinds with all five colors (28.1004ms)
+✔ saving a former selection cannot clear the new selection or its draft after delayed Web acknowledgement (6.1197ms)
+✔ a saved note survives Web sync failure and cannot be duplicated by retrying the same selection (6.8778ms)
+✔ saving or loading notes for a previous session never changes the next book (19.5663ms)
+✔ annotation tap edits the original ID, CFI and creation time, and delete requires confirmation (11.0159ms)
+✔ note deletion failure keeps the note and confirmation open; successful persistence is not reported as lost (7.4826ms)
+✔ Anx import waits for identity confirmation, writes once atomically, then restores scoped batches (9.9089ms)
+✔ Anx import DB failure permits a clean retry; Web failure after commit cannot repeat the import (7.8897ms)
+✔ a late import picker cannot attach confirmation or notes to a different book (9.5264ms)
+✔ EPUB metadata refresh preserves the latest CFI and notes export reads the database with the real identity (8.6101ms)
+✔ same-selection draft edits during DB or Web acknowledgement remain pending and reuse the committed annotation (34.5525ms)
+✔ opened metadata and annotation restore window blocks mutations without leaving a loading lock (10.811ms)
+✔ metadata persistence failure still restores annotations and releases the initial loading guard (5.0973ms)
+✔ Anx export handles short UTF8 writes and rejects zero-progress writes without reporting success (12.8245ms)
+✔ a late export picker never opens a file or changes the next book (14.0922ms)
+✔ notes lazy data source retains unchanged row keys and replaces edited rows without relying on timestamp changes (0.9951ms)
+✔ notes mutations immediately rebuild the active filtered list while renderer restore retains hidden records (15.1724ms)
+✔ notes view starts in numeric CFI order and every sort click reverses direction with a global preference write (10.0885ms)
+✔ notes filters toggle independent type-color pairs, invert mixed rows and keep bookmarks separate (5.7189ms)
+✔ notes refresh and closing the filter sheet retain temporary filters while a new reader resets filters and keeps global sorting (10.517ms)
+✔ filtered notes export still reads every supported annotation and list editing resolves the original stored annotation (9.3039ms)
+✔ delayed notes bookmark lookup cannot fill the next reader and filters remain usable after loading (8.9854ms)
+✔ notes preference load failures preserve the library and old sort-save failures cannot disturb later clicks or readers (9.5118ms)
+✔ annotation defaults load at startup, initialize each new selection and never auto-save while disabled (6.0473ms)
+✔ existing annotation and list editor use their own style, and list edits never change global defaults (9.6963ms)
+✔ manual styles persist the default type and keep the same-ID menu, while color persists the default color and closes (10.6414ms)
+✔ thought entry saves a base annotation and default color only, while closing discards the unsaved thought and keeps the mark (11.0357ms)
+✔ automatic mark uses current defaults exactly once per selection event and retains its saved-ID menu (6.0459ms)
+✔ same-anchor auto marking reuses the latest annotation and protects its old thought, original anchor and creation time (6.1511ms)
+✔ automatic marking waits for the initial restore and cannot create a duplicate during metadata or database loading (6.1515ms)
+✔ a newer automatic selection queues behind a pending save, while close and a different reader cancel only the queued selection (24.7477ms)
+✔ failed automatic or thought persistence releases the lock and permits an explicit retry without a hidden retry loop (13.539ms)
+✔ a newly style-saved selection can really delete the returned ID and cannot resurrect from a stale editor (9.4427ms)
+✔ preference write failure leaves the actual annotation saved, and a late preference failure cannot alter a different reader (19.9926ms)
+✔ a late database, renderer or default-preference failure for a former selection cannot report the new auto-saved selection as failed (20.8228ms)
+✔ selection default settings have both required routes and back levels, and failed default loading keeps the shelf usable (5.4636ms)
+✔ search starts with scoped commands, replaces a query and ignores old request/session/book events (10.38ms)
+✔ actual bridge accepts contiguous 20-result batches up to 200 and paginates every result (10.1134ms)
+✔ empty heartbeats and partial batches use result offsets rather than batch numbers (8.6692ms)
+▶ search rejects malformed batches at the actual bridge without unhandled field errors
+  ✔ out-of-order offset (7.3544ms)
+  ✔ fractional offset (7.4422ms)
+  ✔ non-array results (7.2074ms)
+  ✔ 21 results (7.7928ms)
+  ✔ negative total (7.7587ms)
+  ✔ too many sections (7.3508ms)
+  ✔ fractional total (10.4111ms)
+  ✔ negative scanned (7.1881ms)
+  ✔ scanned beyond total (6.7634ms)
+  ✔ fractional scanned (7.2475ms)
+  ✔ missing done (8.0205ms)
+  ✔ non-boolean done (7.085ms)
+  ✔ missing truncated (6.7283ms)
+  ✔ non-boolean truncated (8.3818ms)
+  ✔ null result (6.8044ms)
+  ✔ missing label (7.8887ms)
+  ✔ non-string label (6.4288ms)
+  ✔ non-string excerpt (18.0128ms)
+  ✔ non-string CFI (8.0584ms)
+  ✔ oversized label (9.2473ms)
+  ✔ empty excerpt (6.742ms)
+  ✔ oversized excerpt (8.065ms)
+  ✔ non-CFI target (7.9403ms)
+  ✔ oversized CFI (9.3759ms)
+✔ search rejects malformed batches at the actual bridge without unhandled field errors (201.7227ms)
+✔ search rejects a changing total, decreasing progress and more than 200 cumulative results (33.4144ms)
+✔ terminal search state rejects late batches, and truncated zero results never claim full-book absence (11.716ms)
+✔ search heartbeats renew a 30-second inactivity deadline, while stale traffic does not (7.563ms)
+✔ cancel, switching panels and clicking search again stop work and reject late events (27.3526ms)
+node.exe : [HarmonyReader] renderer exited
+所在位置 行:1 字符: 129
++ ... ew($false); & 'C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\d ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([HarmonyReader] renderer exited:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+✔ search error preserves valid results from its final batch and failure/retry clears its session (10.3913ms)
+✔ search waits for a usable reader and rejected or failed transport leaves no timer (48.6516ms)
+✔ selecting a search hit cancels the scanner and sends its exact scoped CFI (8.9962ms)
+✔ closing a searching reader cancels before snapshot and reopening rejects the old completed batch (12.9941ms)
+✔ cancelled chapter read failure does not show a stale native notice (12.7332ms)
+✔ real shelf derivation searches titles/authors, combines filters and never changes persisted book order (17.5591ms)
+✔ shelf pagination exposes 50 books per page and refresh/query/filter reset to the first page (1.6196ms)
+✔ shelf group filtering composes with search, format, status and sort (1.3363ms)
+✔ moving one book replaces its old group, and ungrouping preserves the book (1.3438ms)
+✔ group create, rename and confirmed delete refreshes the shelf and preserves books (1.7312ms)
+✔ group assignment failure preserves membership and keeps selection open; duplicate async writes are blocked (1.1721ms)
+✔ creating a group then failing membership write reports partial success and refreshes the new group (1.1768ms)
+✔ Dock navigates shelf and settings both ways and refuses reader, import, deletion and group transitions (1.0269ms)
+✔ image preview events are scoped to the active book/session and system back closes only the preview (6.2709ms)
+[HarmonyReader] preview renderer exited
+✔ failed preview close leaves it open, and reader failure/retry/close reset preview state (11.0031ms)
+✔ page initialization loads persisted shelf settings through the real module and update failures remain visible (1.2938ms)
+✔ settings waits for runtime persistence before loading statistics and reports load failures (1.2458ms)
+[HarmonyReader] render process exited
+✔ page starts reading only for current opened and stops before close snapshot; late opened cannot resume it (11.5842ms)
+✔ batch import isolates each failure, imports sequentially and reports exact result counts (1.4899ms)
+✔ batch import cancellation finishes the active file then skips the rest, including a failed active import (1.8442ms)
+✔ batch import caps failure details while counting every failure and recovers for the next batch (1.1542ms)
+✔ document picker limits one batch to 50 and always clears its loading state (2.2157ms)
+✔ book removal is inert until confirmation, cancel preserves it and confirmed failure remains visible (1.6446ms)
+✔ removal confirmation blocks navigation and duplicate deletion until the active removal settles (1.3465ms)
+✔ 20,000 TOC items cross the actual bridge in 32-item batches and paginate by 100 (112.5432ms)
+✔ TOC rejects out-of-order/invalid batches and ignores old book or session events (10.4678ms)
+✔ snapshot callback requires matching session/request and confirms only after the native flush (12.0056ms)
+✔ adding a bookmark waits for a confirmed snapshot and reads the newly confirmed position (7.7277ms)
+✔ bookmark add and refresh completions cannot replace a later reader session (24.6334ms)
+✔ bookmark delete and refresh completions cannot mutate a later book and failures stay scoped (27.7027ms)
+✔ a delayed bookmark or annotation jump cannot close the next book panel (9.5686ms)
+✔ closing cancels a pending bookmark and concurrent close does not start another snapshot (7.5369ms)
+✔ replacing a reader, including reopening the same book, cannot save its pending old bookmark (18.9961ms)
+✔ snapshot timeout and failed Web transport return false and never create a bookmark (13.275ms)
+✔ empty snapshot acknowledgement preserves the last valid position (5.7306ms)
+✔ boot probes tolerate a late controller/bridge and start a session only once (6.6809ms)
+[HarmonyReader] 阅读页面未能启动，请重试。
+[HarmonyReader] 阅读页面未能启动，请重试。
+✔ missing bootstrap/module or a hung JS probe reaches a bounded error and closes promptly (3.264ms)
+[HarmonyReader] boot: Module MIME rejected
+[HarmonyReader] 阅读资源加载失败，请重试。
+✔ bootstrap dependency failure reports an error immediately (1.8985ms)
+[HarmonyReader] 打开失败：阅读引擎未接受命令（error）
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+✔ open command rejection and stalled book/chapter loading cannot leave a spinner running (9.5583ms)
+[HarmonyReader] first failure
+✔ retry creates a new session, resets failed TOC and ignores old asynchronous results (5.1167ms)
+[HarmonyReader] old open timed out
+[HarmonyReader] 阅读页面未能启动，请返回书架后重试。
+✔ late EPUB chunk acknowledgement cannot replace the retry startup deadline or status (2.4034ms)
+[HarmonyReader] old document error
+[HarmonyReader] 阅读页面加载失败，请重试。
+✔ retry cannot handshake the old document before the single new navigation commits (4.985ms)
+[HarmonyReader] render process exited
+[HarmonyReader] 阅读页面无法重新加载，请返回书架后再打开。
+✔ refresh failure remains recoverable and a dead Web process cannot block returning to shelf (6.7286ms)
+ℹ tests 126
+ℹ suites 0
+ℹ pass 126
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2254.9976

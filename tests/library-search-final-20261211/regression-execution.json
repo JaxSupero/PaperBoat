@@ -1,0 +1,11 @@
+{
+  "startedAt": "2026-12-11T11:05:30.958Z",
+  "finishedAt": "2026-12-11T11:05:57.803Z",
+  "exitCode": 0,
+  "signal": null,
+  "error": null,
+  "log": "regression-command.log",
+  "logSha256": "c610477094c0d6d8898f425f0c4d22d538a3056730c13506726a01a9ef68274d",
+  "historicalEngineOutputUnchanged": true,
+  "frozenDeliverablesUnchanged": true
+}

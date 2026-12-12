@@ -1,0 +1,20 @@
+﻿✔ opening notes during a delayed opened restore still sends one complete final collection (20.6609ms)
+✔ saving or loading notes for a previous session never changes the next book (26.133ms)
+✔ a late import picker cannot attach confirmation or notes to a different book (10.5547ms)
+✔ EPUB metadata refresh preserves the latest CFI and notes export reads the database with the real identity (10.4956ms)
+✔ notes lazy data source retains unchanged row keys and replaces edited rows without relying on timestamp changes (1.2171ms)
+✔ notes mutations immediately rebuild the active filtered list while renderer restore retains hidden records (12.398ms)
+✔ notes view starts in numeric CFI order and every sort click reverses direction with a global preference write (5.3363ms)
+✔ notes filters toggle independent type-color pairs, invert mixed rows and keep bookmarks separate (5.2811ms)
+✔ notes refresh and closing the filter sheet retain temporary filters while a new reader resets filters and keeps global sorting (11.7178ms)
+✔ filtered notes export still reads every supported annotation and list editing resolves the original stored annotation (6.1235ms)
+✔ delayed notes bookmark lookup cannot fill the next reader and filters remain usable after loading (11.1422ms)
+✔ notes preference load failures preserve the library and old sort-save failures cannot disturb later clicks or readers (11.452ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 983.0608

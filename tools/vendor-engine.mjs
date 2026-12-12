@@ -1,5 +1,8 @@
 // Historical initial vendor download. Current checked-in paginator.js and epub.js
-// additionally contain reviewed lifecycle/search fixes in vendor/provenance.json.
+// additionally contain reviewed lifecycle/search/image fixes in vendor/provenance.json.
+// EPUB fixes include fragment/query-safe manifest paths and SVG2 resource hrefs;
+// SVG image href/xlink:href embeds packaged raster bytes so SVG-as-image and preview
+// do not depend on nested Blob fetches. Upstream source hashes remain unchanged.
 // Preserve these sources; this bootstrap is not a patch regenerator. Existing files are refused.
 // Downloads only fixed upstream modules. Run with the IDE's Node.js.
 import { mkdir, writeFile, readFile, access } from 'node:fs/promises';

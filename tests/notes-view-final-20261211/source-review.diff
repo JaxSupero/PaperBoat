@@ -1,0 +1,683 @@
+--- annotation-completed/entry/src/main/ets/data/NotesLibrary.ets
++++ notes-view-current/entry/src/main/ets/data/NotesLibrary.ets
+@@ -0,0 +1,157 @@
++import { ReaderAnnotation, ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
++import { Bookmark } from '../model/ReaderModels';
++import { NotesFilters, NotesListItem, NotesViewPreferences } from '../model/NotesViewModels';
++
++// Anx Reader v1.15.0-beta.3, ba108a33dc54b276f1e1689ca7a92260d6d4b394:
++// lib/providers/book_notes.dart and lib/models/book_notes_state.dart.
++export function defaultNotesViewPreferences(): NotesViewPreferences {
++  return { sortField: 'cfi', sortDirection: 'asc' };
++}
++
++export function normalizeNotesViewPreferences(value: NotesViewPreferences): NotesViewPreferences {
++  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
++    return defaultNotesViewPreferences();
++  }
++  return {
++    sortField: value.sortField === 'createdTime' ? 'createdTime' : 'cfi',
++    sortDirection: value.sortDirection === 'desc' ? 'desc' : 'asc'
++  };
++}
++
++/** Native colors have a leading #; the original filter keys use uppercase bare hex. */
++export function notesTypeColorKey(kind: string, color: string): string {
++  return kind + '#' + color.replace(/^#/, '').toUpperCase();
++}
++
++export function defaultNotesFilters(): NotesFilters {
++  const enabled: string[] = [];
++  for (const kind of ANNOTATION_KINDS) {
++    for (const color of ANNOTATION_COLORS) enabled.push(notesTypeColorKey(kind, color));
++  }
++  return { enabledTypeColors: enabled, showBookmarks: true };
++}
++
++function supportedTypeColor(kind: string, color: string): boolean {
++  return ANNOTATION_KINDS.includes(kind) && ANNOTATION_COLORS.includes('#' + color.replace(/^#/, '').toLowerCase());
++}
++
++function filtersFromSet(selected: Set<string>, showBookmarks: boolean): NotesFilters {
++  const enabled: string[] = [];
++  for (const key of selected) enabled.push(key);
++  return { enabledTypeColors: enabled, showBookmarks: showBookmarks };
++}
++
++export function toggleNotesTypeColor(filters: NotesFilters, kind: string, color: string): NotesFilters {
++  const selected: Set<string> = new Set<string>(filters.enabledTypeColors);
++  if (supportedTypeColor(kind, color)) {
++    const key: string = notesTypeColorKey(kind, color);
++    if (selected.has(key)) selected.delete(key);
++    else selected.add(key);
++  }
++  return filtersFromSet(selected, filters.showBookmarks);
++}
++
++/** Invert each of this type's five cells, including a mixed row; do not select-all. */
++export function toggleNotesTypeColors(filters: NotesFilters, kind: string): NotesFilters {
++  const selected: Set<string> = new Set<string>(filters.enabledTypeColors);
++  if (ANNOTATION_KINDS.includes(kind)) {
++    for (const color of ANNOTATION_COLORS) {
++      const key: string = notesTypeColorKey(kind, color);
++      if (selected.has(key)) selected.delete(key);
++      else selected.add(key);
++    }
++  }
++  return filtersFromSet(selected, filters.showBookmarks);
++}
++
++/** Every list sort click reverses the previous direction, even when changing field. */
++export function toggleNotesViewSort(preferences: NotesViewPreferences, field: string): NotesViewPreferences {
++  const safe: NotesViewPreferences = normalizeNotesViewPreferences(preferences);
++  return {
++    sortField: field === 'createdTime' ? 'createdTime' : 'cfi',
++    sortDirection: safe.sortDirection === 'asc' ? 'desc' : 'asc'
++  };
++}
++
++function compareNumbers(left: number, right: number): number {
++  return left < right ? -1 : left > right ? 1 : 0;
++}
++
++/** int.tryParse(..., radix:null) accepts signed decimal and 0x hexadecimal, not numeric prefixes. */
++function anxIntegerOrZero(value: string): number {
++  const text: string = value.trim();
++  if (!/^[+-]?(?:\d+|0[xX][\da-fA-F]+)$/.test(text)) return 0;
++  const sign: number = text.startsWith('-') ? -1 : 1;
++  const unsigned: string = text.replace(/^[+-]/, '');
++  const numeric: number = unsigned.startsWith('0x') || unsigned.startsWith('0X') ?
++    parseInt(unsigned.substring(2), 16) * sign : Number(text);
++  return Number.isFinite(numeric) ? numeric : 0;
++}
++
++function anxCfiComponents(value: string): string[] {
++  return value.replace(/epubcfi\(\//g, '').replace(/\)/g, '').replace(/,/g, '').split('/');
++}
++
++/**
++ * Preserve the pinned original's simplified comparator, NOT a full EPUB CFI parser.
++ * Commas are removed (range boundaries collapse), empty components are skipped,
++ * assertions/other non-integers fall back to 0. At the first differing component,
++ * both-colon values compare ONLY their second segment; otherwise strip ! and parse.
++ * Equal parsed fallbacks return 0 immediately; do not continue into later components.
++ */
++export function compareAnxNotesCfi(left: string, right: string): number {
++  const leftParts: string[] = anxCfiComponents(left);
++  const rightParts: string[] = anxCfiComponents(right);
++  for (let index: number = 0; index < leftParts.length && index < rightParts.length; index++) {
++    const first: string = leftParts[index];
++    const second: string = rightParts[index];
++    if (first.length === 0 || second.length === 0) continue;
++    if (first !== second) {
++      if (first.includes(':') && second.includes(':')) {
++        return compareNumbers(anxIntegerOrZero(first.split(':')[1]), anxIntegerOrZero(second.split(':')[1]));
++      }
++      return compareNumbers(anxIntegerOrZero(first.replace(/!/g, '')), anxIntegerOrZero(second.replace(/!/g, '')));
++    }
++  }
++  return compareNumbers(leftParts.length, rightParts.length);
++}
++
++function annotationListItem(annotation: ReaderAnnotation): NotesListItem {
++  return {
++    key: 'annotation:' + annotation.id, id: annotation.id, bookId: annotation.bookId,
++    location: annotation.location, text: annotation.text, chapter: annotation.chapter,
++    kind: annotation.kind, color: annotation.color, note: annotation.note,
++    createdAt: annotation.createdAt, updatedAt: annotation.updatedAt, progress: annotation.progress
++  };
++}
++
++function bookmarkListItem(bookmark: Bookmark): NotesListItem {
++  return {
++    key: 'bookmark:' + bookmark.id, id: bookmark.id, bookId: bookmark.bookId,
++    location: bookmark.location, text: bookmark.excerpt.length > 0 ? bookmark.excerpt : bookmark.label,
++    chapter: bookmark.label, kind: 'bookmark', color: '', note: '',
++    createdAt: bookmark.createdAt, updatedAt: bookmark.createdAt, progress: bookmark.progress
++  };
++}
++
++/** Derive only the current book's visible view; keep full source collections intact for restore/export. */
++export function deriveNotesList(annotations: ReaderAnnotation[], bookmarks: Bookmark[], bookId: string,
++  filters: NotesFilters, preferences: NotesViewPreferences): NotesListItem[] {
++  const enabled: Set<string> = new Set<string>(filters.enabledTypeColors);
++  const safe: NotesViewPreferences = normalizeNotesViewPreferences(preferences);
++  const visible: NotesListItem[] = [];
++  for (const annotation of annotations) {
++    if (annotation.bookId === bookId && supportedTypeColor(annotation.kind, annotation.color) &&
++      enabled.has(notesTypeColorKey(annotation.kind, annotation.color))) visible.push(annotationListItem(annotation));
++  }
++  if (filters.showBookmarks) {
++    for (const bookmark of bookmarks) {
++      if (bookmark.bookId === bookId) visible.push(bookmarkListItem(bookmark));
++    }
++  }
++  return visible.sort((left: NotesListItem, right: NotesListItem): number => {
++    const order: number = safe.sortField === 'createdTime' ?
++      compareNumbers(left.createdAt, right.createdAt) : compareAnxNotesCfi(left.location, right.location);
++    return safe.sortDirection === 'asc' ? order : -order;
++  });
++}
+--- annotation-completed/entry/src/main/ets/data/NotesListDataSource.ets
++++ notes-view-current/entry/src/main/ets/data/NotesListDataSource.ets
+@@ -0,0 +1,72 @@
++import { NotesListItem } from '../model/NotesViewModels';
++
++/** Stable List data source: create visible rows on demand and rebuild changed records. */
++export class NotesListDataSource implements IDataSource {
++  private items: NotesListItem[] = [];
++  private listeners: DataChangeListener[] = [];
++  private versions: Map<string, number> = new Map<string, number>();
++  private nextVersion: number = 0;
++
++  totalCount(): number {
++    return this.items.length;
++  }
++
++  getData(index: number): NotesListItem {
++    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) {
++      throw new Error('笔记列表位置无效');
++    }
++    return this.items[index];
++  }
++
++  dataKey(item: NotesListItem): string {
++    return item.key + ':' + (this.versions.get(item.key) ?? 0).toString();
++  }
++
++  registerDataChangeListener(listener: DataChangeListener): void {
++    if (!this.listeners.includes(listener)) this.listeners.push(listener);
++  }
++
++  unregisterDataChangeListener(listener: DataChangeListener): void {
++    const index: number = this.listeners.indexOf(listener);
++    if (index >= 0) this.listeners.splice(index, 1);
++  }
++
++  replace(items: NotesListItem[]): void {
++    const previous: Map<string, NotesListItem> = new Map<string, NotesListItem>();
++    for (const item of this.items) previous.set(item.key, item);
++    const versions: Map<string, number> = new Map<string, number>();
++    const next: NotesListItem[] = [];
++    for (const item of items) {
++      const before: NotesListItem | undefined = previous.get(item.key);
++      const version: number | undefined = this.versions.get(item.key);
++      if (before !== undefined && version !== undefined && this.sameContent(before, item)) {
++        versions.set(item.key, version);
++      } else {
++        this.nextVersion++;
++        versions.set(item.key, this.nextVersion);
++      }
++      next.push(this.snapshot(item));
++    }
++    this.items = next;
++    this.versions = versions;
++    // Same-key children are retained by onDataReloaded. Changed content gets a
++    // new key even when a source timestamp is unchanged, so stale row closures cannot persist.
++    const listeners: DataChangeListener[] = this.listeners.slice();
++    for (const listener of listeners) listener.onDataReloaded();
++  }
++
++  private sameContent(left: NotesListItem, right: NotesListItem): boolean {
++    return left.id === right.id && left.bookId === right.bookId && left.location === right.location &&
++      left.text === right.text && left.chapter === right.chapter && left.kind === right.kind &&
++      left.color === right.color && left.note === right.note && left.createdAt === right.createdAt &&
++      left.updatedAt === right.updatedAt && left.progress === right.progress;
++  }
++
++  private snapshot(item: NotesListItem): NotesListItem {
++    return {
++      key: item.key, id: item.id, bookId: item.bookId, location: item.location, text: item.text,
++      chapter: item.chapter, kind: item.kind, color: item.color, note: item.note,
++      createdAt: item.createdAt, updatedAt: item.updatedAt, progress: item.progress
++    };
++  }
++}
+--- annotation-completed/entry/src/main/ets/data/ReaderStore.ets
++++ notes-view-current/entry/src/main/ets/data/ReaderStore.ets
+@@ -7,6 +7,8 @@
+   ShelfSettings, ShelfGroup, ShelfBookGroup, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
+ } from '../model/ReaderModels';
+ import { ReaderAnnotation, ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
++import { NotesViewPreferences } from '../model/NotesViewModels';
++import { defaultNotesViewPreferences, normalizeNotesViewPreferences } from './NotesLibrary';
+ import { defaultShelfSettings, normalizeShelfSettings } from './ShelfLibrary';
+ import { boundedProgress, normalizeSettings } from './ReaderValidation';
+ import { prepareTxtImport } from '../workers/TxtImportWorker';
+@@ -920,6 +922,32 @@
+     });
+   }
+ 
++  /** Canonical global Anx list sort keys; transient type/color filters are never persisted. */
++  loadNotesViewPreferences(): Promise<NotesViewPreferences> {
++    return this.enqueue(async (): Promise<NotesViewPreferences> => {
++      const fallback: NotesViewPreferences = defaultNotesViewPreferences();
++      const store: preferences.Preferences = this.preferenceStore();
++      const field: preferences.ValueType = await store.get('notesViewSortField', fallback.sortField);
++      const direction: preferences.ValueType = await store.get('notesViewSortDirection', fallback.sortDirection);
++      const value: NotesViewPreferences = {
++        sortField: typeof field === 'string' ? field : fallback.sortField,
++        sortDirection: typeof direction === 'string' ? direction : fallback.sortDirection
++      };
++      return normalizeNotesViewPreferences(value);
++    });
++  }
++
++  saveNotesViewPreferences(value: NotesViewPreferences): Promise<void> {
++    // Normalize before queueing so later caller mutations cannot change the saved choice.
++    const safe: NotesViewPreferences = normalizeNotesViewPreferences(value);
++    return this.enqueue(async (): Promise<void> => {
++      const store: preferences.Preferences = this.preferenceStore();
++      await store.put('notesViewSortField', safe.sortField);
++      await store.put('notesViewSortDirection', safe.sortDirection);
++      await store.flush();
++    });
++  }
++
+   private normalizeAnnotation(value: ReaderAnnotation): ReaderAnnotation {
+     const id: string = value.id.trim();
+     const bookId: string = value.bookId.trim();
+--- annotation-completed/entry/src/main/ets/model/NotesViewModels.ets
++++ notes-view-current/entry/src/main/ets/model/NotesViewModels.ets
+@@ -0,0 +1,26 @@
++// NOTE-05 view state is separate from reading layout and transient filter state.
++export interface NotesViewPreferences {
++  sortField: string;
++  sortDirection: string;
++}
++
++export interface NotesFilters {
++  enabledTypeColors: string[];
++  showBookmarks: boolean;
++}
++
++/** IDs from the separate annotation/bookmark stores share a namespaced view key. */
++export interface NotesListItem {
++  key: string;
++  id: string;
++  bookId: string;
++  location: string;
++  text: string;
++  chapter: string;
++  kind: string;
++  color: string;
++  note: string;
++  createdAt: number;
++  updatedAt: number;
++  progress: number;
++}
+--- annotation-completed/entry/src/main/ets/pages/Index.ets
++++ notes-view-current/entry/src/main/ets/pages/Index.ets
+@@ -4,6 +4,9 @@
+ import { webview } from '@kit.ArkWeb';
+ import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, ShelfGroup, ShelfBookGroup, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
+ import { ReaderAnnotation, ANNOTATION_COLORS } from '../model/AnnotationModels';
++import { NotesViewPreferences, NotesFilters, NotesListItem } from '../model/NotesViewModels';
++import { defaultNotesViewPreferences, defaultNotesFilters, notesTypeColorKey, toggleNotesTypeColor, toggleNotesTypeColors, toggleNotesViewSort, deriveNotesList } from '../data/NotesLibrary';
++import { NotesListDataSource } from '../data/NotesListDataSource';
+ import { AnxNotesBookFingerprint, AnxNotesNote, AnxNotesPayload, matchAnxNotesFingerprint, parseAnxNotesJson, serializeAnxNotesJson } from '../data/NoteTransfer';
+ import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+@@ -170,6 +173,12 @@
+   @State private toc: ReaderTocItem[] = [];
+   @State private bookmarks: Bookmark[] = [];
+   @State private annotations: ReaderAnnotation[] = [];
++  @State private notesViewPreferences: NotesViewPreferences = defaultNotesViewPreferences();
++  @State private notesFilters: NotesFilters = defaultNotesFilters();
++  @State private notesList: NotesListItem[] = [];
++  private notesDataSource: NotesListDataSource = new NotesListDataSource();
++  @State private notesFilterOpen: boolean = false;
++  private notesSortSaveId: string = '';
+   @State private selectedReaderSelection: ReaderSelection | null = null;
+   @State private annotationKind: string = 'highlight';
+   @State private annotationColor: string = ANNOTATION_COLORS[0];
+@@ -235,6 +244,11 @@
+       await readerRuntime.init(this.context);
+       this.settings = await this.store.loadSettings();
+       this.shelfSettings = await this.store.loadShelfSettings();
++      try {
++        this.notesViewPreferences = await this.store.loadNotesViewPreferences();
++      } catch (error) {
++        this.showNotice('笔记排序偏好暂未载入：' + this.errorText(error));
++      }
+       await this.reloadBooks();
+     } catch (error) {
+       this.showNotice(this.errorText(error));
+@@ -738,6 +752,10 @@
+     this.annotationsLoading = false;
+     this.annotationsInitializing = false;
+     this.annotations = [];
++    this.notesList = [];
++    this.notesDataSource.replace([]);
++    this.notesFilters = defaultNotesFilters();
++    this.notesFilterOpen = false;
+     this.selectedReaderSelection = null;
+     this.editingAnnotation = null;
+     this.pendingAnnotationRemoval = null;
+@@ -753,7 +771,11 @@
+     try {
+       const items: ReaderAnnotation[] = await this.store.getAnnotations(book.id);
+       if (this.annotationLoadId !== loadId || !this.isReaderSession(book.id, sessionId)) return;
++      const bookmarks: Bookmark[] = await this.store.getBookmarks(book.id);
++      if (this.annotationLoadId !== loadId || !this.isReaderSession(book.id, sessionId)) return;
+       this.annotations = items;
++      this.bookmarks = bookmarks;
++      this.refreshNotesView();
+       for (let offset: number = 0; offset < items.length || offset === 0; offset += 100) {
+         if (this.annotationLoadId !== loadId || !this.isReaderSession(book.id, sessionId)) return;
+         const batch: ReaderAnnotation[] = items.slice(offset, offset + 100);
+@@ -795,6 +817,7 @@
+       this.annotationLoadId = '';
+       this.annotationsLoading = false;
+       this.annotations = [saved, ...this.annotations.filter((item: ReaderAnnotation): boolean => item.id !== saved.id)];
++      this.refreshNotesView();
+       await this.sendAccepted({ type: 'annotationSet', bookId: book.id, sessionId: sessionId, annotation: saved });
+       if (!this.isReaderSession(book.id, sessionId)) return;
+       this.finishSavedSelection(selection, saved);
+@@ -867,6 +890,7 @@
+       this.annotationLoadId = '';
+       this.annotationsLoading = false;
+       this.annotations = this.annotations.filter((item: ReaderAnnotation): boolean => item.id !== annotation.id);
++      this.refreshNotesView();
+       this.pendingAnnotationRemoval = null;
+       await this.sendAccepted({ type: 'annotationRemove', bookId: annotation.bookId, sessionId: sessionId,
+         annotationId: annotation.id });
+@@ -1503,8 +1527,81 @@
+     this.searchStatus = this.searchProgressLabel();
+   }
+ 
++  private refreshNotesView(): void {
++    const book: Book | null = this.activeBook;
++    this.notesList = book === null || this.route !== 'reader' || this.readerError.length > 0 ? [] :
++      deriveNotesList(this.annotations, this.bookmarks, book.id, this.notesFilters, this.notesViewPreferences);
++    this.notesDataSource.replace(this.notesList);
++  }
++
++  private async chooseNotesSort(field: string): Promise<void> {
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || !this.isReaderSession(book.id, sessionId) || (field !== 'cfi' && field !== 'createdTime')) return;
++    const preferences: NotesViewPreferences = toggleNotesViewSort(this.notesViewPreferences, field);
++    const saveId: string = util.generateRandomUUID(false);
++    this.notesSortSaveId = saveId;
++    this.notesViewPreferences = preferences;
++    this.refreshNotesView();
++    try {
++      await this.store.saveNotesViewPreferences(preferences);
++    } catch (error) {
++      if (this.notesSortSaveId === saveId && this.isReaderSession(book.id, sessionId)) {
++        this.showNotice('排序已调整，偏好保存失败：' + this.errorText(error));
++      }
++    }
++  }
++
++  private changeNotesColor(kind: string, color: string): void {
++    this.notesFilters = toggleNotesTypeColor(this.notesFilters, kind, color);
++    this.refreshNotesView();
++  }
++
++  private invertNotesType(kind: string): void {
++    this.notesFilters = toggleNotesTypeColors(this.notesFilters, kind);
++    this.refreshNotesView();
++  }
++
++  private showNotesBookmarks(show: boolean): void {
++    this.notesFilters = { enabledTypeColors: this.notesFilters.enabledTypeColors.slice(), showBookmarks: show };
++    this.refreshNotesView();
++  }
++
++  private resetNotesFilters(): void {
++    this.notesFilters = defaultNotesFilters();
++    this.refreshNotesView();
++  }
++
++  private annotationColorLabel(color: string): string {
++    switch (color.toLowerCase()) {
++      case '#66ccff': return '蓝色';
++      case '#ff0000': return '红色';
++      case '#00ff00': return '绿色';
++      case '#eb3bff': return '紫色';
++      case '#ffd700': return '黄色';
++      default: return '标记颜色';
++    }
++  }
++
++  private notesColorEnabled(kind: string, color: string): boolean {
++    return this.notesFilters.enabledTypeColors.includes(notesTypeColorKey(kind, color));
++  }
++
++  private editNotesItem(item: NotesListItem): void {
++    const annotation: ReaderAnnotation | undefined = this.annotations.find((value: ReaderAnnotation): boolean =>
++      item.kind !== 'bookmark' && value.id === item.id && value.bookId === item.bookId);
++    if (annotation !== undefined) this.editAnnotation(annotation);
++  }
++
++  private removeNotesItem(item: NotesListItem): void {
++    const annotation: ReaderAnnotation | undefined = this.annotations.find((value: ReaderAnnotation): boolean =>
++      item.kind !== 'bookmark' && value.id === item.id && value.bookId === item.bookId);
++    if (annotation !== undefined) this.requestRemoveAnnotation(annotation);
++  }
++
+   private async setReaderPanel(panel: string): Promise<void> {
+     const nextPanel: string = this.panel === panel ? '' : panel;
++    if (nextPanel !== 'notes') this.notesFilterOpen = false;
+     if (nextPanel !== 'search' && this.searchRunning) this.cancelSearch();
+     this.panel = nextPanel;
+     const book: Book | null = this.activeBook;
+@@ -1512,7 +1609,10 @@
+     if (book === null || this.notesImporting) return;
+     if (this.panel === 'bookmarks') {
+       const items: Bookmark[] = await this.store.getBookmarks(book.id);
+-      if (this.isReaderSession(book.id, sessionId)) this.bookmarks = items;
++      if (this.isReaderSession(book.id, sessionId)) {
++        this.bookmarks = items;
++        this.refreshNotesView();
++      }
+     }
+     if (this.panel === 'notes') {
+       try {
+@@ -1526,7 +1626,8 @@
+   private async toggleBookmark(): Promise<void> {
+     const original: Book | null = this.activeBook;
+     const sessionId: string = this.activeSessionId;
+-    if (original === null || !this.isReaderSession(original.id, sessionId)) return;
++    if (original === null || this.annotationsLoading || this.annotationsInitializing ||
++      !this.isReaderSession(original.id, sessionId)) return;
+     try {
+       if (!(await this.requestSnapshot(original, sessionId))) {
+         if (this.isReaderSession(original.id, sessionId)) {
+@@ -1541,6 +1642,7 @@
+       const items: Bookmark[] = await this.store.getBookmarks(book.id);
+       if (!this.isReaderSession(book.id, sessionId)) return;
+       this.bookmarks = items;
++      this.refreshNotesView();
+       this.panel = 'bookmarks';
+       this.getUIContext().getPromptAction().showToast({ message: '书签已保存', duration: 1800 });
+     } catch (error) {
+@@ -1587,12 +1689,16 @@
+   private async removeBookmark(bookmark: Bookmark): Promise<void> {
+     const book: Book | null = this.activeBook;
+     const sessionId: string = this.activeSessionId;
+-    if (book === null || bookmark.bookId !== book.id || !this.isReaderSession(book.id, sessionId)) return;
++    if (book === null || bookmark.bookId !== book.id || this.annotationsLoading || this.annotationsInitializing ||
++      !this.isReaderSession(book.id, sessionId)) return;
+     try {
+       await this.store.removeBookmark(bookmark.id);
+       if (!this.isReaderSession(book.id, sessionId)) return;
+       const items: Bookmark[] = await this.store.getBookmarks(book.id);
+-      if (this.isReaderSession(book.id, sessionId)) this.bookmarks = items;
++      if (this.isReaderSession(book.id, sessionId)) {
++        this.bookmarks = items;
++        this.refreshNotesView();
++      }
+     } catch (error) {
+       if (this.isReaderSession(book.id, sessionId)) this.showNotice('删除书签失败：' + this.errorText(error));
+     }
+@@ -1662,6 +1768,10 @@
+     }
+     if (this.pendingNotesImport !== null) {
+       this.cancelNotesImport();
++      return true;
++    }
++    if (this.route === 'reader' && this.panel === 'notes' && this.notesFilterOpen) {
++      this.notesFilterOpen = false;
+       return true;
+     }
+     if (this.panel.length > 0 && this.route === 'reader') {
+@@ -2145,6 +2255,7 @@
+           this.selectionPanel();
+         } else if (this.panel === 'notes') {
+           this.notesPanel();
++          if (this.notesFilterOpen) this.notesFiltersPanel();
+         }
+       }.width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
+       Row({ space: 9 }) {
+@@ -2312,50 +2423,130 @@
+       Row() {
+         Text('笔记').fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
+         Button('导入').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(13)
++          .enabled(!this.notesImporting && !this.annotationsLoading && !this.annotationsInitializing)
+           .onClick((): void => { void this.importAnxNotes(); });
+         Button('导出').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(13)
++          .enabled(!this.notesImporting && !this.annotationsLoading && !this.annotationsInitializing)
+           .onClick((): void => { void this.exportAnxNotes(); });
+         Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
+-          .onClick((): void => { this.panel = ''; });
++          .onClick((): void => { this.notesFilterOpen = false; this.panel = ''; });
+       }.width('100%');
+-      Text(this.annotationsLoading || this.annotationsInitializing ? '正在载入批注…' : '仅交换 Anx Notes v1 笔记（五色），非完整备份。每文件最多 10 MB；未核验 MD5 时须确认书名和作者。')
++      Row({ space: 8 }) {
++        Text('按' + (this.notesViewPreferences.sortField === 'cfi' ? '章节' : '创建时间') +
++          (this.notesViewPreferences.sortDirection === 'asc' ? ' ↑' : ' ↓'))
++          .fontSize(12).fontColor('#65776D').layoutWeight(1);
++        Button('筛选 · ' + this.notesList.length.toString()).fontSize(12).fontColor('#315D53')
++          .backgroundColor('#E5ECE4').borderRadius(12).onClick((): void => { this.notesFilterOpen = true; });
++      }.width('100%');
++      Text(this.annotationsLoading || this.annotationsInitializing ? '正在载入笔记…' :
++        '显示 ' + this.notesList.length.toString() + ' 条 · 导出包含整书批注，不受当前筛选影响')
+         .fontSize(11).fontColor('#87928A').width('100%');
+-      if (this.annotations.length === 0) {
++      if (this.notesList.length === 0) {
+         Column({ space: 8 }) {
+-          Text('还没有笔记').fontSize(16).fontColor('#65776D');
+-          Text('在正文中选择文字即可创建高亮或下划线。').fontSize(12).fontColor('#8A978F');
++          Text(this.annotations.length + this.bookmarks.length === 0 ? '还没有笔记' : '没有符合筛选条件的笔记')
++            .fontSize(15).fontColor('#65776D');
++          if (this.annotations.length + this.bookmarks.length === 0) {
++            Text('在正文中选择文字即可创建高亮或下划线。').fontSize(12).fontColor('#8A978F');
++          } else {
++            Button('重置筛选').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
++              .onClick((): void => { this.resetNotesFilters(); });
++          }
+         }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
+       } else {
+         List({ space: 6 }) {
+-          ForEach(this.annotations, (annotation: ReaderAnnotation) => {
++          LazyForEach(this.notesDataSource, (item: NotesListItem) => {
+             ListItem() {
+               Column({ space: 5 }) {
+                 Row() {
+-                  Text(annotation.kind === 'underline' ? '下划线' : '高亮').fontSize(11).fontColor(annotation.color)
+-                    .layoutWeight(1);
+-                  Text((annotation.progress * 100).toFixed(0) + '%').fontSize(11).fontColor('#8A978F');
++                  Text(item.kind === 'bookmark' ? '书签' : item.kind === 'underline' ? '下划线' : '高亮')
++                    .fontSize(11).fontColor(item.kind === 'bookmark' ? '#65776D' : item.color).layoutWeight(1);
++                  Text((item.progress * 100).toFixed(0) + '%').fontSize(11).fontColor('#8A978F');
+                 }.width('100%');
+-                Text(annotation.text).fontSize(13).fontColor('#34483E').maxLines(3)
++                Text(item.text || item.chapter || '阅读位置').fontSize(13).fontColor('#34483E').maxLines(3)
+                   .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+-                if (annotation.note.length > 0) {
+-                  Text('想法：' + annotation.note).fontSize(12).fontColor('#718078').maxLines(2)
++                if (item.note.length > 0) {
++                  Text('想法：' + item.note).fontSize(12).fontColor('#718078').maxLines(2)
+                     .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+                 }
++                Text(item.chapter).fontSize(11).fontColor('#87928A').maxLines(1)
++                  .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++                Text(new Date(item.createdAt).toLocaleString()).fontSize(10).fontColor('#87928A').width('100%');
+                 Row({ space: 8 }) {
+                   Button('跳转').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(10)
+-                    .onClick((): void => { void this.jumpTo(annotation.location); });
+-                  Button('编辑').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(10)
+-                    .enabled(!this.notesImporting).onClick((): void => { this.editAnnotation(annotation); });
+-                  Button('删除').fontSize(11).fontColor('#8A6255').backgroundColor('#F1ECE4').borderRadius(10)
+-                    .enabled(!this.notesImporting).onClick((): void => { this.requestRemoveAnnotation(annotation); });
++                    .onClick((): void => { void this.jumpTo(item.location); });
++                  if (item.kind !== 'bookmark') {
++                    Button('编辑').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(10)
++                      .enabled(!this.notesImporting && !this.annotationsLoading && !this.annotationsInitializing)
++                      .onClick((): void => { this.editNotesItem(item); });
++                    Button('删除').fontSize(11).fontColor('#8A6255').backgroundColor('#F1ECE4').borderRadius(10)
++                      .enabled(!this.notesImporting && !this.annotationsLoading && !this.annotationsInitializing)
++                      .onClick((): void => { this.removeNotesItem(item); });
++                  }
+                 }.width('100%');
+               }.width('100%').padding(11).backgroundColor('#F6F5EF').borderRadius(14);
+             }
+-          }, (annotation: ReaderAnnotation): string => annotation.id);
++          }, (item: NotesListItem): string => this.notesDataSource.dataKey(item));
+         }.width('100%').layoutWeight(1);
+       }
+     }.width('92%').height('78%').position({ x: '4%', y: '10%' }).padding(16)
+       .backgroundColor('#FFFEFA').borderRadius(22).shadow({ radius: 28, color: '#30000000', offsetY: 8 });
++  }
++
++  @Builder
++  private notesFilterColorRow(kind: string, label: string) {
++    Row({ space: 10 }) {
++      Button(label).fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++        .layoutWeight(1).onClick((): void => { this.invertNotesType(kind); });
++      ForEach(ANNOTATION_COLORS, (color: string) => {
++        Button(this.notesColorEnabled(kind, color) ? '✓' : '').fontSize(13).fontColor('#273A32')
++          .width(27).height(27).borderRadius(14).backgroundColor(color)
++          .opacity(this.notesColorEnabled(kind, color) ? 1 : 0.25)
++          .border({ width: this.notesColorEnabled(kind, color) ? 2 : 1, color: '#315D53' })
++          .accessibilityText(label + ' ' + this.annotationColorLabel(color) + (this.notesColorEnabled(kind, color) ? ' 已显示' : ' 已隐藏'))
++          .onClick((): void => { this.changeNotesColor(kind, color); });
++      }, (color: string): string => kind + color);
++    }.width('100%');
++  }
++
++  @Builder
++  private notesFiltersPanel() {
++    Column() {
++      Column({ space: 12 }) {
++        Row() {
++          Text('笔记筛选').fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++          Button('重置').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.resetNotesFilters(); });
++        }.width('100%');
++        Scroll() {
++          Column({ space: 16 }) {
++            Row({ space: 10 }) {
++              Text('排序').fontSize(13).fontColor('#65776D');
++              Button('时间' + (this.notesViewPreferences.sortField === 'createdTime' ?
++                (this.notesViewPreferences.sortDirection === 'asc' ? ' ↑' : ' ↓') : ''))
++                .fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++                .onClick((): void => { void this.chooseNotesSort('createdTime'); });
++              Button('章节' + (this.notesViewPreferences.sortField === 'cfi' ?
++                (this.notesViewPreferences.sortDirection === 'asc' ? ' ↑' : ' ↓') : ''))
++                .fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++                .onClick((): void => { void this.chooseNotesSort('cfi'); });
++            }.width('100%');
++            this.notesFilterColorRow('highlight', '高亮');
++            this.notesFilterColorRow('underline', '下划线');
++            Row() {
++              Text('显示书签').fontSize(14).fontColor('#34483E').layoutWeight(1);
++              Toggle({ type: ToggleType.Switch, isOn: this.notesFilters.showBookmarks }).selectedColor('#315D53')
++                .onChange((value: boolean): void => { this.showNotesBookmarks(value); });
++            }.width('100%');
++            Text('点击类型可反选整行颜色，筛选立即生效。').fontSize(12).fontColor('#87928A').width('100%');
++          }.width('100%').padding({ top: 8, bottom: 12 });
++        }.width('100%').layoutWeight(1);
++        Button('查看 ' + this.notesList.length.toString() + ' 条笔记').fontSize(14).fontColor('#FFFFFF')
++          .backgroundColor('#315D53').borderRadius(16).width('100%')
++          .onClick((): void => { this.notesFilterOpen = false; });
++      }.padding(18).width('94%').height('76%').backgroundColor('#FFFEFA').borderRadius(22)
++        .shadow({ radius: 28, color: '#30000000', offsetY: 8 });
++    }.width('100%').height('100%').justifyContent(FlexAlign.End).padding({ bottom: 10 })
++      .backgroundColor('#55000000').onClick((): void => {});
+   }
+   @Builder
+   private bookmarkPanel() {

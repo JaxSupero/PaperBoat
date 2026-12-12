@@ -1,0 +1,51 @@
+{
+  "baseline": "F:\\DSH\\.paperboat-build\\paperboat-8XUarw",
+  "baselineReceipt": "tests/annotation-final-20261211/build-workspace.json",
+  "scope": "Build input content difference from the completed annotation snapshot; no Git diff claim",
+  "files": [
+    {
+      "path": "entry/src/main/ets/data/NotesLibrary.ets",
+      "oldSha256": null,
+      "newSha256": "63ecee5350856b774c76f200897be535265222f59d5fa0ab2bc4322cfbfe5911"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesListDataSource.ets",
+      "oldSha256": null,
+      "newSha256": "a8b3c0474c4f5cdd071717ee9f02998a02396dac3e7d18bfa4de65ecda63e115"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderStore.ets",
+      "oldSha256": "6b6cde28a4cc4b5a0b0b59ac730a77c78ef0e18d6deb93f9a601ad084e010664",
+      "newSha256": "1cc5330fc6d57d69be4c3c53acb992af4c445cea28e593f43b2c0e8f5788f591"
+    },
+    {
+      "path": "entry/src/main/ets/model/NotesViewModels.ets",
+      "oldSha256": null,
+      "newSha256": "197d016f377714bd22b1f9446f27e72328fbd5569d4f3b0d611ce81c0e09c764"
+    },
+    {
+      "path": "entry/src/main/ets/pages/Index.ets",
+      "oldSha256": "00b1c7bea30f78187eed7e1dbd15bceecf9a8bd7468b415316279d2dffb99b7a",
+      "newSha256": "728d46087d5042e595effe511af9edbb7a3361563f9c75fbdc213dc98963399c"
+    }
+  ],
+  "testChangesByHash": [
+    {
+      "path": "tests/native-page.test.cjs",
+      "oldSha256": "c9eba92dba6cbd7d74fe4a82b24370d2cee68d703222e66a3bf07a6a4f7c9e2f",
+      "newSha256": "3c50513a34df79c39a29c2e137b882bd1f1c711a668a6f35d4dcbdc110e2f371"
+    },
+    {
+      "path": "tests/notes-library.test.cjs",
+      "oldSha256": null,
+      "newSha256": "4a2061eaeb9aa3460a5985367a5289cf9a8f3be83cedfc54ddfb9b4e036776ee"
+    },
+    {
+      "path": "tests/text-import.test.cjs",
+      "oldSha256": "59965b154da1b52f6168f74ea764aa91162b84a5575134e3ca61ad03257c04cd",
+      "newSha256": "4425b81e67e02e41d100f71e618634ab6fd25171b11cadf6f224f37220c894ef"
+    }
+  ],
+  "testChangesScope": "Hash comparison only; current changed test code reviewed separately",
+  "diffLines": 683
+}

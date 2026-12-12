@@ -1,0 +1,93 @@
+{
+  "verifiedAt": "2026-12-11T05:06:07.537Z",
+  "baseline": "Anx v1.15.0-beta.3 / ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "hostTests": 143,
+  "hostPassed": 143,
+  "statisticsTests": 14,
+  "statisticsPassed": 14,
+  "commands": "PASS",
+  "zipChecks": 9,
+  "browserChecks": 40,
+  "browserReceipt": "tests/annotation-browser-fixed-20261211/verification-receipt.json",
+  "browserRuntimeSourcesUnchanged": true,
+  "testedSourcesMatchCurrent": true,
+  "buildInputsMatchCurrent": true,
+  "buildExitCode": 0,
+  "buildPath": "F:\\DSH\\.paperboat-build\\paperboat-8XUarw",
+  "buildCompletedAt": "2026-12-11T05:00:17.633Z",
+  "buildTasksExecuted": 34,
+  "hap": {
+    "path": "deliverables/PaperBoat-notes-20261211-unsigned.hap",
+    "bytes": 1064720,
+    "sha256": "2c30fdff62a232af4c7d511fb2b82cbd052a460f723186d01636a6dbf7c23873",
+    "signed": false,
+    "verifiedReaderAssets": 20,
+    "verifiedBuildInputs": 49
+  },
+  "arkwebDeviceAcceptance": "not executed",
+  "originalAnxRoundtrip": "not executed",
+  "githubPublished": false,
+  "fullParityComplete": false,
+  "evidence": [
+    {
+      "path": "tests/annotation-final-20261211/host-runs.json",
+      "sha256": "bb70924847c59a2d4c474f61dc9766f7568d986f83ae9e10e6768d01a414b15e",
+      "bytes": 13483
+    },
+    {
+      "path": "tests/annotation-final-20261211/host-regression.log",
+      "sha256": "5427b340052889a4e0ef3d8029b68a717f9dd0fd3fc2cfb90c32915656ed00d6",
+      "bytes": 14666
+    },
+    {
+      "path": "tests/annotation-final-20261211/reading-stats-regression.log",
+      "sha256": "d880461abacb111884fd1dd1f848963b92fb6f979e66f1337378cb47b3e81def",
+      "bytes": 1920
+    },
+    {
+      "path": "tests/annotation-final-20261211/command-regression.log",
+      "sha256": "63e391e1f5f000c881b64d8256867972940996851a5bb316686852dbf655a3c8",
+      "bytes": 947
+    },
+    {
+      "path": "tests/annotation-final-20261211/zip-regression.log",
+      "sha256": "b6e58c97546f321560a646fa4d5bb2c7ad4187e8dee831b514094c80f322c043",
+      "bytes": 391
+    },
+    {
+      "path": "tests/annotation-final-20261211/build-final.log",
+      "sha256": "df62e18b49be3107696592912cc73e07d47eb5152d06f94add9012fc3f6ce43c",
+      "bytes": 16799
+    },
+    {
+      "path": "tests/annotation-final-20261211/build-workspace.json",
+      "sha256": "a6316158f8743b461a3e58d9bd799830c96d188cacfd43d3d299ac9db6da9c52",
+      "bytes": 8163
+    },
+    {
+      "path": "tests/annotation-final-20261211/hap-verification.json",
+      "sha256": "a950af9c59f1b46e74252d6efc3efe592b3523d38cdfb71e30ee016373629963",
+      "bytes": 698
+    },
+    {
+      "path": "tests/annotation-final-20261211/source-manifest.json",
+      "sha256": "57f511dafd20eacb292b2398b537bae144b86a890ac27bfc9883c8b6a6b00dc3",
+      "bytes": 7179
+    },
+    {
+      "path": "tests/annotation-final-20261211/brand-resources.json",
+      "sha256": "4733a9a34f280b90f79de60ade998d961fd46ad9e3df80ff585d49de79d9a436",
+      "bytes": 2030
+    },
+    {
+      "path": "tests/annotation-final-20261211/source-review.diff",
+      "sha256": "daa61ff5d574be5cbd77560dc1096d6009feb77a1bb753c881f3d2bc1a9427a6",
+      "bytes": 134733
+    },
+    {
+      "path": "tests/annotation-final-20261211/source-review.json",
+      "sha256": "2c273a821695880fac8792bf6089f5e67d2b863bbeb67390922e6a2870e9b4c0",
+      "bytes": 2894
+    }
+  ]
+}

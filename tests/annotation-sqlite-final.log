@@ -1,0 +1,34 @@
+START 2026-12-11T04:57:51.418Z
+NODE C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe v24.21.0
+ARGS ["--test","--test-isolation=none","tests/text-import.test.cjs"]
+✔ UTF-8 BOM, CRLF normalization and Chinese / English chapter recognition (16.5032ms)
+✔ GBK bytes, including a non-UTF8 sequence after a 64 KiB ASCII prefix (17.3641ms)
+✔ UTF-16 little / big endian BOM and conservative BOM-less inference (12.6268ms)
+✔ UTF-8 sequence split across byte reads and long unbroken paragraphs keep every character (141.8521ms)
+✔ segmenter normalizes CR/LF across calls and preserves headings across decoded chunks (0.4579ms)
+✔ rejects empty, whitespace-only, binary and unsupported UTF-32 text (13.2562ms)
+✔ real SQLite stores import, bookmarks, CFI progress and settings across a simulated restart (295.3913ms)
+✔ ReaderRuntime coalesces rapid and in-flight position updates and restores the latest CFI (224.1932ms)
+✔ failed imports leave no library row and unsupported files/settings are handled (195.405ms)
+✔ shelf preferences survive a restart independently of reading settings (212.5166ms)
+✔ shelf preference writes normalize unknown values and persist only recognized choices (279.944ms)
+✔ shelf preference reads normalize legacy or corrupt disk values on a fresh store (850.6063ms)
+✔ shelf groups persist across restart and deleting groups or books preserves unrelated reading data (364.6934ms)
+✔ group names normalize whitespace, reject invalid or duplicate names and bound the number of groups (1875.7995ms)
+✔ real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion (433.4378ms)
+✔ annotations v4 are isolated, idempotent, bounded, transactional and deleted with books (438.7973ms)
+✔ actual v2 schema gains group and annotation tables while keeping books, progress, bookmarks, statistics and legacy preferences (484.5514ms)
+✔ Anx annotation batch import preserves source dates and skips identical content including missing-date fallbacks (286.255ms)
+✔ Anx annotation import validates all items and SQLite rolls back an injected second-row failure (319.5946ms)
+✔ Anx batch import respects existing capacity atomically and duplicate imports do not use a slot (688.1217ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8039.0187
+
+END 2026-12-11T04:57:59.599Z
+RESULT {"exitCode":0,"signal":null}

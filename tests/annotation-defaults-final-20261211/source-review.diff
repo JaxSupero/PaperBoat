@@ -1,0 +1,639 @@
+--- notes-view-completed/entry/src/main/ets/data/AnnotationDefaults.ets
++++ annotation-defaults-current/entry/src/main/ets/data/AnnotationDefaults.ets
+@@ -0,0 +1,20 @@
++import { ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
++import { AnnotationPreferences } from '../model/AnnotationPreferences';
++
++// Fixed Anx Reader v1.15.0-beta.3 defaults; Harmony memory uses #lowercase color.
++export function defaultAnnotationPreferences(): AnnotationPreferences {
++  return { annotationType: 'highlight', annotationColor: '#66ccff', autoMarkSelection: false };
++}
++
++/** Normalize fields independently; malformed truthy values must never enable auto-marking. */
++export function normalizeAnnotationPreferences(value: AnnotationPreferences): AnnotationPreferences {
++  const fallback: AnnotationPreferences = defaultAnnotationPreferences();
++  if (value === null || typeof value !== 'object' || Array.isArray(value)) return fallback;
++  const color: string = typeof value.annotationColor === 'string' ?
++    '#' + value.annotationColor.trim().replace(/^#/, '').toLowerCase() : fallback.annotationColor;
++  return {
++    annotationType: ANNOTATION_KINDS.includes(value.annotationType) ? value.annotationType : fallback.annotationType,
++    annotationColor: ANNOTATION_COLORS.includes(color) ? color : fallback.annotationColor,
++    autoMarkSelection: value.autoMarkSelection === true
++  };
++}
+--- notes-view-completed/entry/src/main/ets/data/ReaderStore.ets
++++ annotation-defaults-current/entry/src/main/ets/data/ReaderStore.ets
+@@ -7,6 +7,8 @@
+   ShelfSettings, ShelfGroup, ShelfBookGroup, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
+ } from '../model/ReaderModels';
+ import { ReaderAnnotation, ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
++import { AnnotationPreferences } from '../model/AnnotationPreferences';
++import { defaultAnnotationPreferences, normalizeAnnotationPreferences } from './AnnotationDefaults';
+ import { NotesViewPreferences } from '../model/NotesViewModels';
+ import { defaultNotesViewPreferences, normalizeNotesViewPreferences } from './NotesLibrary';
+ import { defaultShelfSettings, normalizeShelfSettings } from './ShelfLibrary';
+@@ -948,6 +950,35 @@
+     });
+   }
+ 
++  /** Global NOTE-04 defaults keep the original Anx raw preference keys and value encodings. */
++  loadAnnotationPreferences(): Promise<AnnotationPreferences> {
++    return this.enqueue(async (): Promise<AnnotationPreferences> => {
++      const fallback: AnnotationPreferences = defaultAnnotationPreferences();
++      const store: preferences.Preferences = this.preferenceStore();
++      const kind: preferences.ValueType = await store.get('annotationType', fallback.annotationType);
++      const color: preferences.ValueType = await store.get('annotationColor', fallback.annotationColor.substring(1).toUpperCase());
++      const automatic: preferences.ValueType = await store.get('autoMarkSelection', fallback.autoMarkSelection);
++      const value: AnnotationPreferences = {
++        annotationType: typeof kind === 'string' ? kind : fallback.annotationType,
++        annotationColor: typeof color === 'string' ? color : fallback.annotationColor,
++        autoMarkSelection: automatic === true
++      };
++      return normalizeAnnotationPreferences(value);
++    });
++  }
++
++  saveAnnotationPreferences(value: AnnotationPreferences): Promise<void> {
++    // Snapshot before queueing; three canonical writes and flush stay in one serialized operation.
++    const safe: AnnotationPreferences = normalizeAnnotationPreferences(value);
++    return this.enqueue(async (): Promise<void> => {
++      const store: preferences.Preferences = this.preferenceStore();
++      await store.put('annotationType', safe.annotationType);
++      await store.put('annotationColor', safe.annotationColor.substring(1).toUpperCase());
++      await store.put('autoMarkSelection', safe.autoMarkSelection);
++      await store.flush();
++    });
++  }
++
+   private normalizeAnnotation(value: ReaderAnnotation): ReaderAnnotation {
+     const id: string = value.id.trim();
+     const bookId: string = value.bookId.trim();
+--- notes-view-completed/entry/src/main/ets/model/AnnotationPreferences.ets
++++ annotation-defaults-current/entry/src/main/ets/model/AnnotationPreferences.ets
+@@ -0,0 +1,6 @@
++// NOTE-04 defaults are global preferences, separate from a current annotation draft.
++export interface AnnotationPreferences {
++  annotationType: string;
++  annotationColor: string;
++  autoMarkSelection: boolean;
++}
+--- notes-view-completed/entry/src/main/ets/pages/Index.ets
++++ annotation-defaults-current/entry/src/main/ets/pages/Index.ets
+@@ -7,6 +7,8 @@
+ import { NotesViewPreferences, NotesFilters, NotesListItem } from '../model/NotesViewModels';
+ import { defaultNotesViewPreferences, defaultNotesFilters, notesTypeColorKey, toggleNotesTypeColor, toggleNotesTypeColors, toggleNotesViewSort, deriveNotesList } from '../data/NotesLibrary';
+ import { NotesListDataSource } from '../data/NotesListDataSource';
++import { AnnotationPreferences } from '../model/AnnotationPreferences';
++import { defaultAnnotationPreferences, normalizeAnnotationPreferences } from '../data/AnnotationDefaults';
+ import { AnxNotesBookFingerprint, AnxNotesNote, AnxNotesPayload, matchAnxNotesFingerprint, parseAnxNotesJson, serializeAnxNotesJson } from '../data/NoteTransfer';
+ import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+@@ -180,6 +182,14 @@
+   @State private notesFilterOpen: boolean = false;
+   private notesSortSaveId: string = '';
+   @State private selectedReaderSelection: ReaderSelection | null = null;
++  @State private annotationPreferences: AnnotationPreferences = defaultAnnotationPreferences();
++  @State private annotationThoughtOpen: boolean = false;
++  @State private annotationListEditing: boolean = false;
++  @State private annotationsReady: boolean = false;
++  @State private readerOtherOpen: boolean = false;
++  @State private settingsSection: string = 'main';
++  private annotationPreferencesSaveId: string = '';
++  private pendingAutoSelectionId: string = '';
+   @State private annotationKind: string = 'highlight';
+   @State private annotationColor: string = ANNOTATION_COLORS[0];
+   @State private annotationNote: string = '';
+@@ -249,6 +259,11 @@
+       } catch (error) {
+         this.showNotice('笔记排序偏好暂未载入：' + this.errorText(error));
+       }
++      try {
++        this.annotationPreferences = await this.store.loadAnnotationPreferences();
++      } catch (error) {
++        this.showNotice('批注默认偏好暂未载入：' + this.errorText(error));
++      }
+       await this.reloadBooks();
+     } catch (error) {
+       this.showNotice(this.errorText(error));
+@@ -748,6 +763,11 @@
+     this.annotationOperationId = '';
+     this.annotationLoadId = '';
+     this.notesPickerId = '';
++    this.pendingAutoSelectionId = '';
++    this.annotationsReady = false;
++    this.annotationThoughtOpen = false;
++    this.annotationListEditing = false;
++    this.readerOtherOpen = false;
+     this.notesImporting = false;
+     this.annotationsLoading = false;
+     this.annotationsInitializing = false;
+@@ -774,6 +794,7 @@
+       const bookmarks: Bookmark[] = await this.store.getBookmarks(book.id);
+       if (this.annotationLoadId !== loadId || !this.isReaderSession(book.id, sessionId)) return;
+       this.annotations = items;
++      this.annotationsReady = true;
+       this.bookmarks = bookmarks;
+       this.refreshNotesView();
+       for (let offset: number = 0; offset < items.length || offset === 0; offset += 100) {
+@@ -785,17 +806,130 @@
+     } finally {
+       if (this.annotationLoadId === loadId && this.isReaderSession(book.id, sessionId)) {
+         this.annotationsLoading = false;
+-      }
+-    }
+-  }
+-
+-  private async saveCurrentSelection(): Promise<void> {
++        await this.flushPendingAutoMark();
++      }
++    }
++  }
++
++  private async persistAnnotationPreferences(value: AnnotationPreferences): Promise<void> {
++    const preferences: AnnotationPreferences = normalizeAnnotationPreferences(value);
++    const saveId: string = util.generateRandomUUID(false);
++    const route: string = this.route;
++    const bookId: string = this.activeBook?.id ?? '';
++    const sessionId: string = this.activeSessionId;
++    this.annotationPreferencesSaveId = saveId;
++    this.annotationPreferences = preferences;
++    try {
++      await this.store.saveAnnotationPreferences(preferences);
++    } catch (error) {
++      if (this.annotationPreferencesSaveId === saveId && this.route === route &&
++        (route !== 'reader' || this.isReaderSession(bookId, sessionId))) {
++        this.showNotice('本次选择已生效，批注默认偏好保存失败：' + this.errorText(error));
++      }
++    }
++  }
++
++  private async setAutoMarkSelection(enabled: boolean): Promise<void> {
++    const current: AnnotationPreferences = this.annotationPreferences;
++    await this.persistAnnotationPreferences({ annotationType: current.annotationType,
++      annotationColor: current.annotationColor, autoMarkSelection: enabled });
++  }
++
++  private openAnnotationSettings(section: string): void {
++    if (this.route !== 'settings') return;
++    if ((this.settingsSection === 'main' && section === 'more') ||
++      (this.settingsSection === 'more' && section === 'reading') ||
++      (this.settingsSection === 'reading' && section === 'other')) this.settingsSection = section;
++  }
++
++  private backAnnotationSettings(): void {
++    if (this.settingsSection === 'other') this.settingsSection = 'reading';
++    else if (this.settingsSection === 'reading') this.settingsSection = 'more';
++    else this.settingsSection = 'main';
++  }
++
++  private openReaderOtherSettings(): void {
++    if (this.route === 'reader' && this.panel === 'settings') this.readerOtherOpen = true;
++  }
++
++  private annotationActionReady(): boolean {
++    return this.activeBook !== null && this.selectedReaderSelection !== null && this.panel === 'selection' &&
++      this.annotationsReady && !this.annotationsLoading && !this.annotationsInitializing && !this.notesImporting &&
++      this.isReaderSession(this.activeBook.id, this.activeSessionId);
++  }
++
++  private async chooseAnnotationKind(kind: string): Promise<void> {
++    if (!this.annotationActionReady() || (kind !== 'highlight' && kind !== 'underline')) return;
++    this.annotationKind = kind;
++    if (this.annotationListEditing) return;
++    const current: AnnotationPreferences = this.annotationPreferences;
++    // The original starts its preference write without awaiting it. Catch that
++    // failure independently; an unsuccessful preference write must not discard the annotation.
++    const preferenceWrite: Promise<void> = this.persistAnnotationPreferences({ annotationType: kind,
++      annotationColor: current.annotationColor, autoMarkSelection: current.autoMarkSelection });
++    await this.saveCurrentSelection(true, false);
++    await preferenceWrite;
++  }
++
++  private async chooseAnnotationColor(color: string): Promise<void> {
++    const normalized: string = color.toLowerCase();
++    if (!this.annotationActionReady() || !ANNOTATION_COLORS.includes(normalized)) return;
++    this.annotationColor = normalized;
++    if (this.annotationListEditing) return;
++    const current: AnnotationPreferences = this.annotationPreferences;
++    const preferenceWrite: Promise<void> = this.persistAnnotationPreferences({ annotationType: current.annotationType,
++      annotationColor: normalized, autoMarkSelection: current.autoMarkSelection });
++    await this.saveCurrentSelection(false, false);
++    await preferenceWrite;
++  }
++
++  private async beginAnnotationThought(): Promise<void> {
++    if (!this.annotationActionReady()) return;
++    if (this.annotationListEditing) {
++      this.annotationThoughtOpen = true;
++      return;
++    }
++    const selectionId: string = this.selectedReaderSelection?.selectionId ?? '';
++    const bookId: string = this.activeBook?.id ?? '';
++    const sessionId: string = this.activeSessionId;
++    const current: AnnotationPreferences = this.annotationPreferences;
++    const preferenceWrite: Promise<void> = this.persistAnnotationPreferences({ annotationType: current.annotationType,
++      annotationColor: this.annotationColor, autoMarkSelection: current.autoMarkSelection });
++    const saved: ReaderAnnotation | null = await this.saveCurrentSelection(true, false);
++    await preferenceWrite;
++    if (saved !== null && this.isReaderSession(bookId, sessionId) && this.panel === 'selection' &&
++      this.selectedReaderSelection?.selectionId === selectionId) this.annotationThoughtOpen = true;
++  }
++
++  private async flushPendingAutoMark(): Promise<void> {
++    const selectionId: string = this.pendingAutoSelectionId;
++    if (selectionId.length === 0) return;
++    if (!this.annotationPreferences.autoMarkSelection || this.panel !== 'selection' ||
++      this.selectedReaderSelection?.selectionId !== selectionId || this.annotationListEditing || this.editingAnnotation !== null) {
++      this.pendingAutoSelectionId = '';
++      return;
++    }
++    if (!this.annotationActionReady()) return;
++    this.pendingAutoSelectionId = '';
++    await this.saveCurrentSelection(true, false);
++  }
++
++  private annotationAtSelection(bookId: string, location: string): ReaderAnnotation | null {
++    let latest: ReaderAnnotation | null = null;
++    for (const item of this.annotations) {
++      if (item.bookId === bookId && item.location === location && (latest === null || item.updatedAt > latest.updatedAt)) latest = item;
++    }
++    return latest;
++  }
++
++  private async saveCurrentSelection(keepMenu: boolean = false, announce: boolean = true): Promise<ReaderAnnotation | null> {
+     const book: Book | null = this.activeBook;
+     const selection: ReaderSelection | null = this.selectedReaderSelection;
+     const sessionId: string = this.activeSessionId;
+-    const editing: ReaderAnnotation | null = this.editingAnnotation;
+-    if (book === null || selection === null || this.notesImporting || this.annotationsLoading || this.annotationsInitializing ||
+-      !this.isReaderSession(book.id, sessionId)) return;
++    const editing: ReaderAnnotation | null = this.editingAnnotation ??
++      this.annotationAtSelection(book?.id ?? '', selection?.location ?? '');
++    if (book === null || selection === null || !this.annotationsReady || this.notesImporting || this.annotationsLoading || this.annotationsInitializing ||
++      !this.isReaderSession(book.id, sessionId)) return null;
+     const operationId: string = util.generateRandomUUID(false);
+     this.annotationOperationId = operationId;
+     this.notesImporting = true;
+@@ -805,39 +939,52 @@
+       const now: number = Date.now();
+       const annotation: ReaderAnnotation = {
+         id: editing === null ? util.generateRandomUUID(false) : editing.id, bookId: book.id,
+-        location: selection.location, text: selection.text, chapter: selection.chapter,
++        location: editing === null ? selection.location : editing.location,
++        text: editing === null ? selection.text : editing.text, chapter: editing === null ? selection.chapter : editing.chapter,
+         kind: this.annotationKind === 'underline' ? 'underline' : 'highlight',
+-        color: this.annotationColor.toLowerCase(), note: this.annotationNote.substring(0, 10000),
+-        createdAt: editing === null ? now : editing.createdAt, updatedAt: now, progress: selection.progress
++        color: this.annotationColor.toLowerCase(),
++        note: !this.annotationThoughtOpen && !this.annotationListEditing && this.annotationNote.length === 0 && editing !== null ?
++          editing.note : this.annotationNote.substring(0, 10000),
++        createdAt: editing === null ? now : editing.createdAt, updatedAt: now,
++        progress: editing === null ? selection.progress : editing.progress
+       };
+       const saved: ReaderAnnotation = await this.store.saveAnnotation(annotation);
+       savedAnnotation = saved;
+       persisted = true;
+-      if (!this.isReaderSession(book.id, sessionId)) return;
++      if (!this.isReaderSession(book.id, sessionId)) return saved;
+       this.annotationLoadId = '';
+       this.annotationsLoading = false;
+       this.annotations = [saved, ...this.annotations.filter((item: ReaderAnnotation): boolean => item.id !== saved.id)];
+       this.refreshNotesView();
+       await this.sendAccepted({ type: 'annotationSet', bookId: book.id, sessionId: sessionId, annotation: saved });
+-      if (!this.isReaderSession(book.id, sessionId)) return;
+-      this.finishSavedSelection(selection, saved);
+-      this.getUIContext().getPromptAction().showToast({ message: saved.note.length > 0 ? '批注和想法已保存' : '批注已保存', duration: 1800 });
++      if (!this.isReaderSession(book.id, sessionId)) return saved;
++      const ownsSelection: boolean = this.panel === 'selection' && this.selectedReaderSelection?.selectionId === selection.selectionId;
++      this.finishSavedSelection(selection, saved, keepMenu);
++      if (announce && ownsSelection) this.getUIContext().getPromptAction().showToast({ message: saved.note.length > 0 ? '批注和想法已保存' : '批注已保存', duration: 1800 });
++      return saved;
+     } catch (error) {
+       if (this.isReaderSession(book.id, sessionId)) {
+-        if (savedAnnotation !== null) this.finishSavedSelection(selection, savedAnnotation);
+-        this.showNotice((persisted ? '批注已保存，正文标记暂未同步，请重开本书恢复：' : '批注保存失败：') + this.errorText(error));
+-      }
++        const ownsSelection: boolean = this.panel === 'selection' && this.selectedReaderSelection?.selectionId === selection.selectionId;
++        if (savedAnnotation !== null) this.finishSavedSelection(selection, savedAnnotation, keepMenu);
++        if (ownsSelection) this.showNotice((persisted ? '批注已保存，正文标记暂未同步，请重开本书恢复：' : '批注保存失败：') + this.errorText(error));
++      }
++      return savedAnnotation;
+     } finally {
+       if (this.annotationOperationId === operationId) {
+         this.annotationOperationId = '';
+         this.notesImporting = false;
+-      }
+-    }
+-  }
+-
+-  private finishSavedSelection(selection: ReaderSelection, saved: ReaderAnnotation): void {
++        void this.flushPendingAutoMark();
++      }
++    }
++  }
++
++  private finishSavedSelection(selection: ReaderSelection, saved: ReaderAnnotation, keepMenu: boolean): void {
+     if (this.selectedReaderSelection?.selectionId !== selection.selectionId) return;
+-    if (this.annotationNote === saved.note && this.annotationKind === saved.kind &&
++    if (!this.annotationThoughtOpen && this.annotationNote.length === 0 && saved.note.length > 0) {
++      this.annotationNote = saved.note;
++      if (keepMenu) this.annotationThoughtOpen = true;
++    }
++    if (!keepMenu && this.annotationNote === saved.note && this.annotationKind === saved.kind &&
+       this.annotationColor.toLowerCase() === saved.color) {
+       this.clearSelectionPanel();
+     } else {
+@@ -848,15 +995,23 @@
+   private clearSelectionPanel(): void {
+     this.selectedReaderSelection = null;
+     this.editingAnnotation = null;
++    this.annotationThoughtOpen = false;
++    this.annotationListEditing = false;
++    this.pendingAutoSelectionId = '';
+     this.annotationNote = '';
+     if (this.panel === 'selection') this.panel = '';
+     void this.sendCommand({ type: 'clearSelection' }).catch((): void => {});
+-  }
+-
+-  private editAnnotation(annotation: ReaderAnnotation): void {
++    try { this.webController.requestFocus(); } catch (_) {}
++  }
++
++  private editAnnotation(annotation: ReaderAnnotation, fromList: boolean = false): void {
+     if (!this.isReaderSession(annotation.bookId, this.activeSessionId) || this.notesImporting ||
+       this.annotationsLoading || this.annotationsInitializing) return;
++    this.annotationPreferencesSaveId = '';
+     this.editingAnnotation = annotation;
++    this.pendingAutoSelectionId = '';
++    this.annotationListEditing = fromList;
++    this.annotationThoughtOpen = fromList || annotation.note.length > 0;
+     this.selectedReaderSelection = {
+       selectionId: 'annotation-' + annotation.id, location: annotation.location, text: annotation.text,
+       chapter: annotation.chapter, progress: annotation.progress,
+@@ -890,6 +1045,7 @@
+       this.annotationLoadId = '';
+       this.annotationsLoading = false;
+       this.annotations = this.annotations.filter((item: ReaderAnnotation): boolean => item.id !== annotation.id);
++      if (this.editingAnnotation?.id === annotation.id) this.clearSelectionPanel();
+       this.refreshNotesView();
+       this.pendingAnnotationRemoval = null;
+       await this.sendAccepted({ type: 'annotationRemove', bookId: annotation.bookId, sessionId: sessionId,
+@@ -1057,11 +1213,18 @@
+         return;
+       }
+       const selection: ReaderSelection | null = this.selectionFromEvent(event);
+-      if (selection !== null) {
++      if (selection !== null && selection.selectionId !== this.selectedReaderSelection?.selectionId) {
++        this.annotationPreferencesSaveId = '';
+         this.editingAnnotation = null;
++        this.annotationListEditing = false;
++        this.annotationThoughtOpen = false;
+         this.selectedReaderSelection = selection;
++        this.annotationKind = this.annotationPreferences.annotationType;
++        this.annotationColor = this.annotationPreferences.annotationColor;
+         this.annotationNote = '';
++        this.pendingAutoSelectionId = this.annotationPreferences.autoMarkSelection ? selection.selectionId : '';
+         this.panel = 'selection';
++        await this.flushPendingAutoMark();
+       }
+       return;
+     }
+@@ -1138,7 +1301,10 @@
+           if (this.isReaderSession(book.id, sessionId)) this.showNotice('批注暂未恢复：' + this.errorText(error));
+         }
+       } finally {
+-        if (this.isReaderSession(book.id, sessionId)) this.annotationsInitializing = false;
++        if (this.isReaderSession(book.id, sessionId)) {
++          this.annotationsInitializing = false;
++          await this.flushPendingAutoMark();
++        }
+       }
+     } else if (event.type === 'error') {
+       const message: string = event.message ?? '阅读引擎发生错误';
+@@ -1590,7 +1756,7 @@
+   private editNotesItem(item: NotesListItem): void {
+     const annotation: ReaderAnnotation | undefined = this.annotations.find((value: ReaderAnnotation): boolean =>
+       item.kind !== 'bookmark' && value.id === item.id && value.bookId === item.bookId);
+-    if (annotation !== undefined) this.editAnnotation(annotation);
++    if (annotation !== undefined) this.editAnnotation(annotation, true);
+   }
+ 
+   private removeNotesItem(item: NotesListItem): void {
+@@ -1602,6 +1768,8 @@
+   private async setReaderPanel(panel: string): Promise<void> {
+     const nextPanel: string = this.panel === panel ? '' : panel;
+     if (nextPanel !== 'notes') this.notesFilterOpen = false;
++    if (nextPanel !== 'settings') this.readerOtherOpen = false;
++    if (nextPanel !== 'selection') this.pendingAutoSelectionId = '';
+     if (nextPanel !== 'search' && this.searchRunning) this.cancelSearch();
+     this.panel = nextPanel;
+     const book: Book | null = this.activeBook;
+@@ -1770,6 +1938,10 @@
+       this.cancelNotesImport();
+       return true;
+     }
++    if (this.route === 'reader' && this.readerOtherOpen) {
++      this.readerOtherOpen = false;
++      return true;
++    }
+     if (this.route === 'reader' && this.panel === 'notes' && this.notesFilterOpen) {
+       this.notesFilterOpen = false;
+       return true;
+@@ -1786,6 +1958,10 @@
+     }
+     if (this.route === 'reader') {
+       void this.closeReader();
++      return true;
++    }
++    if (this.route === 'settings' && this.settingsSection !== 'main') {
++      this.backAnnotationSettings();
+       return true;
+     }
+     if (this.route !== 'shelf') {
+@@ -2249,6 +2425,7 @@
+           this.bookmarkPanel();
+         } else if (this.panel === 'settings') {
+           this.readerSettingsPanel();
++          if (this.readerOtherOpen) this.readerOtherSettingsPanel();
+         } else if (this.panel === 'search') {
+           this.searchPanel();
+         } else if (this.panel === 'selection') {
+@@ -2378,42 +2555,62 @@
+   @Builder
+   private selectionPanel() {
+     if (this.selectedReaderSelection !== null) {
+-      Column({ space: 8 }) {
++      Column({ space: 10 }) {
+         Row() {
+-          Text(this.editingAnnotation === null ? '选中文本' : '编辑批注和想法').fontSize(16).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++          Text(this.annotationListEditing ? '编辑笔记' : this.editingAnnotation === null ? '选中文本' : '批注和想法')
++            .fontSize(16).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
+           Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
+-            .onClick((): void => { this.clearSelectionPanel(); });
++            .accessibilityText('关闭选文菜单').onClick((): void => { this.clearSelectionPanel(); });
+         }.width('100%');
+-        Text(this.selectedReaderSelection.text).fontSize(13).fontColor('#4F6258').maxLines(4)
+-          .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+-        Row({ space: 7 }) {
+-          Button(this.annotationKind === 'highlight' ? '高亮 ✓' : '高亮').fontSize(12)
+-            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+-            .onClick((): void => { this.annotationKind = 'highlight'; });
+-          Button(this.annotationKind === 'underline' ? '下划线 ✓' : '下划线').fontSize(12)
+-            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+-            .onClick((): void => { this.annotationKind = 'underline'; });
+-          Text('颜色').fontSize(12).fontColor('#738278');
+-          ForEach(ANNOTATION_COLORS, (color: string) => {
+-            Button('').width(24).height(24).borderRadius(12).backgroundColor(color)
+-              .border({ width: this.annotationColor === color ? 3 : 1, color: '#315D53' })
+-              .onClick((): void => { this.annotationColor = color; });
+-          }, (color: string): string => color);
++        Scroll() {
++          Column({ space: 10 }) {
++            Text(this.selectedReaderSelection.text).fontSize(13).fontColor('#4F6258').maxLines(4)
++              .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++            Row({ space: 10 }) {
++              Button(this.annotationKind === 'highlight' ? '高亮 ✓' : '高亮').fontSize(13)
++                .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++                .enabled(this.annotationActionReady()).onClick((): void => { void this.chooseAnnotationKind('highlight'); });
++              Button(this.annotationKind === 'underline' ? '下划线 ✓' : '下划线').fontSize(13)
++                .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++                .enabled(this.annotationActionReady()).onClick((): void => { void this.chooseAnnotationKind('underline'); });
++            }.width('100%');
++            Row({ space: 18 }) {
++              ForEach(ANNOTATION_COLORS, (color: string) => {
++                Button(this.annotationColor === color ? '✓' : '').fontColor('#273A32').width(32).height(32)
++                  .borderRadius(16).backgroundColor(color).border({ width: this.annotationColor === color ? 3 : 1, color: '#315D53' })
++                  .accessibilityText(this.annotationColorLabel(color) + (this.annotationColor === color ? ' 已选择' : ''))
++                  .enabled(this.annotationActionReady()).onClick((): void => { void this.chooseAnnotationColor(color); });
++              }, (color: string): string => color);
++            }.width('100%').justifyContent(FlexAlign.Center);
++            if (this.annotationThoughtOpen) {
++              TextArea({ placeholder: '写下你的想法', text: this.annotationNote }).fontSize(14).height(100)
++                .backgroundColor('#F2F3ED').borderRadius(12)
++                .onChange((value: string): void => { this.annotationNote = value.substring(0, 10000); });
++            }
++            if (!this.annotationsReady) Text('批注尚未恢复，请打开笔记页重试后再保存。').fontSize(12).fontColor('#946750');
++          }.width('100%');
++        }.width('100%').layoutWeight(1);
++        Row({ space: 8 }) {
++          if (!this.annotationThoughtOpen) {
++            Button('写想法').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(13)
++              .layoutWeight(1).enabled(this.annotationActionReady()).onClick((): void => { void this.beginAnnotationThought(); });
++          }
++          if (this.editingAnnotation !== null) {
++            Button('删除').fontSize(12).fontColor('#946750').backgroundColor('#F1ECE4').borderRadius(13)
++              .layoutWeight(1).enabled(this.annotationActionReady()).onClick((): void => {
++                if (this.editingAnnotation !== null) this.requestRemoveAnnotation(this.editingAnnotation);
++              });
++          }
++          if (this.annotationThoughtOpen || this.annotationListEditing) {
++            Button(this.notesImporting ? '保存中…' : '保存想法').fontSize(12).fontColor('#FFFFFF').backgroundColor('#315D53')
++              .borderRadius(13).layoutWeight(1).enabled(this.annotationActionReady())
++              .onClick((): void => { void this.saveCurrentSelection(); });
++          }
++          Button('关闭').fontSize(12).fontColor('#52645A').backgroundColor('#E8ECE5').borderRadius(13)
++            .layoutWeight(1).onClick((): void => { this.clearSelectionPanel(); });
+         }.width('100%');
+-        TextInput({ placeholder: '添加想法（可选）', text: this.annotationNote })
+-          .fontSize(13).backgroundColor('#F2F3ED').borderRadius(12)
+-          .onChange((value: string): void => { this.annotationNote = value.substring(0, 10000); });
+-        Row({ space: 10 }) {
+-          Button('取消').fontSize(12).fontColor('#52645A').backgroundColor('#E8ECE5').borderRadius(13)
+-            .layoutWeight(1).onClick((): void => { this.clearSelectionPanel(); });
+-          Button(this.notesImporting ? '保存中…' : '保存批注').fontSize(12).fontColor('#FFFFFF')
+-            .backgroundColor('#315D53').borderRadius(13).layoutWeight(1)
+-            .enabled(!this.notesImporting && !this.annotationsLoading && !this.annotationsInitializing)
+-            .onClick((): void => { void this.saveCurrentSelection(); });
+-        }.width('100%');
+-      }.width('92%').padding(16).backgroundColor('#FFFEFA').borderRadius(20)
+-        .shadow({ radius: 24, color: '#30000000', offsetY: 8 })
+-        .position({ x: '4%', y: '56%' });
++      }.width('92%').height(this.annotationThoughtOpen ? '66%' : '49%').padding(16).backgroundColor('#FFFEFA').borderRadius(20)
++        .shadow({ radius: 24, color: '#30000000', offsetY: 8 }).position({ x: '4%', y: '22%' });
+     }
+   }
+ 
+@@ -2591,6 +2788,8 @@
+     Column({ space: 14 }) {
+       Row() {
+         Text('阅读设置').fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++        Button('⚙').fontSize(20).fontColor('#315D53').backgroundColor('#00000000').accessibilityText('其他')
++          .onClick((): void => { this.openReaderOtherSettings(); });
+         Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
+           .onClick((): void => { this.panel = ''; });
+       }.width('100%');
+@@ -2627,7 +2826,65 @@
+   }
+ 
+   @Builder
++  private annotationOtherSettingsContent() {
++    Column({ space: 12 }) {
++      Row({ space: 12 }) {
++        Text('选中即标注').fontSize(16).fontColor('#2D4238').layoutWeight(1);
++        Toggle({ type: ToggleType.Switch, isOn: this.annotationPreferences.autoMarkSelection }).selectedColor('#315D53')
++          .onChange((enabled: boolean): void => { void this.setAutoMarkSelection(enabled); });
++      }.width('100%');
++      Text('开启后选择一段文本直接按上次的样式划线').fontSize(13).lineHeight(22).fontColor('#76847B').width('100%');
++    }.width('100%').alignItems(HorizontalAlign.Start);
++  }
++
++  @Builder
++  private readerOtherSettingsPanel() {
++    Stack({ alignContent: Alignment.Center }) {
++      Column().width('100%').height('100%').backgroundColor('#55000000')
++        .onClick((): void => { this.readerOtherOpen = false; });
++      Column({ space: 16 }) {
++        Row() {
++          Text('其他').fontSize(20).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++          Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
++            .accessibilityText('关闭其他设置').onClick((): void => { this.readerOtherOpen = false; });
++        }.width('100%');
++        Scroll() { this.annotationOtherSettingsContent(); }.width('100%').layoutWeight(1);
++      }.width('92%').height('54%').padding(20).backgroundColor('#FFFEFA').borderRadius(22)
++        .shadow({ radius: 28, color: '#30000000', offsetY: 8 });
++    }.width('100%').height('100%');
++  }
++
++  @Builder
+   private settingsPage() {
++    if (this.settingsSection === 'main') {
++      this.baseSettingsPage();
++    } else {
++      Column({ space: 18 }) {
++        Row() {
++          Button('‹').fontSize(27).fontColor('#273A32').backgroundColor('#00000000')
++            .onClick((): void => { this.backAnnotationSettings(); });
++          Text(this.settingsSection === 'more' ? '更多设置' : this.settingsSection === 'reading' ? '阅读' : '其他')
++            .fontSize(24).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++        }.width('100%');
++        Scroll() {
++          Column({ space: 18 }) {
++            if (this.settingsSection === 'more') {
++              Button('阅读').fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14).width('100%')
++                .onClick((): void => { this.openAnnotationSettings('reading'); });
++            } else if (this.settingsSection === 'reading') {
++              Button('其他').fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14).width('100%')
++                .onClick((): void => { this.openAnnotationSettings('other'); });
++            } else {
++              this.annotationOtherSettingsContent();
++            }
++          }.width('100%').padding(20).backgroundColor('#FFFEFA').borderRadius(20);
++        }.width('100%').layoutWeight(1);
++      }.width('100%').layoutWeight(1).padding(18).backgroundColor('#F6F4ED');
++    }
++  }
++
++  @Builder
++  private baseSettingsPage() {
+     Column() {
+       Row() {
+         Button('‹').fontSize(27).fontColor('#273A32').backgroundColor('#00000000')
+@@ -2701,6 +2958,8 @@
+             .width('100%').onClick((): void => { this.toggleFlow(); });
+         }.alignItems(HorizontalAlign.Start).width('100%');
+         Column({ space: 8 }) {
++          Button('更多设置').fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14).width('100%')
++            .onClick((): void => { this.openAnnotationSettings('more'); });
+           Text('本机离线存储').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#2D4238');
+           Text('导入的原书、阅读进度、目录和书签都保存在应用私有目录及本地数据库中。').fontSize(13)
+             .lineHeight(22).fontColor('#76847B').width('100%');

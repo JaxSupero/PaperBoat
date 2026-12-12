@@ -29,18 +29,62 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
   const openGate = deferred();
   const navigationGate = deferred();
   let waitOnFirstOpen = true;
-  const element = () => ({ style: { setProperty() {} }, addEventListener() {}, replaceChildren() {}, close() {}, showModal() {}, remove() {} });
-  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close'].map(id => [id, element()]));
+  class TestElement extends EventTarget {
+    constructor() {
+      super(); this.style = { setProperty() {} }; this.open = false;
+      this.clientWidth = 800; this.clientHeight = 600;
+      this.naturalWidth = 2; this.naturalHeight = 2;
+    }
+    replaceChildren() {}
+    close() {
+      if (!this.open) return;
+      this.open = false;
+      queueMicrotask(() => this.dispatchEvent(new Event('close')));
+    }
+    showModal() { this.open = true; }
+    remove() {}
+    removeAttribute(name) { delete this[name]; }
+  }
+  const element = () => new TestElement();
+  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close', 'image-preview', 'preview-image', 'image-viewport', 'image-status', 'image-close', 'image-zoom-in', 'image-zoom-out', 'image-zoom-reset'].map(id => [id, element()]));
+  const annotationDoc = () => {
+    const selection = { isCollapsed: true, rangeCount: 0, removeAllRanges() { this.isCollapsed = true; this.rangeCount = 0; } };
+    selection.getRangeAt = () => doc.selectionRange;
+    const doc = new EventTarget();
+    doc.documentElement = { clientWidth: 500, clientHeight: 700 };
+    doc.defaultView = { innerWidth: 500, innerHeight: 700, getComputedStyle: () => ({ writingMode: 'horizontal-tb' }) };
+    doc.getSelection = () => selection;
+    doc.selection = selection;
+    doc.annotationRange = null;
+    return doc;
+  };
+  class TestOverlayer {
+    constructor() { this.items = new Map(); this.element = { style: { setProperty(key, value) { this[key] = value; } } }; }
+    add(key, range, draw, options) { this.items.set(key, { range, draw, options }); }
+    remove(key) { this.items.delete(key); }
+  }
+  const TestOverlayerAPI = { highlight: () => 'highlight', underline: () => 'underline' };
+  class TestRange {
+    constructor(doc, text, cfi = 'epubcfi(/6/2!/4/2:1)') {
+      this.startContainer = { ownerDocument: doc }; this.endContainer = { ownerDocument: doc };
+      this.text = text; this.cfi = cfi; this.collapsed = false;
+    }
+    toString() { return this.text; }
+    getClientRects() { return [this.getBoundingClientRect()]; }
+    getBoundingClientRect() { return { left: 50, top: 100, right: 170, bottom: 120, width: 120, height: 20 }; }
+  }
   class TestView extends EventTarget {
     constructor() {
       super();
-      this.renderer = { setAttribute() {}, setStyles() {}, getContents: () => [] };
+      this.contents = [];
+      this.renderer = { setAttribute() {}, setStyles() {}, getContents: () => this.contents };
       this.closed = false;
       views.push(this);
     }
     async open(book) {
       this.book = book;
       if (waitOnFirstOpen) { waitOnFirstOpen = false; await openGate.promise; }
+      this.contents = (book.sections || []).map((section, index) => ({ index, doc: section.doc || annotationDoc(), overlayer: new TestOverlayer() }));
     }
     async init() {}
     async next() {
@@ -49,17 +93,25 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
       Object.defineProperty(event, 'detail', { value: { cfi: 'epubcfi(/6/2!/4/2:5)', fraction: 0.25, section: { current: 0 }, range: { toString: () => 'Saved excerpt' } } });
       this.dispatchEvent(event);
     }
-    resolveNavigation() { return { index: 0 }; }
+    resolveNavigation(cfi) {
+      const match = typeof cfi === 'string' ? /\/6\/(\d+)/.exec(cfi) : null;
+      const index = match ? Math.max(0, Number(match[1]) / 2 - 1) : 0;
+      return { index, anchor: doc => doc.annotationRange || new TestRange(doc, 'Host annotation text', cfi) };
+    }
     getCFI(index, range) { return range.cfi; }
+    getSectionFractions() { return this.book.sections.map((_, index) => index / this.book.sections.length); }
     getProgressOf() { return { tocItem: { label: 'Host chapter' } }; }
+    deselect() { for (const content of this.contents) content.doc.getSelection?.().removeAllRanges?.(); }
     close() { this.closed = true; }
     remove() {}
   }
   class DetailEvent extends Event { constructor(type, { detail }) { super(type); this.detail = detail; } }
   const nativeBridge = { postMessage: text => events.push(JSON.parse(text)) };
   const context = vm.createContext({
-    console, performance, EventTarget, setTimeout, clearTimeout, Uint8Array, CustomEvent: DetailEvent,
+    console, performance, EventTarget, setTimeout, clearTimeout, queueMicrotask, Uint8Array, CustomEvent: DetailEvent,
+    Overlayer: TestOverlayerAPI,
     ...(!lateBridge ? { NativeReader: nativeBridge } : {}),
+    location: { origin: 'https://reader.local.invalid' },
     document: {
       dispatchEvent: event => { fallbackEvents.push(event.detail); return true; },
       getElementById: id => nodes.get(id),
@@ -77,10 +129,179 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
     begin: bookId => { context.currentSession = `${bookId}-session`; return context.Reader.command({ type: 'begin', format: 'txt', bookId, sessionId: context.currentSession, title: bookId, chapters: [{ title: 'Chapter' }] }); },
     rawCommand: command => context.Reader.command(command),
     injectBridge: () => { context.NativeReader = nativeBridge; },
-    fallbackEvents,
+    fallbackEvents, nodes, TestRange, TestOverlayer, TestOverlayerAPI,
+    dispatchView(type, detail, target = views.at(-1)) { target.dispatchEvent(new DetailEvent(type, { detail })); },
+    selectText(text, cfi = 'epubcfi(/6/2!/4/2,/1:0,/1:20)') {
+      const content = views.at(-1).contents[0];
+      content.doc.selectionRange = new TestRange(content.doc, text, cfi);
+      Object.assign(content.doc.selection, { isCollapsed: false, rangeCount: 1 });
+      views.at(-1).dispatchEvent(new DetailEvent('load', { detail: content }));
+      content.doc.dispatchEvent(new Event('selectionchange'));
+      return content;
+    },
+    clickImage() {
+      const doc = new EventTarget();
+      doc.getSelection = () => null;
+      views.at(-1).dispatchEvent(new DetailEvent('load', { detail: { doc } }));
+      const image = { localName: 'img', complete: true, naturalWidth: 2,
+        currentSrc: 'blob:https://reader.local.invalid/fixture', getAttribute: () => null };
+      const click = new Event('click', { cancelable: true });
+      Object.defineProperty(click, 'target', { value: { closest: () => image } });
+      doc.dispatchEvent(click);
+      return click.defaultPrevented;
+    },
     error: event => listeners.get('error')(event),
   };
 }
+{
+  const host = createHost();
+  host.begin('preview-book'); host.openGate.resolve(); await tick();
+  host.command({ type: 'next' }); await tick(); // Leave navigation awaiting its gate.
+  assert.equal(host.clickImage(), true);
+  assert.equal(host.nodes.get('image-preview').open, true);
+  const states = () => host.events.filter(event => event.type === 'imagePreview');
+  assert.deepEqual(states(), [{ version: 1, type: 'imagePreview', bookId: 'preview-book', sessionId: 'preview-book-session', open: true }]);
+  assert.equal(host.rawCommand({ type: 'closeImagePreview' }), 'stale');
+  assert.equal(host.command({ type: 'closeImagePreview', sessionId: 'old-session' }), 'stale');
+  assert.equal(host.command({ type: 'closeImagePreview', bookId: 'wrong-book' }), 'stale');
+  assert.equal(host.nodes.get('image-preview').open, true);
+  assert.equal(host.command({ type: 'closeImagePreview' }), 'accepted');
+  assert.equal(host.nodes.get('image-preview').open, false, 'Native back closes immediately while navigation is pending');
+  assert.equal(host.nodes.get('preview-image').src, undefined, 'Closing drops the retained image resource');
+  assert.equal(states().at(-1).open, false);
+  host.command({ type: 'closeImagePreview' }); await tick();
+  assert.equal(states().length, 2, 'Repeated close and delayed dialog event cannot duplicate the closing event');
+  host.clickImage();
+  host.begin('replacement-preview'); await tick();
+  assert.deepEqual(states().at(-1), { version: 1, type: 'imagePreview', bookId: 'preview-book', sessionId: 'preview-book-session', open: false }, 'Replacing a book closes its preview under the original owner');
+  host.clickImage();
+  assert.equal(states().at(-1).sessionId, 'replacement-preview-session');
+  host.nodes.get('image-preview').close(); await tick();
+  assert.deepEqual(states().at(-1), { version: 1, type: 'imagePreview', bookId: 'replacement-preview', sessionId: 'replacement-preview-session', open: false }, 'Dialog cancellation also reports the scoped closed state');
+  host.navigationGate.resolve(); await tick();
+  host.command({ type: 'close' });
+  assert.equal(states().length, 6);
+}
+const annotation = (id, bookId = 'annotation-book', overrides = {}) => ({
+  id, bookId, location: 'epubcfi(/6/2!/4/2,/1:0,/1:20)', text: 'Host annotation text',
+  chapter: 'Host chapter', kind: 'highlight', color: '#ffd700', note: '', createdAt: 1, updatedAt: 2, progress: 0.2,
+  ...overrides,
+});
+const annotationChecks = [];
+{
+  const host = createHost();
+  host.begin('annotation-book'); await tick();
+  const mutations = [
+    { type: 'annotations', items: [annotation('too-early')], reset: true, final: true },
+    { type: 'annotationSet', annotation: annotation('too-early') },
+    { type: 'annotationRemove', annotationId: 'too-early' },
+    { type: 'clearSelection' },
+  ];
+  for (const mutation of mutations) assert.equal(host.command(mutation), 'not-open', 'Annotation/selection commands wait for opened');
+  host.openGate.resolve(); await tick();
+  assert.equal(host.views[0].contents[0].overlayer.items.size, 0, 'Rejected early mutations cannot appear after open');
+  const overlay = host.views[0].contents[0].overlayer;
+  assert.equal(host.command({ type: 'annotationSet', annotation: annotation('gold') }), 'accepted');
+  assert.equal(overlay.items.get('gold').draw, host.TestOverlayerAPI.highlight);
+  assert.equal(overlay.items.get('gold').options.color, 'rgba(255,215,0,1)');
+  assert.equal(overlay.element.style['--overlayer-highlight-opacity'], String(88 / 255));
+  assert.equal(host.command({ type: 'annotationSet', annotation: annotation('line', 'annotation-book', { kind: 'underline', color: '#66ccff' }) }), 'accepted');
+  assert.equal(overlay.items.get('line').draw, host.TestOverlayerAPI.underline);
+  assert.equal(overlay.items.get('line').options.color, '#66CCFF');
+  assert.equal(overlay.items.get('line').options.width, 2);
+  const content = host.selectText('Selected\t range\n text');
+  await new Promise(resolve => setTimeout(resolve, 120));
+  const selection = host.events.filter(event => event.type === 'selection' && event.selectionId).at(-1);
+  assert.equal(selection.text, 'Selected\t range\n text', 'Selection preserves exact source text');
+  assert.equal(selection.location, 'epubcfi(/6/2!/4/2,/1:0,/1:20)');
+  assert.equal(selection.bookId, 'annotation-book'); assert.equal(selection.sessionId, 'annotation-book-session');
+  assert.deepEqual(selection.bounds, { left: 0.1, top: 1 / 7, right: 0.34, bottom: 120 / 700 });
+  content.doc.dispatchEvent(new Event('selectionchange'));
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(host.events.filter(event => event.type === 'selection' && event.selectionId).length, 1, 'Unchanged range does not duplicate the menu event');
+  assert.equal(host.command({ type: 'clearSelection' }), 'accepted');
+  assert.equal(content.doc.selection.isCollapsed, true);
+  assert.equal(host.events.filter(event => event.type === 'selection').at(-1).selectionId, '');
+  host.dispatchView('show-annotation', { value: 'gold' });
+  assert.deepEqual(host.events.filter(event => event.type === 'annotationTapped').at(-1),
+    { version: 1, type: 'annotationTapped', bookId: 'annotation-book', sessionId: 'annotation-book-session', annotationId: 'gold' });
+  host.dispatchView('show-annotation', { value: 'unknown' });
+  assert.equal(host.events.filter(event => event.type === 'annotationTapped').length, 1);
+  host.command({ type: 'close' });
+  annotationChecks.push('opened barrier; exact selection text/CFI/bounds; style/color/opacity; scoped taps and clearSelection');
+}
+{
+  const host = createHost(); host.begin('annotation-book'); host.openGate.resolve(); await tick();
+  const content = host.views[0].contents[0], overlay = content.overlayer;
+  host.command({ type: 'annotationSet', annotation: annotation('original') });
+  const first = Array.from({ length: 100 }, (_, index) => annotation('batch-' + index));
+  assert.equal(host.command({ type: 'annotations', items: first, reset: true, final: false }), 'accepted');
+  assert.deepEqual([...overlay.items.keys()], ['original'], 'Partial reset remains invisible until final');
+  assert.equal(host.command({ type: 'annotations', items: [annotation('poison'), annotation('bad', 'annotation-book', { color: '#123456' })], reset: false, final: true }), 'invalid');
+  assert.equal(host.command({ type: 'annotations', items: [], reset: false, final: true }), 'accepted');
+  assert.equal(overlay.items.size, 100); assert.ok(!overlay.items.has('poison'));
+  assert.ok(!overlay.items.has('original'));
+  assert.equal(host.command({ type: 'annotations', items: Array.from({ length: 101 }, (_, i) => annotation('excess-' + i)), reset: true, final: true }), 'invalid');
+  assert.equal(overlay.items.size, 100, 'A 101-item batch never clears committed annotations');
+  assert.equal(host.command({ type: 'annotations', items: [annotation('staged')], reset: true, final: false }), 'accepted');
+  assert.equal(host.command({ type: 'annotations', items: [annotation('reset-poison'), null], reset: true, final: false }), 'invalid');
+  assert.equal(host.command({ type: 'annotations', items: [annotation('tail')], reset: false, final: true }), 'accepted');
+  assert.deepEqual([...overlay.items.keys()], ['staged', 'tail'], 'Invalid reset preserves the previous valid staging set');
+  const before = [...overlay.items.keys()];
+  for (const bad of [null, [], annotation('', 'annotation-book'), annotation('wrong', 'other-book'),
+    annotation('cfi', 'annotation-book', { location: 'epubcfi(/6/2' }),
+    annotation('nan', 'annotation-book', { progress: NaN }), annotation('time', 'annotation-book', { createdAt: -1 }),
+    annotation('kind', 'annotation-book', { kind: 'strikethrough' }), annotation('blank', 'annotation-book', { text: ' \n ' }),
+    annotation('oversized', 'annotation-book', { note: 'x'.repeat(10001) })]) {
+    assert.equal(host.command({ type: 'annotationSet', annotation: bad }), 'invalid', 'Malformed annotation is rejected without mutation');
+    assert.deepEqual([...overlay.items.keys()], before);
+  }
+  for (const reset of [undefined, 1, 'true']) assert.equal(host.command({ type: 'annotations', items: [], reset, final: true }), 'invalid');
+  assert.equal(host.command({ type: 'annotations', items: [], reset: true, final: true }), 'accepted');
+  assert.equal(overlay.items.size, 0, 'Empty reset/final clears the committed collection');
+  host.command({ type: 'close' });
+  annotationChecks.push('100-item reset/final; no partial invalid batch pollution; malformed/101-item rejection; empty reset');
+}
+{
+  const host = createHost(); host.begin('annotation-book'); host.openGate.resolve(); await tick();
+  const sourceView = host.views[0], content = sourceView.contents[0];
+  content.doc.annotationRange = new host.TestRange(content.doc, 'Host\tannotation\ntext');
+  assert.equal(host.command({ type: 'annotationSet', annotation: annotation('whitespace') }), 'accepted');
+  assert.ok(content.overlayer.items.has('whitespace'), 'Equivalent whitespace between saved and rendered text still draws');
+  const originalResolve = sourceView.resolveNavigation.bind(sourceView);
+  sourceView.resolveNavigation = cfi => {
+    if (cfi.includes('/1:777')) return { index: 0, anchor: () => { throw new Error('Unresolvable imported range'); } };
+    return originalResolve(cfi);
+  };
+  assert.equal(host.command({ type: 'annotations', reset: true, final: true,
+    items: [annotation('broken', 'annotation-book', { location: 'epubcfi(/6/2!/4/2,/1:777,/1:778)' }), annotation('healthy')] }), 'accepted');
+  assert.deepEqual([...content.overlayer.items.keys()], ['healthy'], 'A bad DOM anchor cannot stop later healthy annotations');
+  const originalAdd = content.overlayer.add.bind(content.overlayer);
+  content.overlayer.add = (id, ...args) => { if (id === 'drawing-failed') throw new Error('Detached overlay'); return originalAdd(id, ...args); };
+  assert.equal(host.command({ type: 'annotations', reset: true, final: true, items: [annotation('drawing-failed'), annotation('healthy-after-draw')] }), 'accepted');
+  assert.ok(content.overlayer.items.has('healthy-after-draw'));
+  content.overlayer = new host.TestOverlayer();
+  host.dispatchView('create-overlay', { index: 0 }); await tick();
+  assert.ok(content.overlayer.items.has('healthy-after-draw'), 'Recreated overlays are repopulated from committed annotations');
+  const itemCount = content.overlayer.items.size;
+  for (const type of ['annotationSet', 'annotations', 'annotationRemove', 'clearSelection']) {
+    const mutation = { type, annotation: annotation('stale'), items: [annotation('stale')], reset: true, final: true, annotationId: 'healthy-after-draw' };
+    assert.equal(host.command({ ...mutation, sessionId: 'stale-session' }), 'stale');
+    assert.equal(host.command({ ...mutation, bookId: 'wrong-book' }), 'stale');
+  }
+  assert.equal(content.overlayer.items.size, itemCount);
+  host.begin('replacement-annotation'); await tick();
+  const afterReplace = host.events.length;
+  host.dispatchView('show-annotation', { value: 'healthy-after-draw' }, sourceView);
+  host.dispatchView('create-overlay', { index: 0 }, sourceView);
+  content.doc.dispatchEvent(new Event('selectionchange')); await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(host.events.length, afterReplace, 'Old overlay, click and selection callbacks are inert after replacing a book');
+  assert.equal(host.views.at(-1).contents[0].overlayer.items.size, 0, 'New book cannot inherit prior annotations');
+  assert.equal(host.events.filter(event => event.type === 'error').length, 0, 'Recoverable per-annotation draw failures cannot fail reading');
+  host.command({ type: 'close' });
+  annotationChecks.push('whitespace normalization; isolated anchor/draw failures; overlay recreation; stale book/session/callback isolation');
+}
+console.log('ANNOTATION ' + JSON.stringify({ checks: annotationChecks.length, passed: annotationChecks }));
 {
   const host = createHost({ lateBridge: true });
   assert.equal(host.events.length, 0, 'Module initialization cannot send through a bridge that has not been injected');
@@ -513,4 +734,4 @@ function createPaginatorHost() {
   assert.equal(host.reads, afterDestroy, 'RAF/fonts/ResizeObserver do not touch destroyed documents');
   assert.equal(paginator.getContents().length, 0);
 }
-console.log('PASS: delayed bridge/bootstrap/session/snapshot; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle');
+console.log('PASS: delayed bridge/bootstrap/session/snapshot; immediate closeImagePreview during pending navigation, scoped imagePreview events and stale-session/book rejection; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle');

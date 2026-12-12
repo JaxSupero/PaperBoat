@@ -1,0 +1,46 @@
+{
+  "baseline": "F:\\DSH\\.paperboat-build\\paperboat-nqy8k9",
+  "baselineReceipt": "tests/notes-view-final-20261211/build-workspace.json",
+  "scope": "Build input content difference from the completed notes-view snapshot; no Git diff claim",
+  "files": [
+    {
+      "path": "entry/src/main/ets/data/AnnotationDefaults.ets",
+      "oldSha256": null,
+      "newSha256": "79c405f2aaccebe9eb3b89571e093c1e7aa5b1cda979c08ef75bb18d5ea09e5b"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderStore.ets",
+      "oldSha256": "1cc5330fc6d57d69be4c3c53acb992af4c445cea28e593f43b2c0e8f5788f591",
+      "newSha256": "f9b077c8a24e1ae36fe1e912a4fe9be320c1c061b16ce955a8ffafe217162a98"
+    },
+    {
+      "path": "entry/src/main/ets/model/AnnotationPreferences.ets",
+      "oldSha256": null,
+      "newSha256": "87a5805f8af289678196b194cb519c129e2f3e299fbe39150ba3724ac6c52ad4"
+    },
+    {
+      "path": "entry/src/main/ets/pages/Index.ets",
+      "oldSha256": "728d46087d5042e595effe511af9edbb7a3361563f9c75fbdc213dc98963399c",
+      "newSha256": "d613f3ef31c24a7eb17c89c85f3be400636ee553f3cde9edffd8e2b9e7d1f269"
+    }
+  ],
+  "testChangesByHash": [
+    {
+      "path": "tests/annotation-defaults.test.cjs",
+      "oldSha256": null,
+      "newSha256": "9a0b1b95df9928da176d218486bdcab8ecdcb1eef41807f99f6f225f2b111b75"
+    },
+    {
+      "path": "tests/native-page.test.cjs",
+      "oldSha256": "3c50513a34df79c39a29c2e137b882bd1f1c711a668a6f35d4dcbdc110e2f371",
+      "newSha256": "1ea812e1ca89da028c04ec443c88dacecbf0631d6a56b5111eab795d3f0c963c"
+    },
+    {
+      "path": "tests/text-import.test.cjs",
+      "oldSha256": "4425b81e67e02e41d100f71e618634ab6fd25171b11cadf6f224f37220c894ef",
+      "newSha256": "27d30a5c50a165091dc29089c7b2e710945d9d29fb1205da60b0feeb9d43ecb1"
+    }
+  ],
+  "testChangesScope": "Hash comparison only; current changed test code reviewed separately",
+  "diffLines": 639
+}

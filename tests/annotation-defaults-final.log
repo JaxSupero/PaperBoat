@@ -1,0 +1,65 @@
+﻿START 2026-12-11T06:05:14.8582183Z
+[
+    {
+        "Path":  "entry\\src\\main\\ets\\model\\AnnotationPreferences.ets",
+        "Sha256":  "87a5805f8af289678196b194cb519c129e2f3e299fbe39150ba3724ac6c52ad4"
+    },
+    {
+        "Path":  "entry\\src\\main\\ets\\data\\AnnotationDefaults.ets",
+        "Sha256":  "79c405f2aaccebe9eb3b89571e093c1e7aa5b1cda979c08ef75bb18d5ea09e5b"
+    },
+    {
+        "Path":  "entry\\src\\main\\ets\\data\\ReaderStore.ets",
+        "Sha256":  "f9b077c8a24e1ae36fe1e912a4fe9be320c1c061b16ce955a8ffafe217162a98"
+    },
+    {
+        "Path":  "tests\\annotation-defaults.test.cjs",
+        "Sha256":  "9a0b1b95df9928da176d218486bdcab8ecdcb1eef41807f99f6f225f2b111b75"
+    },
+    {
+        "Path":  "tests\\text-import.test.cjs",
+        "Sha256":  "27d30a5c50a165091dc29089c7b2e710945d9d29fb1205da60b0feeb9d43ecb1"
+    }
+]
+v24.21.0
+✔ annotation defaults are fresh highlight/blue/manual values and corrupt root values fall back safely (3.4419ms)
+✔ only the two exact annotation types are accepted and an invalid type leaves other valid fields intact (0.547ms)
+✔ all five supported colors accept bare or prefixed mixed case while unsupported colors independently fall back to blue (0.5478ms)
+✔ auto marking is enabled only by the primitive boolean true and never by truthy disk-like values (0.264ms)
+✔ normalizing a frozen draft creates an independent canonical snapshot and excludes current-record fields (0.3138ms)
+✔ UTF-8 BOM, CRLF normalization and Chinese / English chapter recognition (15.1821ms)
+✔ GBK bytes, including a non-UTF8 sequence after a 64 KiB ASCII prefix (16.244ms)
+✔ UTF-16 little / big endian BOM and conservative BOM-less inference (12.4903ms)
+✔ UTF-8 sequence split across byte reads and long unbroken paragraphs keep every character (116.0791ms)
+✔ segmenter normalizes CR/LF across calls and preserves headings across decoded chunks (0.5183ms)
+✔ rejects empty, whitespace-only, binary and unsupported UTF-32 text (9.7249ms)
+✔ real SQLite stores import, bookmarks, CFI progress and settings across a simulated restart (303.9916ms)
+✔ ReaderRuntime coalesces rapid and in-flight position updates and restores the latest CFI (260.1616ms)
+✔ failed imports leave no library row and unsupported files/settings are handled (195.2447ms)
+✔ shelf preferences survive a restart independently of reading settings (188.0173ms)
+✔ shelf preference writes normalize unknown values and persist only recognized choices (263.6242ms)
+✔ shelf preference reads normalize legacy or corrupt disk values on a fresh store (967.6947ms)
+✔ global notes view sort survives SQLite reopen without changing reading, shelf, book data or DB version (235.9042ms)
+✔ canonical notes view keys fall back independently for missing, malformed and unrecognized values (1987.2728ms)
+✔ notes sort writes and reads share the store queue, flush waits, and caller mutations do not change pending writes (206.4181ms)
+✔ shelf groups persist across restart and deleting groups or books preserves unrelated reading data (379.9797ms)
+✔ group names normalize whitespace, reject invalid or duplicate names and bound the number of groups (1626.5488ms)
+✔ real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion (341.451ms)
+✔ annotations v4 are isolated, idempotent, bounded, transactional and deleted with books (347.5026ms)
+✔ actual v2 schema gains group and annotation tables while keeping books, progress, bookmarks, statistics and legacy preferences (385.1854ms)
+✔ Anx annotation batch import preserves source dates and skips identical content including missing-date fallbacks (230.3243ms)
+✔ Anx annotation import validates all items and SQLite rolls back an injected second-row failure (658.6778ms)
+✔ Anx batch import respects existing capacity atomically and duplicate imports do not use a slot (635.2607ms)
+✔ global annotation defaults survive real reopen and preserve old preferences, DB v4 and existing book records (269.2892ms)
+✔ canonical annotation preference fields fall back independently without parsing truthy or malformed disk values (2580.1912ms)
+✔ annotation preference writes capture all fields before queueing and three puts plus flush cannot be interleaved (174.5539ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13295.6599
+END 2026-12-11T06:05:28.5389953Z
+NODE_TEST_EXIT_CODE=0; INPUT_HASHES_UNCHANGED=True

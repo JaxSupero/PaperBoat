@@ -1,0 +1,28 @@
+START 2026-12-12T00:03:05.287Z
+NODE C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe (v24.21.0)
+ARGS ["--test","--test-isolation=none","tests/reading-stats.test.cjs"]
+✔ additive RDB upgrade preserves v1 books, bookmarks, progress and preferences; empty stats include seven local dates (1072.8088ms)
+✔ runtime counts only started foreground sessions and ignores duplicate opened callbacks (662.3729ms)
+✔ milliseconds survive frequent flushes, same-id restarts and a database reopen (874.7544ms)
+✔ one foreground interval splits at local midnight without losing its subsecond remainder (601.0604ms)
+✔ aggregates all-time totals separately from a zero-filled trailing local week and keeps latest time (808.831ms)
+✔ failed beforeSql activity writes retry with identical batch IDs and never double-count (562.2003ms)
+✔ failed afterSql activity writes retry with identical batch IDs and never double-count (486.4131ms)
+✔ concurrent flushes drain newly captured activity and preserve the latest CFI while writes are in flight (611.5532ms)
+✔ failed beforeSql activity writes still persist the latest in-flight CFI before reporting the error (525.3823ms)
+✔ failed afterSql activity writes still persist the latest in-flight CFI before reporting the error (534.9431ms)
+✔ flush waiters include activity and CFI queued between drain completion and lock release (565.4156ms)
+✔ static reading checkpoints every 30 seconds and background time is excluded (631.7816ms)
+✔ EntryAbility foreground/background/destroy delegates pause, resume and final persistence to the same runtime (617.2552ms)
+✔ store validates activity and keeps the first committed contents of a duplicate batch (515.8011ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9457.658
+
+END 2026-12-12T00:03:14.978Z
+RESULT {"exitCode":0,"signal":null}

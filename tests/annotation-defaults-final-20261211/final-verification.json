@@ -1,0 +1,105 @@
+{
+  "verifiedAt": "2026-12-11T06:22:56.660Z",
+  "baseline": "Anx v1.15.0-beta.3 / ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "implementedScope": "NOTE-04 global annotation defaults, auto marking, independent list editor and scoped immediate menu actions",
+  "hostTests": 186,
+  "hostPassed": 186,
+  "statisticsTests": 14,
+  "statisticsPassed": 14,
+  "commands": "PASS",
+  "zipChecks": 9,
+  "browserChecks": 40,
+  "browserReceipt": "tests/annotation-browser-fixed-20261211/verification-receipt.json",
+  "browserEvidenceReused": true,
+  "unchangedReaderAssetCount": 20,
+  "browserScope": "Unchanged reader engine only; no native annotation settings or selection menu UI claim",
+  "testedSourcesMatchCurrent": true,
+  "buildInputsMatchCurrent": true,
+  "buildExitCode": 0,
+  "buildPath": "F:\\DSH\\.paperboat-build\\paperboat-iwjQ3y",
+  "buildCompletedAt": "2026-12-11T06:19:47.896Z",
+  "buildTasksExecuted": 34,
+  "buildDuration": "22 s 275 ms",
+  "hap": {
+    "path": "deliverables/PaperBoat-annotation-defaults-20261211-unsigned.hap",
+    "bytes": 1196207,
+    "sha256": "e5402251894105fdcb9371320bb6109fb1d19130ab449407dea5b87c837aba58",
+    "signed": false,
+    "verifiedReaderAssets": 20,
+    "verifiedBuildInputs": 54
+  },
+  "arkuiArkwebDeviceAcceptance": "not executed",
+  "originalAnxRoundtrip": "not executed",
+  "githubPublished": false,
+  "intentionalDifferences": [
+    "Same-CFI selection preserves previous thought, original selected text and creation time while updating style",
+    "Preference and annotation failures are caught independently; operation locks release and newly returned IDs can be deleted"
+  ],
+  "limitations": [
+    "Device UI and focus/keyboard behavior not tested",
+    "PaperBoat DB v4 remains separate from Anx DB v7"
+  ],
+  "fullParityComplete": false,
+  "evidence": [
+    {
+      "path": "tests/annotation-defaults-final-20261211/host-runs.json",
+      "sha256": "0f8feb08e5c86cf4fcec94ac2f9409d31f50e77974ee847f8a312010e94308dc",
+      "bytes": 15211
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/host-regression.log",
+      "sha256": "ea0f83db388993740e348cac78583a98a95054be5cd2962761b782957151d9dd",
+      "bytes": 19989
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/reading-stats-regression.log",
+      "sha256": "5179c4b640230184536913611515979c7d32278a463f45fdd825689a7fb5f3dd",
+      "bytes": 1921
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/command-regression.log",
+      "sha256": "a13e7b010752b2f5ba43262a47805c186caefa9713d36b9a7c590e7029eca98d",
+      "bytes": 947
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/zip-regression.log",
+      "sha256": "539ed3b6e718e0cd81394315660c7f50d08e389fd2359a4d28be30a6d8cff7b3",
+      "bytes": 391
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/build-final.log",
+      "sha256": "b5f06713f3e7f19ee669df7928b134b18fcc8bc904bf577b4d55bf98ffaea2ce",
+      "bytes": 16818
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/build-workspace.json",
+      "sha256": "313822d43ed0ecbf6ff5ed517336070eae5cba8d19b13cd66d0be383706d06f5",
+      "bytes": 8960
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/hap-verification.json",
+      "sha256": "a876878c743c5142a7bb01b5367e5850a021d3f15697f838258ea96a9686b6de",
+      "bytes": 698
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/source-manifest.json",
+      "sha256": "e394bc9dedf233b48ff785196c913e95413ebe2cc6d1e3861a9a76d030c37484",
+      "bytes": 7976
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/brand-resources.json",
+      "sha256": "193d3a201c380d4ecbd616bd302429e75db239964dba2cf0e6c512b2ec79ca96",
+      "bytes": 2030
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/source-review.diff",
+      "sha256": "b6e8998ce3ced579da55ee8452f68b797c85b30ee92fbe92295a2e0489e3f5f5",
+      "bytes": 36269
+    },
+    {
+      "path": "tests/annotation-defaults-final-20261211/source-review.json",
+      "sha256": "89971da19049caeb3f1bb1f7ff8bf8e83730c9b023e050df0a4f8d66c255ec1b",
+      "bytes": 1946
+    }
+  ]
+}

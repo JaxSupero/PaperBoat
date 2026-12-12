@@ -1,0 +1,2267 @@
+--- alignment/README.md
++++ groups-images/README.md
+@@ -10,6 +10,9 @@
+ 
+ - 系统文件选择器批量导入 TXT / EPUB，每批最多 50 本；顺序导入，单本失败不阻断后续，可在当前书完成后停止剩余导入；显示成功、失败和未导入数量。
+ - 书架按书名或作者搜索，组合格式 / 未读 / 在读 / 已读完筛选；按最近阅读、导入时间、书名或进度排序，偏好重启保留，每页 50 本；移除书籍需确认。
++- 书架右上角管理分组，支持新建、改名、确认删除；卡片“调整分组”可移动或移出，每书一组，最多 100 组。分组与筛选共同生效并重启保留，删除组保留书籍、进度和书签。
++- 底部 Dock 在书架与设置之间切换，阅读页专注正文；导入、删除确认和分组写入期间防止重复操作与误切换。
++- EPUB 包内图片支持查询串 / 片段、中文 / 空格 / 百分号路径及 SVG2 / xlink 引用；SVG 嵌套位图内嵌为 data URL，实际浏览器逐像素回归。点图支持放大、缩小、适应和关闭，系统返回先关闭预览并保留阅读位置。
+ - TXT / EPUB 正文全文搜索，按章节分批返回、显示扫描进度，可停止或点击结果跳到准确 CFI；最多 200 条、每页 20 条。EPUB 超限章节跳过后继续扫描，其余章节仍可命中，界面明确提示部分覆盖。
+ - 本机前台阅读统计：今日和累计时长、阅读次数、最近七天每日时长。正文打开后开始，加载失败、返回书架和后台时暂停；毫秒累计、跨本地午夜切分，每 30 秒检查点落库，幂等批次避免重试重复计数。
+ - TXT 使用 taskpool 工作线程流式检测 UTF-8、GB18030（覆盖常见 GBK）、UTF-16 LE/BE；识别中英文章节、统一换行，将长正文缓存为至多 32,768 个 UTF-16 字符的分段。Web 按章请求，不反复转码整本。
+@@ -26,7 +29,7 @@
+ 
+ - [本轮未签名 HAP](<deliverables/entry-default-unsigned.hap>)、[本轮完整验证记录](<docs/verification.md>)
+ - [本地功能对齐说明与后续差距](<docs/alignment.md>)
+-- [已发布的历史 GitHub Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)（本轮未覆盖该 Release）
++- [已发布的历史 alignment 预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)和[历史 Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)保留；本轮分组 / Dock / 图片修复尚未上传 GitHub。
+ - [历史版未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-unsigned.hap)、[历史版源码包](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-source.zip)、[历史版 Release 校验值](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/SHA256SUMS.txt)
+ - [最终构建日志](<deliverables/build-final.log>)
+ - [测试和包内容验证记录](<docs/verification.md>)
+@@ -61,6 +64,8 @@
+ 
+ 上述命令分别验证页面 / 数据层 / 本地资源 / bootstrap / 阅读统计逻辑、引擎命令与生命周期、真实 ZIP 和实际 Edge 排版。本轮重新执行宿主联合测试、命令、ZIP 和 Edge 回归；结果见[验证记录](<docs/verification.md>)。宿主测试转译同一份 ArkTS 业务代码并使用真实临时文件、Node SQLite，不模拟真实 ArkUI、DocumentViewPicker 或设备 taskpool。Edge 在固定 HTTPS 源用 CDP 本地响应原始资源，涵盖模块缺失、错误 MIME、晚桥、文档会话隔离、全文搜索和 CFI 精确命中。可通过 `READER_BROWSER` 指定兼容 Chromium 的路径；测试字体及 OFL 许可已随资料保留，字体仅供测试，不随应用打包。
+ 
++[回归入口](<tools/run-regression.mjs>)可用 `node tools/run-regression.mjs` 一次运行本地宿主、统计、命令及 ZIP 四套，并将原始 stdout / stderr、退出码和源码哈希记入 [执行证明](<tests/engine-output/host-runs.json>)；真实 Edge 回归仍用上列最后一条命令。
++
+ [包核验工具](<tools/verify-hap.mjs>)默认核验当前构建输出；未重新构建时可运行 `tools\verify-hap.mjs deliverables\entry-default-unsigned.hap` 来核对交付包。工具会比较全部阅读器资源与源码字节、所有编译输入与构建快照哈希、依赖来源哈希、ArkTS 字节码、包名及 INTERNET 权限，并输出[运行源码哈希清单](<tests/engine-output/source-manifest.json>)。资源计数见核验报告；[名称核验工具](<tools/verify-brand.mjs>)还通过本机 SDK `restool dump` 读取同一 HAP 的中文 / 英文编译资源。
+ 
+ 在 DSH Windows 文件沙箱内，Hvigor / Chromium 的命名管道和子进程可能被阻止。已确认会出现 Hvigor 缓存文件不存在的误报和 Mojo 拒绝访问；不要删除正常 SDK 或缓存来规避。当前交付记录是在允许这些进程启动的环境下取得的真实结果。
+@@ -91,6 +96,9 @@
+ 8. 一次选择多本，混入损坏 EPUB，确认后续仍导入；停止后仅完成当前本。组合书架关键词、格式和进度，重启检查排序 / 筛选偏好。
+ 9. 在 TXT 和 EPUB 搜索正文，点击命中核对精确文本；超限 EPUB 首章应提示部分覆盖且能命中后章。搜索时翻页、取消、换面板、返回再打开检查旧结果不会恢复。
+ 10. 前台静态阅读超过 30 秒，后台等待后回前台，再返回设置检查今日 / 累计 / 最近七天时长；后台区间不应累计。删除确认取消不影响书籍，确认期间不可重复点击或切换页面。
++11. 从书架右上角新建和改名分组，将卡片移入 / 移出；与关键词、格式及状态共同筛选。重启检查分组和选择保留，删除组后原书、CFI、书签和统计仍保留。
++12. 用底部 Dock 切换书架 / 设置，在手机小屏和键盘弹出时检查布局；导入、删除确认或分组写入过程中检查重复点击与切换受到保护。
++13. 导入包含中文 / 空格 / 百分号资源名、查询串 / 片段、SVG2 / xlink 嵌套位图的 EPUB，确认正文图片内容可见；点图放大、缩小、适应和关闭。预览时按系统返回应先关闭预览并保留阅读位置，之后继续阅读和关闭重开。
+ 
+ ## 已知限制与下一步
+ 
+@@ -99,6 +107,6 @@
+ - EPUB2 / EPUB3 解析由引擎支持；本次浏览器 fixture 主要验证 EPUB3 重排书。复杂固定排版、SVG 章节、混淆字体及长篇压力需扩大设备样本。固定排版的字号 / 行距不保证生效。
+ - 不支持受 DRM 保护的书籍、Big5 等额外编码自动识别、手动选择编码、重复书内容去重、缓存自动修复、EPUB 封面缩略图提取。
+ - 编译有 API 弃用和可抛异常提示；签名配置为空有明确警告。未声称零警告或签名通过。
+-- 未实现云同步、AI、在线书源、TTS、音频和商业发布。源码与构建产物已按用户授权上传 [PaperBoat 仓库](https://github.com/JaxSupero/PaperBoat)，未建立 fork 或发布应用商店版本。
++- 未实现云同步、AI、在线书源、TTS、音频和商业发布。历史源码与构建产物已按用户授权上传 [PaperBoat 仓库](https://github.com/JaxSupero/PaperBoat)；本轮分组 / Dock / 图片修复仍为本地交付，未发布应用商店版本。
+ 
+ 下一步是配置新包名调试签名并完成上述真机验收，再按真实设备问题调整桥接时序、性能与交互。
+--- alignment/THIRD_PARTY_NOTICES.md
++++ groups-images/THIRD_PARTY_NOTICES.md
+@@ -4,11 +4,13 @@
+ 
+ | 组件 | 固定版本 / 来源 | 使用方式 | 许可 |
+ | --- | --- | --- | --- |
+-| foliate-js | commit `78914aef4466eb960965702401634c2cb348e9b1`，[上游](https://github.com/johnfactotum/foliate-js/tree/78914aef4466eb960965702401634c2cb348e9b1) | 8个ES模块；iframe去脚本权限，分页器增加关闭/替换生命周期防护；EPUB 搜索与排版共用 XHTML 回退并在搜索解析前限制章节大小和结构 | [MIT，Copyright (c) 2022 John Factotum](<entry/src/main/resources/rawfile/reader/vendor/foliate/LICENSE>) |
++| foliate-js | commit `78914aef4466eb960965702401634c2cb348e9b1`，[上游](https://github.com/johnfactotum/foliate-js/tree/78914aef4466eb960965702401634c2cb348e9b1) | 8个ES模块；iframe去脚本权限，分页器增加关闭/替换生命周期防护；EPUB 搜索与排版共用 XHTML 回退并在搜索解析前限制章节大小和结构；资源查询串/片段与编码路径兼容，SVG2 href 重写及 SVG 内嵌位图自包含 | [MIT，Copyright (c) 2022 John Factotum](<entry/src/main/resources/rawfile/reader/vendor/foliate/LICENSE>) |
+ | fflate | 0.8.2，[上游](https://github.com/101arrowz/fflate) | 离线ZIP索引和单资源解压 | [MIT，Copyright (c) 2023 Arjun Barrett](<entry/src/main/resources/rawfile/reader/vendor/fflate-LICENSE>) |
+ | Anx Reader | commit `0c7fc1ad4551f7dbbeba6a6468f69d830957fa2a`，[参考版本](https://github.com/Anxcye/anx-reader/tree/0c7fc1ad4551f7dbbeba6a6468f69d830957fa2a) | 阅读交互及Flutter JS桥协议研究；参考源码只保存在工程工具资料，未放入HAP | [保留的MIT许可](<tools/vendor-reference/anx-LICENSE>) |
+ | Lora WOFF2 | fontsource Lora 5.2.6，拉丁400 normal | 仅用于浏览器集成fixture，不进入HAP | [SIL OFL，随测试资料保留](<tests/engine-output/Lora-OFL.txt>) |
+ 
+ 全部依赖均随本地源码交付，阅读时无CDN请求。[provenance.json](<entry/src/main/resources/rawfile/reader/vendor/provenance.json>)记录准确URL、上游原文件及本地补丁文件的SHA-256；[引擎说明](<docs/engine.md>)说明桥接替换和本地补丁边界。第三方许可原文保留在相应文件及应用资源中。
+ 
+-[初始下载脚本](<tools/vendor-engine.mjs>)是首次取回固定版本资源时留下的工具，它会拒绝覆盖已有资源，不能用来重新生成当前分页生命周期及 EPUB 搜索补丁。应以交付的源码与来源哈希为准。
++SVG 图片补丁为本工程本地修改：Chromium 将 SVG 用作图片时无法继续读取嵌套 Blob 图片，现将 SVG 的 `image[href]` / `image[xlink:href]` 所指向的包内 PNG、JPEG、GIF、WebP、AVIF 按清单 MIME 编码为 data URL，保证独立 SVG 与内联 SVG 预览的位图内容能够实际绘出；外部资源仍受原有清理和离线限制。浏览器回归会对比原 PNG 与 SVG 的准确 RGBA，排除透明图片和缺图图标的假阳性。上游原文件的 SHA-256 保留不变，本地成品 SHA-256 另列于 [provenance.json](<entry/src/main/resources/rawfile/reader/vendor/provenance.json>)。
++
++[初始下载脚本](<tools/vendor-engine.mjs>)是首次取回固定版本资源时留下的工具，它会拒绝覆盖已有资源，不能用来重新生成当前分页生命周期、EPUB 搜索及图片/SVG 补丁。应以交付的源码与来源哈希为准。
+--- alignment/docs/alignment.md
++++ groups-images/docs/alignment.md
+@@ -12,6 +12,9 @@
+ | 批量本地导入 | 文件选择器一次最多 50 本，顺序执行；单本失败继续；可在当前本完成后停止，显示精确计数 | [实际页面逻辑](<../entry/src/main/ets/pages/Index.ets>)及其[回归](<../tests/native-page.test.cjs>)；真实选择器交互待设备 |
+ | 删除确认 | 明确影响本机副本 / 进度 / 书签，保留原始文件；模态层拦截背景点击，移除中防重入和导航 | [页面实现](<../entry/src/main/ets/pages/Index.ets>)及[回归](<../tests/native-page.test.cjs>)；模态触控待设备 |
+ | 阅读统计 | 今日 / 累计前台时长、阅读次数、最近七天；opened 后计时，后台暂停，本地午夜拆分，30 秒检查点，幂等重试 | [运行时](<../entry/src/main/ets/data/ReaderRuntime.ets>)、[SQLite 统计回归](<../tests/reading-stats.test.cjs>) |
++| 书架分组 | 右上角管理入口，新建 / 改名 / 确认删除，卡片单书移入 / 移出；最多 100 组，本地持久化，与原筛选组合 | [数据层](<../entry/src/main/ets/data/ReaderStore.ets>)、[页面回归](<../tests/native-page.test.cjs>)与[真实 SQLite 升级 / 回滚](<../tests/text-import.test.cjs>) |
++| 底部 Dock | 书架 / 设置双向切换，操作进行中导航保护，阅读页单独呈现 | [原生页面](<../entry/src/main/ets/pages/Index.ets>)及[回归](<../tests/native-page.test.cjs>)；布局 / 真触控待设备 |
++| EPUB 图片与预览 | 查询串 / 片段、中文 / 空格 / 百分号资源路径，SVG2 / xlink 嵌套位图修复；点图放大 / 适应 / 关闭，原生返回保留 CFI | [Edge 31 项](<../tests/engine-output/results.json>)含精确 RGBA 对照；[验证边界](<verification.md>) |
+ | 中文工作区构建 | 从迁移后的项目入口创建 F 盘英文构建快照，构建前后核对输入哈希并回写 HAP | [构建脚本](<../tools/build-project.mjs>)、[构建输入证明](<../tests/engine-output/build-workspace.json>) |
+ 
+ 已有的 TXT / EPUB 离线导入、正文排版、主题 / 字号 / 行距、分页 / 滚动、目录、书签、CFI 恢复和启动超时重试保留。应用中文名称“纸舟”、英文名称“PaperBoat”、包名 `com.example.harmonyreader` 保持不变。旧 Release 与交付目录保留；本轮产物另行保存，位置与校验值见[验证记录](<verification.md>)。
+@@ -27,6 +30,6 @@
+ | 同步、云端和 AI | WebDAV、云存储、AI 解释 / 翻译 / 摘要 | 当前完全本地离线，无网络权限；尚未实现 |
+ | 朗读与语言转换 | 多语音 TTS、睡眠计时、整书翻译、简繁转换 | 尚未实现；后续优先评估系统离线 TTS 的实际设备可用性 |
+ | OPDS | 上游在该版本标记为开发中 | 尚未实现 |
+-| 书架元数据 | 当前基础书架可查找、排序和筛选 | EPUB 封面缩略图、自定义分组、重复书去重、编辑元数据和缓存修复仍待实现 |
++| 书架元数据 | 当前基础书架可查找、排序和筛选 | EPUB 封面缩略图、重复书去重、编辑元数据和缓存修复仍待实现 |
+ 
+-下一批适合继续推进的本地能力是封面 / 元数据与分组、批注和导出；真实设备验收仍优先于扩大承诺。详细验证层次和限制见[验证记录](<verification.md>)，不要用宿主或浏览器结果替代 ArkUI / ArkWeb 真机结论。
++下一批可继续推进封面 / 元数据、批注和导出；真实设备验收仍优先于扩大承诺。详细验证层次和限制见[验证记录](<verification.md>)，不要用宿主或浏览器结果替代 ArkUI / ArkWeb 真机结论。
+--- alignment/docs/engine.md
++++ groups-images/docs/engine.md
+@@ -59,6 +59,7 @@
+ { type: 'fraction', sessionId: string, fraction: number } // 0..1
+ { type: 'snapshot', bookId: string, sessionId: string, requestId: string }
+ // snapshot 同步返回最近位置 JSON（可为null）；requestId触发排在导航之后的异步确认。
++{ type: 'closeImagePreview', bookId: string, sessionId: string } // 同步关闭点图预览，保留正文与CFI
+ { type: 'close', sessionId: string } // 重发relocate并释放book/URL/待发请求
+ ```
+ 
+@@ -83,6 +84,7 @@
+ { type:'tapped', bookId, sessionId } // 短按正文，原生可切换工具栏
+ { type:'externalBlocked', bookId, sessionId }
+ { type:'footnote', bookId, sessionId, text:string } // 已展示安全文字脚注弹层
++{ type:'imagePreview', bookId, sessionId, open:boolean } // 点图预览开闭；旧书/旧会话事件忽略
+ ```
+ 
+ 带 requestId 的 snapshot 只确认一次，等先前导航完成后再取位置。无书、过期会话或排队期间已关闭仍发送匹配 requestId/bookId/sessionId 的确认，此时 `location:''`、`index:-1`，其余位置字段为空/0；原生应保留已知有效位置。close 立即确认被取消的 snapshot，避免等待旧渲染卡住。
+@@ -104,6 +106,7 @@
+ ## EPUB 处理及安全边界
+ 
+ - 真实 ZIP/container/OPF/spine/nav/NCX 解析；资源 URL 由 foliate 转成本地 blob，图片、CSS 和内嵌字体可用；支持 IDPF/Adobe 字体混淆（取决于ArkWeb WebCrypto）但拒绝其他DRM算法。
++- 包内资源匹配前分离查询串 / 片段并解析编码路径，加载后保留片段；同时重写 SVG2 `href` 与 `xlink:href`。SVG 用作图片时的嵌套 PNG / JPEG 等位图按清单 MIME 内嵌为 data URL，避免嵌套 Blob 导致缺图。点图打开本地预览，可放大 / 缩小 / 适应；`closeImagePreview` 同步释放预览 URL 并发送一次关闭事件，不退出书籍。复杂 SVG CSS、嵌套 SVG 和所有格式解码仍需扩大样本。
+ - ZIP 文件最大100MiB，单资源最大32MiB，总展开最大512MiB，最多10,000资源；拒绝重复文件名、目录穿越、反斜杠路径和未知压缩算法。一次保存压缩字节，按章节资源解码；大 EPUB 仍占用 Web 内存，不能宣称常量内存。
+ - 书籍 iframe `sandbox=allow-same-origin`，没有 allow-scripts、弹窗、表单和导航权限。父容器需要访问其DOM实现排版；禁书籍脚本是保护桥的关键边界。资源进入 Blob 前清理 script、事件属性、iframe/object/embed、表单、meta-refresh、恶意scheme和远程src，注入 `script-src 'none'; connect-src 'none'` 等出版物 CSP。脚注只使用textContent输出。
+ - 顶层 CSP 禁联网，frame仅blob。原生必须**不申请 INTERNET 权限**、禁Web外部导航/弹窗、拦截非reader应用资源和外部请求。应用桥只能包含postMessage，切勿把任意文件读取/执行方法暴露给Web。
+@@ -117,7 +120,7 @@
+ 
+ - [ZIP 回归](<../tests/engine-zip.mjs>)9/9 通过，覆盖 deflate XML、图片二进制、长文本、缺失资源、非 ZIP、缺少 container、路径穿越、截断和声明资源过大。
+ - [命令回归](<../tests/engine-commands.mjs>)整套 PASS、退出码 0；没有单独输出用例总数。覆盖晚桥、文档 session、关闭 / 替换、导航后 snapshot、安全 CSS、分页器生命周期，以及 SEARCH_BUDGET 后继续命中两章、连续 offset 和唯一终态、全书字符预算结束。
+-- [Edge 结果](<../tests/engine-output/results.json>)27/27 通过、退出码 0，Edge 158.0.4370.61，UTC `2026-12-10T05:52:41.235Z`。包含跨节点 / 块边界 / Unicode / 字面量搜索、未访问的无命名空间或畸形 XHTML、超限首章后继续命中后章并用 Range 精确核对 CFI；保留模块故障、晚桥、图片字体、脚注、设置、目录和恢复回归。正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0；预期启动失败与 CSP 阻止恶意处理器单列。
+-- 页面、TXT / 存储、阅读统计、本地资源和 bootstrap 的最新联合结果、构建和包核验见[完整验证记录](<verification.md>)。执行时间、退出码和未修改引擎源码证明见[执行摘要](<../tests/engine-output/execution-summary.json>)、[回归复核](<../tests/engine-output/regression-review.json>)和[源码完整性](<../tests/engine-output/run-integrity.json>)。
++- [Edge 结果](<../tests/engine-output/results.json>)31/31 通过、退出码 0，Edge 158.0.4370.61，UTC `2026-12-10T15:31:03.810Z`。覆盖跨节点 / 块边界 / Unicode / 字面量搜索、未访问的无命名空间或畸形 XHTML、超限首章后继续命中后章并用 Range 精确核对 CFI；保留模块故障、晚桥、字体、脚注、设置、目录和恢复回归。新增 PNG / JPEG / SVG 编码路径、查询串 / 片段、SVG2 / xlink 嵌套位图的准确 RGBA 对照，以及点图预览与原生关闭的会话隔离。正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0；预期启动失败与 CSP 阻止恶意处理器单列。
++- 本轮浏览器[回执](<../tests/engine-output/browser-regression-receipt.json>)是已收回作业结果的显式记录，不是原始 stdout；结果与诊断各有 SHA-256。宿主、统计、命令和 ZIP 的命令、退出码、日志哈希及执行前后源码哈希见[执行证明](<../tests/engine-output/host-runs.json>)。构建与设备边界见[完整验证记录](<verification.md>)。
+ 
+ 设备虚拟HTTPS本地响应、无INTERNET权限、桥注入、Blob CSP/字体解混淆、手势、关闭落库及进程结束后恢复仍需真机验证。固定排版、复杂字体/排版与大EPUB内存压力也需设备覆盖。
+--- alignment/docs/storage.md
++++ groups-images/docs/storage.md
+@@ -4,11 +4,12 @@
+ 
+ ## 文件与数据库
+ 
+-- 关系型数据库 `reader.db`（S1）v2 保存书架 `books`、有序目录 `chapters`、书签 `bookmarks` 和独立阅读批次 `reading_activity`。v1 升级仅增表与索引，原书、目录、书签和进度保留。最近阅读时间、0–1 的进度和引擎原始 CFI 保存在书籍行中。
++- 关系型数据库 `reader.db`（S1）v3 保存书架 `books`、有序目录 `chapters`、书签 `bookmarks`、独立阅读批次 `reading_activity`、分组 `shelf_groups` 和成员 `shelf_book_groups`。v1 / v2 升级仅增表与索引，原书、目录、书签、统计和进度保留。最近阅读时间、0–1 的进度和引擎原始 CFI 保存在书籍行中。
++- 分组名称规范为 1–40 字符、归并空白、忽略 ASCII 大小写重名，最多 100 组。成员以 book_id 为主键，每书一组；移动与删组使用事务，失败回滚原成员。删除组保留书籍，删除书籍清理其关联，底层 SQL 错误不直接展示给读者。
+ - `reading_activity` 每批保存 `batch_id,session_id,local_date,duration_ms,last_read_at`；生成后批次不变，以唯一 `batch_id` 和 `INSERT OR IGNORE` 保证提交后回执失败的重试不重复计时。统计保留毫秒，展示聚合后取整秒；查询今日 / 累计 / 会话数，以及包含今天、缺日补零的最近七天。移除书籍不清除独立历史时长。
+ - `context.filesDir/books/<UUID>/original.txt|epub` 是导入后的书籍本体。外部 URI 只用于一次复制；后续阅读不依赖用户原文件的权限或位置。
+ - TXT 首次导入生成 `text/manifest.json` 和 `text/chapter-<index>.txt`，后者均为 UTF-8 纯文本。Web 只能取得请求章节的正文，不能指定私有路径。
+-- Preferences `reader_settings` 的 `reading` 键保存字号、行距、主题和阅读方式，独立 `shelf` 键保存排序、格式和阅读状态；读写时归一化未知值，每次修改后 `flush()`。
++- Preferences `reader_settings` 的 `reading` 键保存字号、行距、主题和阅读方式，独立 `shelf` 键保存排序、格式、阅读状态和 group（`all` / `ungrouped` / 组 UUID）；读写归一化未知值，旧偏好缺少 group 时回退 `all`，每次修改后 `flush()`。
+ - 书架视图由原记录派生，搜索书名 / 作者可与格式、状态组合；排序不修改原数组，分页每页 50 本。未读指无阅读时间、位置和进度，在读指已有阅读记录，`progress >= 0.999` 归为已读完。
+ - 只有当前会话正文 `opened` 后调用 `startReading(sessionId)`；重复 opened 不重复计次。`stopReading()` 封存区间，前后台回调暂停 / 恢复同一会话，跨设备本地午夜分段，30 秒检查点将静态阅读也定期落库。加载失败、重试和关闭均停止当前区间，迟到 opened 不得重启计时。
+ - RDB 读写使用实例内串行队列；书籍与章节的插入、目录替换和删除使用事务。SQL 使用绑定参数，书签对 `(book_id, location)` 去重。读取结果集在 `finally` 中关闭。
+@@ -17,7 +18,7 @@
+ 
+ ## 统计范围
+ 
+-时长从本版开始记录，不会依据旧进度推算历史阅读时间。累计包含后来移除书籍时已记录的时长；次数按不同正文打开会话去重，后台再回前台不增加一次。时长按设备时钟区间计算；手动调时或时区改变可能影响区间与日期归属，目前未引入独立单调时钟。v2 是增量升级；只认识 v1 的旧构建会拒绝读取 v2 数据库，旧 HAP 的保留不代表可以无条件降级。
++时长从本版开始记录，不会依据旧进度推算历史阅读时间。累计包含后来移除书籍时已记录的时长；次数按不同正文打开会话去重，后台再回前台不增加一次。时长按设备时钟区间计算；手动调时或时区改变可能影响区间与日期归属，目前未引入独立单调时钟。v3 是增量升级；只认识 v1 / v2 的旧构建会拒绝读取 v3 数据库，旧 HAP 的保留不代表可以无条件降级。
+ 
+ ## API
+ 
+@@ -46,6 +47,11 @@
+ await store.saveSettings(settings);
+ await store.loadShelfSettings(); // Promise<ShelfSettings>
+ await store.saveShelfSettings(shelfSettings);
++await store.listShelfGroups(); // Promise<ShelfGroup[]>
++await store.createShelfGroup(name); // Promise<ShelfGroup>
++await store.renameShelfGroup(groupId, name);
++await store.deleteShelfGroup(groupId); // 保留原书、进度、书签和统计
++await store.setBookShelfGroup(bookId, groupId); // groupId='' 为移出分组
+ await store.saveReadingActivity(batch); // 幂等、不可变 ReadingActivityBatch
+ await store.loadReadingStats(); // Promise<ReadingStats>，最近七个本地日期
+ await store.flush(); // 等待此前发起的写入；显式退出时可使用
+--- alignment/docs/verification.md
++++ groups-images/docs/verification.md
+@@ -2,51 +2,61 @@
+ 
+ 更新时间：2026-12-10（Asia/Shanghai）。应用 `com.example.harmonyreader`，版本 0.1.0；ArkTS / ArkUI Stage 手机应用。
+ 
+-## 本轮结果
++## 本轮完成
+ 
+-本轮完成正文搜索、书架查找 / 排序 / 筛选、批量导入、删除确认和本机阅读统计。中文“纸舟”、英文“PaperBoat”和包名保留；阅读桥 v1 保持兼容，新增搜索命令与事件。数据库 v1 → v2 仅新增统计表和索引，既有原书、目录、书签、设置与 CFI 保留。范围与剩余差距见[功能对齐记录](<alignment.md>)。
++书架右上角提供分组管理，书籍卡片可调整分组；支持新建、改名、确认删除、移入和移出。每本书至多属于一个分组，删除分组保留原书、目录、CFI、书签与统计。分组与排序 / 格式 / 阅读状态 / 关键词共同筛选，选择重启保留。底部 Dock 可切换“书架 / 设置”，阅读页单独呈现。
+ 
+-| 验证层 | 实际结果 | 证据与范围 |
++EPUB 图片资源匹配时剥离查询串 / 片段，加载后恢复片段；补齐 SVG2 `href` 与 `xlink:href`。SVG 作为图片显示时，嵌套 Blob 位图会显示缺图图标，现将包内位图按清单 MIME 内嵌为 data URL。点击图片可预览、放大、缩小、适应及关闭，系统返回先关闭原生面板或图片预览，保留阅读会话与 CFI。
++
++数据库增量升级到 v3，新增分组及成员表；v1 / v2 数据与旧偏好保留。旧构建不应直接读取 v3 数据库，保留历史 HAP 不代表可无条件降级。
++
++## 实际结果
++
++| 验证层 | 结果 | 证据与范围 |
+ | --- | --- | --- |
+-| 宿主与统计回归合计 | **111/111 通过**，两条命令均退出码 0 | [页面 / 数据层 / 资源 / bootstrap 97 项日志](<../tests/engine-output/host-regression.log>)、[统计 14 项日志](<../tests/engine-output/reading-stats-regression.log>)；运行实际 ArkTS 源码，真实临时文件和 SQLite |
+-| 引擎命令回归 | PASS，退出码 0 | [命令日志](<../tests/engine-output/command-regression.log>)；原脚本未输出用例总数；包括搜索跳章、预算、取消、offset 与单终态 |
+-| ZIP 回归 | **9/9 通过**，退出码 0 | [ZIP 日志](<../tests/engine-output/zip-regression.log>)；真实压缩与畸形 / 超限输入 |
+-| Edge 集成 | **27/27 通过**，退出码 0 | [结果](<../tests/engine-output/results.json>)、[日志](<../tests/engine-output/browser-regression.log>)；Edg/158.0.4370.61，真实排版、搜索准确 CFI、超限首章后的正常章命中 |
+-| Hvigor 编译 / 打包 | **成功，退出码 0** | [最终日志](<../deliverables/build-final.log>)：`BUILD SUCCESSFUL in 18 s 219 ms`；34 项任务全部执行 |
+-| HAP 核验 | 通过 | [报告](<../tests/engine-output/hap-verification.json>)；20 个阅读器资源与源码逐字节相同，313,824 字节 ArkTS 字节码，28 个包条目 |
+-| 编译输入 | 通过 | [构建证明](<../tests/engine-output/build-workspace.json>)；47 个输入在快照复制及构建后逐个核对 SHA-256；HAP 与当前源码绑定 |
+-| 品牌与权限 | 通过 | [SDK 资源转储](<../tests/engine-output/brand-resources.json>)绑定同一 HAP 哈希；默认“纸舟” / en“PaperBoat”、App / EntryAbility 标签、phone、无 INTERNET 权限 |
+-| 签名 / 手机验收 | 未执行 | [设备状态](<../tests/engine-output/device-status.json>)为 `[Empty]`；当前 HAP 未签名，没有匹配调试 Profile |
++| 宿主逻辑 | **109/109，退出 0** | [页面 / 数据 / 资源 / bootstrap 日志](<../tests/engine-output/host-regression.log>)；执行实际 ArkTS 源码，真实临时文件与 SQLite |
++| 阅读统计 | **14/14，退出 0** | [统计日志](<../tests/engine-output/reading-stats-regression.log>)；共计宿主 **123/123** |
++| 引擎命令 | **PASS，退出 0** | [命令日志](<../tests/engine-output/command-regression.log>)；脚本未报告用例总数 |
++| ZIP | **9/9，退出 0** | [ZIP 日志](<../tests/engine-output/zip-regression.log>) |
++| Edge 实际排版 | **31/31，退出 0** | [结果](<../tests/engine-output/results.json>)、[详细像素与事件](<../tests/engine-output/diagnostics.json>)、[已收回作业回执](<../tests/engine-output/browser-regression-receipt.json>)；Edge 158.0.4370.61，UTC `2026-12-10T15:31:03.810Z` |
++| Hvigor | **构建成功，退出 0** | [最终构建日志](<../deliverables/build-final.log>)：`BUILD SUCCESSFUL in 19 s 188 ms`，34 项任务全部执行 |
++| HAP 内容与源码 | **通过** | [报告](<../tests/engine-output/hap-verification.json>)；20 个阅读器资源逐字节相同，47 个构建输入与快照 SHA-256 相同，382,780 字节 ArkTS 字节码，28 个包条目 |
++| 品牌和权限 | **通过** | [SDK 编译资源转储](<../tests/engine-output/brand-resources.json>)；“纸舟” / “PaperBoat”、phone、无 INTERNET 权限 |
++| 签名 / 手机验收 | **未执行** | [设备状态](<../tests/engine-output/device-status.json>)；`hdc list targets` 为 `[Empty]`，HAP 未签名 |
+ 
+-## 新功能与关键回归
++最终宿主联合回归运行于 UTC `2026-12-10T15:42:16.541Z` 至 `15:42:29.422Z`，Node v24.14.1。新[回归入口](<../tools/run-regression.mjs>)将 stdout / stderr 直接写入日志并记录退出码；[执行证明](<../tests/engine-output/host-runs.json>)包含运行前后输入哈希，确认测试期间源码未变。
+ 
+-- 书架搜索书名 / 作者，组合格式与阅读状态，四种排序、50 本分页；偏好重启保留，排序不修改源记录。一次选择最多 50 本，逐本失败隔离，停止仅影响后续书籍，错误计数与 loading 清理覆盖回归。
+-- 搜索结果最多 200 条、20 条一批，原生每页显示 20 条；校验连续 offset、会话 / requestId 和字段。取消、旧会话、超时、失败及换面板不恢复旧结果。搜索使用独立任务，不阻塞翻页和导航快照。
+-- EPUB 单章搜索在解压 / DOM 解析前限制大小和结构，跳过超限章后继续；只有终态报告跳过数量。实际浏览器核对跨节点、块边界、Unicode、未访问 XHTML 回退、TXT 续分段和 CFI 精确 Range。全书 50 Mi 字符预算、200 条上限或失败都明确显示部分覆盖。
+-- 阅读统计仅在有效 opened 后计时；重复 opened 去重、加载 / 关闭 / 后台暂停、静态 30 秒检查点、本地午夜切分、七天缺日补零。毫秒批次独立保存，失败前及提交后重试复用原 batchId，避免双算。
+-- 修复并发 flush 成功收尾时迟到的新进度可能滞留内存的窗口；最后一轮清空检查与锁释放连续执行，迟到 waiter 不能提前成功。统计写失败时仍保存最新 CFI，原统计批次留待后续重试；相应失败与微任务竞态已加入真实 SQLite 回归。
+-- 删除确认拦截背景点击；取消保持书籍，确认期间防重入并阻止打开 / 导入 / 设置和返回键提前关闭。主机回归验证逻辑顺序，真实触控仍待设备。
++Edge 本轮原始 stdout 没有单独落盘；上述浏览器回执明确是从已收回工具作业记录的结果及产物哈希，不冒充原始日志。工作区旧浏览器日志对应历史运行，不作为本轮 31 项证据。
+ 
+-## 产物和可复验性
++## 关键回归证据
+ 
+-[本轮未签名 HAP](<../deliverables/entry-default-unsigned.hap>)：**781,473 字节**。
++- SQLite v2 → v3：从真实缺少分组表的 v2 库重开升级，保留书籍、进度、书签和统计；旧偏好缺失 group 时回退 `all`。
++- 分组名称去首尾空白并归并连续空白，空名 / 控制字符 / 超 40 字符拒绝，重名给出简短提示，最多 100 组。SQLite 触发器注入失败后验证移动和删组事务回滚、成员不丢失，底层 SQL 详情不直接显示给读者。
++- 页面分组筛选与格式、阅读状态、搜索、排序组合；重复提交和处理中导航受到保护。新建分组成功但书籍归组失败时保留已建组并提示重试，删除当前组后将 `all` 选择持久化。
++- Dock 双向切换，不打断导入、删除、分组写入或阅读会话；书架和设置内容占用 Dock 上方的剩余空间。布局和真实点击仍需手机确认。
++- PNG / JPEG / SVG、中文 / 空格 / 百分号路径、查询串 / 片段均覆盖真实浏览器解码。普通 SVG 与 xlink SVG 的像素、内联 SVG 预览像素均为 `[0,0,0,255] × 4`，与包内 PNG 精确一致。
++- 旧 29 项曾只判断尺寸与 alpha 非零，不能排除缺图图标。强化 RGBA 对照后先失败、修复后通过；工作区保留修复前失败证据，不将其当成最新结果。
++- 图片预览开闭事件 `true,false,true,false` 都带正确 bookId / sessionId；旧会话、错误书籍和重复关闭不串状态。原生返回只关闭预览，无额外快照 / 退出；阅读器失败、重试和关闭会清理预览状态。
++- 保留正文搜索精确 CFI、字体、脚注、晚桥 / MIME 故障、章节超限后继续扫描、20,000 分段 TXT 和恢复进度回归。正常浏览器流程外部 HTTP 请求 0、未捕获异常 0、拦截错误 0；预期启动故障和恶意处理器的 CSP 拒绝单列。
++
++## 产物
++
++[本轮未签名 HAP](<../deliverables/entry-default-unsigned.hap>)：**886,925 字节**。
+ 
+ ```text
+-SHA-256 444ca174b3faad36b0b55b264898321cb89fe224ed62f3abd9c4fe932bbb796f
++SHA-256 0ea18e13459e4ba92c5cf18c740be2e86a04330e45297eaebc8c88550da1ceb8
+ ```
+ 
+-[运行源码清单](<../tests/engine-output/source-manifest.json>)记录本轮 HAP 与运行源码哈希；[包核验工具](<../tools/verify-hap.mjs>)同时核对实际编译输入、资源、依赖补丁来源和元数据。哈希报告不宣称能由 ArkTS 字节码反推出源码。目标 SDK 26.0.1 / API 26，最低兼容声明 API 12（50000012），不表示已覆盖所有旧设备。
++[构建证明](<../tests/engine-output/build-workspace.json>)记录英文隔离构建目录、全部输入及最终哈希；[源码清单](<../tests/engine-output/source-manifest.json>)与 HAP 报告绑定。目标 SDK 26.0.1 / API 26，最低兼容声明 API 12；声明不是旧设备实际验收结论。构建警告包括可抛异常、旧 `getContext` / `showToast`、模块 SemVer 以及缺少签名配置，未宣称零警告。
+ 
+-Hvigor 拒绝中文真实路径；目录联接仍会被 SDK 还原。因此[构建入口](<../tools/build-project.mjs>)把已核验输入复制到 F 盘 DSH 下的英文隔离目录，构建后再次核对源码才回写产物。它不修改 SDK，也不迁移项目；调试映射保留在构建目录。新增封装曾暴露正常 mapping 子目录的处理问题，已修复，以上最终命令完整返回 0。
++[交付输入核验](<../tests/engine-output/delivery-input-verification.json>)在导出前核对当前构建输入、运行源码、测试输入、成功日志和浏览器结果哈希，确保与上述真实运行一致；这是交付完整性检查，没有重新执行测试或构建。
+ 
+-独立导出工程与源码包保存在工作区同级的新交付位置；包括 HAP、成功构建日志、测试、来源记录与校验清单，排除构建缓存、浏览器配置和签名凭据。历史更名版工程及其压缩包保留。[已发布的历史 Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)保留，本轮未覆盖远程 Release，也未将历史下载链接称为本轮产物。
++历史冻结交付及已发布的 [alignment 预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)保留。本轮更改与新产物尚未上传 GitHub。
+ 
+-## 验证边界
++## 验证边界与设备步骤
+ 
+-宿主测试转译实际 ArkTS 业务代码，以 Kit / timer / Web 适配器连接临时文件和 Node SQLite；不会模拟 ArkUI 布局、DocumentViewPicker、设备 taskpool 或鸿蒙 RDB 的生命周期。SQLite 的 experimental 提示是宿主 Node 提示，设备应用不依赖 Node SQLite。
++宿主只适配 Kit、时钟、Web 传输与临时文件，不模拟 ArkUI 布局、DocumentViewPicker、设备 taskpool、鸿蒙 RDB 线程或生命周期。Edge 使用固定 HTTPS 源的 CDP 本地响应，不能代替 ArkWeb 拦截 / 权限 / 手势验收。
+ 
+-Edge 在固定 `https://reader.local.invalid` 源通过 CDP 返回实际资源字节，未运行应用 HTTP 服务器。浏览器结果时间为 `2026-12-10T05:52:41.235Z`；正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0，两个预期模块启动故障和 CSP 拒绝恶意事件处理器单列。执行与完整性证明见[摘要](<../tests/engine-output/execution-summary.json>)、[复核](<../tests/engine-output/regression-review.json>)、[源码完整性](<../tests/engine-output/run-integrity.json>)；浏览器运行后仅更新了 vendor 元数据来源说明，未更改被测引擎代码。
++本次没有连接手机、安装或启动应用。需在 DevEco Studio 为 `com.example.harmonyreader` 配置合法匹配的调试签名，连接并授权手机后，按 [README 验收步骤](<../README.md>)检查：右上角分组新建 / 改名 / 删除、单书移动及重启保留；Dock 切换与小屏布局；含中文资源路径及 SVG 的 EPUB 正文与点图缩放、系统返回；目录、搜索、书签、关闭重开和前后台统计。
+ 
+-当前无手机连接，未安装、未运行真机交互。固定 HTTPS 本地拦截、桥注入、Blob CSP、手势、前后台计时、结束进程恢复、模态触控与文件选择器仍待设备。编译保留 API 弃用 / 可抛异常和缺少签名的警告；`SignHap` 完成不表示已签名。需要为当前包名配置合法匹配调试签名后，按[设备验收步骤](<../README.md>)安装验证。
+-
+-统计从本版开始记录，不重建此前历史时长；手动调时或时区改变可能影响区间归属。只认识 v1 的旧构建无法读取新 v2 数据库。大书、复杂固定排版、混淆字体及接近大小上限的设备性能仍待覆盖。全文搜索有资源预算和停滞超时，没有全书绝对墙钟时限；部分搜索结果不会被表述为全书无命中。
++阅读器继续关闭在线图片 / 任意文件访问，开启本地图片自动加载；出版物清理、CSP、同源 Blob 以及无 INTERNET 权限保持。未支持 DRM、所有复杂固定排版或所有图片格式；大书、复杂字体 / SVG CSS、嵌套 SVG、极限内存与低版本设备仍需扩大样本。统计不重建旧历史时长，突发结束进程仍可能丢失最后未落库的少量进度。
+--- alignment/entry/src/main/ets/data/ReaderStore.ets
++++ groups-images/entry/src/main/ets/data/ReaderStore.ets
+@@ -4,7 +4,7 @@
+ import { taskpool, util } from '@kit.ArkTS';
+ import {
+   Book, BookFormat, Chapter, Bookmark, ReaderSettings, ReadingStats, ReadingDay, ReadingActivityBatch,
+-  ShelfSettings, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
++  ShelfSettings, ShelfGroup, ShelfBookGroup, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
+ } from '../model/ReaderModels';
+ import { defaultShelfSettings, normalizeShelfSettings } from './ShelfLibrary';
+ import { boundedProgress, normalizeSettings } from './ReaderValidation';
+@@ -51,7 +51,7 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 2) {
++    if (db.version > 3) {
+       await db.close();
+       throw new Error('阅读数据版本较新，请使用更新版本的应用');
+     }
+@@ -77,7 +77,14 @@
+       'duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0), last_read_at INTEGER NOT NULL)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_date ON reading_activity(local_date)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_session ON reading_activity(session_id)');
+-    db.version = 2;
++    await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_groups (' +
++      'id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, created_at INTEGER NOT NULL)');
++    await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_book_groups (' +
++      'book_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, ' +
++      'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE, ' +
++      'FOREIGN KEY(group_id) REFERENCES shelf_groups(id) ON DELETE CASCADE)');
++    await db.executeSql('CREATE INDEX IF NOT EXISTS shelf_book_groups_group ON shelf_book_groups(group_id)');
++    db.version = 3;
+     const settings: preferences.Preferences = await preferences.getPreferences(context, { name: 'reader_settings' });
+     this.db = db;
+     this.settings = settings;
+@@ -443,6 +450,7 @@
+       const db: relationalStore.RdbStore = this.database();
+       db.beginTransaction();
+       try {
++        await db.executeSql('DELETE FROM shelf_book_groups WHERE book_id = ?', [bookId]);
+         await db.executeSql('DELETE FROM bookmarks WHERE book_id = ?', [bookId]);
+         await db.executeSql('DELETE FROM chapters WHERE book_id = ?', [bookId]);
+         await db.executeSql('DELETE FROM books WHERE id = ?', [bookId]);
+@@ -450,6 +458,152 @@
+       } catch (error) {
+         db.rollBack();
+         throw error instanceof Error ? error : new Error(String(error));
++      }
++    });
++  }
++
++  listShelfGroups(): Promise<ShelfGroup[]> {
++    return this.enqueue(async (): Promise<ShelfGroup[]> => {
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT id, name, created_at FROM shelf_groups ORDER BY created_at ASC, name COLLATE NOCASE ASC LIMIT 100');
++      const groups: ShelfGroup[] = [];
++      try {
++        while (result.goToNextRow()) {
++          groups.push({
++            id: this.stringValue(result, 'id'), name: this.stringValue(result, 'name'),
++            createdAt: this.numberValue(result, 'created_at')
++          });
++        }
++      } finally {
++        result.close();
++      }
++      return groups;
++    });
++  }
++
++  listShelfBookGroups(): Promise<ShelfBookGroup[]> {
++    return this.enqueue(async (): Promise<ShelfBookGroup[]> => {
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT book_id, group_id FROM shelf_book_groups ORDER BY book_id ASC');
++      const assignments: ShelfBookGroup[] = [];
++      try {
++        while (result.goToNextRow()) {
++          assignments.push({ bookId: this.stringValue(result, 'book_id'), groupId: this.stringValue(result, 'group_id') });
++        }
++      } finally {
++        result.close();
++      }
++      return assignments;
++    });
++  }
++
++  private shelfGroupName(name: string): string {
++    const safeName: string = name.trim().replace(/\s+/g, ' ');
++    if (safeName.length === 0) throw new Error('分组名称不能为空');
++    if (safeName.length > 40) throw new Error('分组名称不能超过 40 个字符');
++    if (/[\u0000-\u001F\u007F]/.test(safeName)) throw new Error('分组名称包含无效字符');
++    return safeName;
++  }
++
++  private async shelfGroupExists(groupId: string): Promise<boolean> {
++    const result: relationalStore.ResultSet = await this.database().querySql(
++      'SELECT id FROM shelf_groups WHERE id = ?', [groupId]);
++    try {
++      return result.goToNextRow();
++    } finally {
++      result.close();
++    }
++  }
++
++  private async shelfGroupNameExists(name: string, excludingId: string = ''): Promise<boolean> {
++    const result: relationalStore.ResultSet = await this.database().querySql(
++      'SELECT id FROM shelf_groups WHERE name = ? COLLATE NOCASE AND id <> ?', [name, excludingId]);
++    try {
++      return result.goToNextRow();
++    } finally {
++      result.close();
++    }
++  }
++
++  /** Only known validation messages reach the UI; database details stay internal. */
++  private shelfGroupError(error: Error | string, fallback: string): Error {
++    const message: string = error instanceof Error ? error.message : String(error);
++    if (message === '分组名称已存在' || message === '最多可创建 100 个分组' ||
++      message === '所选分组已不存在' || message === '这本书已从书架移除') return new Error(message);
++    return new Error(fallback);
++  }
++
++  async createShelfGroup(name: string): Promise<ShelfGroup> {
++    const safeName: string = this.shelfGroupName(name);
++    return this.enqueue(async (): Promise<ShelfGroup> => {
++      try {
++        if (await this.shelfGroupNameExists(safeName)) throw new Error('分组名称已存在');
++        const count: relationalStore.ResultSet = await this.database().querySql('SELECT COUNT(*) AS total FROM shelf_groups');
++        try {
++          if (count.goToNextRow() && this.numberValue(count, 'total') >= 100) throw new Error('最多可创建 100 个分组');
++        } finally {
++          count.close();
++        }
++        const group: ShelfGroup = { id: util.generateRandomUUID(false), name: safeName, createdAt: Date.now() };
++        await this.database().executeSql('INSERT INTO shelf_groups (id,name,created_at) VALUES (?,?,?)',
++          [group.id, group.name, group.createdAt]);
++        return group;
++      } catch (error) {
++        throw this.shelfGroupError(error, '无法创建分组，请稍后重试');
++      }
++    });
++  }
++
++  async renameShelfGroup(groupId: string, name: string): Promise<void> {
++    const safeName: string = this.shelfGroupName(name);
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(groupId)) throw new Error('分组标识无效');
++    return this.enqueue(async (): Promise<void> => {
++      try {
++        if (!(await this.shelfGroupExists(groupId))) throw new Error('所选分组已不存在');
++        if (await this.shelfGroupNameExists(safeName, groupId)) throw new Error('分组名称已存在');
++        await this.database().executeSql('UPDATE shelf_groups SET name = ? WHERE id = ?', [safeName, groupId]);
++      } catch (error) {
++        throw this.shelfGroupError(error, '无法修改分组名称，请稍后重试');
++      }
++    });
++  }
++
++  deleteShelfGroup(groupId: string): Promise<void> {
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(groupId)) return Promise.reject(new Error('分组标识无效'));
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        if (!(await this.shelfGroupExists(groupId))) throw new Error('所选分组已不存在');
++        await db.executeSql('DELETE FROM shelf_book_groups WHERE group_id = ?', [groupId]);
++        await db.executeSql('DELETE FROM shelf_groups WHERE id = ?', [groupId]);
++        db.commit();
++      } catch (error) {
++        db.rollBack();
++        throw this.shelfGroupError(error, '无法删除分组，请稍后重试');
++      }
++    });
++  }
++
++  setBookShelfGroup(bookId: string, groupId: string): Promise<void> {
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId) ||
++      (groupId.length > 0 && !/^[A-Za-z0-9_-]{1,80}$/.test(groupId))) {
++      return Promise.reject(new Error('书籍或分组标识无效'));
++    }
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        await this.findBook(bookId);
++        await db.executeSql('DELETE FROM shelf_book_groups WHERE book_id = ?', [bookId]);
++        if (groupId.length > 0) {
++          if (!(await this.shelfGroupExists(groupId))) throw new Error('所选分组已不存在');
++          await db.executeSql('INSERT INTO shelf_book_groups (book_id,group_id) VALUES (?,?)', [bookId, groupId]);
++        }
++        db.commit();
++      } catch (error) {
++        db.rollBack();
++        throw this.shelfGroupError(error, '无法保存书籍分组，请稍后重试');
+       }
+     });
+   }
+--- alignment/entry/src/main/ets/data/ShelfLibrary.ets
++++ groups-images/entry/src/main/ets/data/ShelfLibrary.ets
+@@ -1,14 +1,15 @@
+-import { Book, ShelfSettings } from '../model/ReaderModels';
++import { Book, ShelfBookGroup, ShelfSettings } from '../model/ReaderModels';
+ 
+ export function defaultShelfSettings(): ShelfSettings {
+-  return { sort: 'recent', format: 'all', status: 'all' };
++  return { sort: 'recent', format: 'all', status: 'all', group: 'all' };
+ }
+ 
+ export function normalizeShelfSettings(value: ShelfSettings): ShelfSettings {
+   return {
+     sort: value.sort === 'imported' || value.sort === 'title' || value.sort === 'progress' ? value.sort : 'recent',
+     format: value.format === 'txt' || value.format === 'epub' ? value.format : 'all',
+-    status: value.status === 'unread' || value.status === 'reading' || value.status === 'finished' ? value.status : 'all'
++    status: value.status === 'unread' || value.status === 'reading' || value.status === 'finished' ? value.status : 'all',
++    group: typeof value.group === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value.group) ? value.group : 'all'
+   };
+ }
+ 
+@@ -18,11 +19,17 @@
+ }
+ 
+ /** Derive the displayed library without mutating persisted book order or metadata. */
+-export function filterShelf(books: Book[], query: string, settings: ShelfSettings): Book[] {
++export function filterShelf(books: Book[], query: string, settings: ShelfSettings,
++  assignments: ShelfBookGroup[] = []): Book[] {
+   const needle: string = query.trim().toLocaleLowerCase();
+   const safe: ShelfSettings = normalizeShelfSettings(settings);
++  const groupByBook: Map<string, string> = new Map<string, string>();
++  for (const assignment of assignments) groupByBook.set(assignment.bookId, assignment.groupId);
+   const visible: Book[] = books.filter((book: Book): boolean => {
+-    return (safe.format === 'all' || safe.format === book.format) &&
++    const groupId: string | undefined = groupByBook.get(book.id);
++    const groupMatches: boolean = safe.group === 'all' ||
++      (safe.group === 'ungrouped' ? groupId === undefined : groupId === safe.group);
++    return groupMatches && (safe.format === 'all' || safe.format === book.format) &&
+       (safe.status === 'all' || safe.status === readingStatus(book)) &&
+       (needle.length === 0 || book.title.toLocaleLowerCase().includes(needle) || book.author.toLocaleLowerCase().includes(needle));
+   });
+--- alignment/entry/src/main/ets/model/ReaderModels.ets
++++ groups-images/entry/src/main/ets/model/ReaderModels.ets
+@@ -42,6 +42,18 @@
+   sort: string;
+   format: string;
+   status: string;
++  group: string;
++}
++
++export interface ShelfGroup {
++  id: string;
++  name: string;
++  createdAt: number;
++}
++
++export interface ShelfBookGroup {
++  bookId: string;
++  groupId: string;
+ }
+ 
+ export interface ReaderSettings {
+--- alignment/entry/src/main/ets/pages/Index.ets
++++ groups-images/entry/src/main/ets/pages/Index.ets
+@@ -3,7 +3,7 @@
+ import { picker } from '@kit.CoreFileKit';
+ import { webview } from '@kit.ArkWeb';
+ import { promptAction } from '@kit.ArkUI';
+-import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
++import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, ShelfGroup, ShelfBookGroup, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
+ import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+ import { readerRuntime } from '../data/ReaderRuntime';
+@@ -41,6 +41,7 @@
+   code?: string;
+   message?: string;
+   recoverable?: boolean;
++  open?: boolean;
+   index?: number;
+   requestId?: string;
+   location?: string;
+@@ -105,6 +106,14 @@
+   @State private shelfBooks: Book[] = [];
+   @State private shelfQuery: string = '';
+   @State private shelfSettings: ShelfSettings = defaultShelfSettings();
++  @State private shelfGroups: ShelfGroup[] = [];
++  @State private shelfAssignments: ShelfBookGroup[] = [];
++  @State private groupPanel: boolean = false;
++  @State private groupBookTarget: Book | null = null;
++  @State private groupNameDraft: string = '';
++  @State private renamingGroupId: string = '';
++  @State private confirmDeleteGroupId: string = '';
++  @State private groupBusy: boolean = false;
+   @State private shelfPageIndex: number = 0;
+   @State private pendingRemoval: Book | null = null;
+   @State private removingBook: boolean = false;
+@@ -131,6 +140,8 @@
+   @State private importCancelRequested: boolean = false;
+   @State private readerLoading: boolean = false;
+   @State private readerError: string = '';
++  @State private imagePreviewOpen: boolean = false;
++  private closingImagePreview: boolean = false;
+   private engineReady: boolean = false;
+   private startedSessionId: string = '';
+   private bootProbeTimer: number = -1;
+@@ -184,11 +195,18 @@
+ 
+   private async reloadBooks(): Promise<void> {
+     this.books = await this.store.listBooks();
++    this.shelfGroups = await this.store.listShelfGroups();
++    this.shelfAssignments = await this.store.listShelfBookGroups();
+     this.refreshShelf();
+   }
+ 
+   private refreshShelf(): void {
+-    this.shelfBooks = filterShelf(this.books, this.shelfQuery, this.shelfSettings);
++    const selected: string = this.shelfSettings.group;
++    if (selected !== 'all' && selected !== 'ungrouped' && !this.shelfGroups.some((group: ShelfGroup): boolean => group.id === selected)) {
++      this.shelfSettings = { sort: this.shelfSettings.sort, format: this.shelfSettings.format,
++        status: this.shelfSettings.status, group: 'all' };
++    }
++    this.shelfBooks = filterShelf(this.books, this.shelfQuery, this.shelfSettings, this.shelfAssignments);
+     this.shelfPageIndex = 0;
+   }
+ 
+@@ -201,8 +219,8 @@
+     this.refreshShelf();
+   }
+ 
+-  private async updateShelf(sort: string, format: string, status: string): Promise<void> {
+-    this.shelfSettings = { sort: sort, format: format, status: status };
++  private async updateShelf(sort: string, format: string, status: string, group: string = this.shelfSettings.group): Promise<void> {
++    this.shelfSettings = { sort: sort, format: format, status: status, group: group };
+     this.refreshShelf();
+     try {
+       await this.store.saveShelfSettings(this.shelfSettings);
+@@ -237,12 +255,148 @@
+     return '全部进度';
+   }
+ 
++  private shelfGroupLabel(): string {
++    if (this.shelfSettings.group === 'ungrouped') return '未分组';
++    if (this.shelfSettings.group === 'all') return '全部分组';
++    const group: ShelfGroup | undefined = this.shelfGroups.find((item: ShelfGroup): boolean => item.id === this.shelfSettings.group);
++    return group === undefined ? '全部分组' : group.name;
++  }
++
++  private groupNameForBook(bookId: string): string {
++    const assignment: ShelfBookGroup | undefined = this.shelfAssignments.find((item: ShelfBookGroup): boolean => item.bookId === bookId);
++    if (assignment === undefined) return '未分组';
++    const group: ShelfGroup | undefined = this.shelfGroups.find((item: ShelfGroup): boolean => item.id === assignment.groupId);
++    return group === undefined ? '未分组' : group.name;
++  }
++
++  private openGroupPanel(): void {
++    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy) return;
++    this.groupBookTarget = null;
++    this.groupNameDraft = '';
++    this.renamingGroupId = '';
++    this.confirmDeleteGroupId = '';
++    this.groupPanel = true;
++  }
++
++  private openBookGroup(book: Book): void {
++    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy) return;
++    this.groupBookTarget = book;
++    this.groupNameDraft = '';
++    this.renamingGroupId = '';
++    this.confirmDeleteGroupId = '';
++    this.groupPanel = true;
++  }
++
++  private closeGroupPanel(): void {
++    if (this.groupBusy) return;
++    this.groupPanel = false;
++    this.groupBookTarget = null;
++    this.groupNameDraft = '';
++    this.renamingGroupId = '';
++    this.confirmDeleteGroupId = '';
++  }
++
++  private async chooseShelfGroup(groupId: string): Promise<void> {
++    const target: Book | null = this.groupBookTarget;
++    if (this.groupBusy) return;
++    this.groupBusy = true;
++    try {
++      if (target === null) {
++        await this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, groupId);
++      } else {
++        await this.store.setBookShelfGroup(target.id, groupId === 'ungrouped' ? '' : groupId);
++        await this.reloadBooks();
++        this.showNotice(groupId === 'ungrouped' ? '已将《' + target.title + '》移出分组' :
++          '已将《' + target.title + '》移入“' + this.groupNameForBook(target.id) + '”');
++      }
++      this.groupPanel = false;
++      this.groupBookTarget = null;
++    } catch (error) {
++      this.showNotice('书籍分组保存失败：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private async createShelfGroup(): Promise<void> {
++    if (this.groupBusy) return;
++    const target: Book | null = this.groupBookTarget;
++    this.groupBusy = true;
++    let created: ShelfGroup | null = null;
++    try {
++      created = await this.store.createShelfGroup(this.groupNameDraft);
++      this.groupNameDraft = '';
++      // 创建与归组分别提交；即使归组失败，也展示已成功创建的分组以便重试。
++      await this.reloadBooks();
++      if (target === null) {
++        await this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, created.id);
++        this.showNotice('已创建分组“' + created.name + '”');
++      } else {
++        await this.store.setBookShelfGroup(target.id, created.id);
++        await this.reloadBooks();
++        this.showNotice('已创建分组并将《' + target.title + '》移入“' + created.name + '”');
++        this.groupPanel = false;
++        this.groupBookTarget = null;
++      }
++    } catch (error) {
++      this.showNotice(created === null ? '创建分组失败：' + this.errorText(error) :
++        '分组“' + created.name + '”已创建，' + (target === null ? '书架刷新失败' : '书籍归组未完成，请在列表中重试') + '：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private async renameShelfGroup(group: ShelfGroup): Promise<void> {
++    if (this.groupBusy) return;
++    this.groupBusy = true;
++    try {
++      await this.store.renameShelfGroup(group.id, this.groupNameDraft);
++      await this.reloadBooks();
++      this.groupNameDraft = '';
++      this.renamingGroupId = '';
++      this.showNotice('分组名称已更新');
++    } catch (error) {
++      this.showNotice('修改分组失败：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private async deleteShelfGroup(group: ShelfGroup): Promise<void> {
++    if (this.groupBusy) return;
++    if (this.confirmDeleteGroupId !== group.id) {
++      this.confirmDeleteGroupId = group.id;
++      return;
++    }
++    const wasSelected: boolean = this.shelfSettings.group === group.id;
++    this.groupBusy = true;
++    try {
++      await this.store.deleteShelfGroup(group.id);
++      await this.reloadBooks();
++      if (wasSelected) {
++        await this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, 'all');
++      }
++      this.confirmDeleteGroupId = '';
++      this.showNotice('分组已删除，书籍仍保留在书架');
++    } catch (error) {
++      this.showNotice('删除分组失败：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private openShelf(): void {
++    if (this.pendingRemoval !== null || this.removingBook || this.isLoading || this.importingBooks || this.groupBusy || this.groupPanel) return;
++    if (this.route !== 'reader') this.route = 'shelf';
++  }
++
+   private showNotice(message: string): void {
+     this.noticeText = message.substring(0, 600);
+   }
+ 
+   private async openSettings(): Promise<void> {
+-    if (this.pendingRemoval !== null || this.removingBook || this.isLoading) return;
++    if (this.route === 'reader' || this.pendingRemoval !== null || this.removingBook || this.isLoading ||
++      this.importingBooks || this.groupBusy || this.groupPanel) return;
+     this.route = 'settings';
+     try {
+       await readerRuntime.flush();
+@@ -266,7 +420,7 @@
+   }
+ 
+   private async pickAndImport(): Promise<void> {
+-    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook) return;
++    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel) return;
+     this.isLoading = true;
+     try {
+       const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
+@@ -314,7 +468,7 @@
+   }
+ 
+   private async openBook(book: Book): Promise<void> {
+-    if (this.pendingRemoval !== null || this.removingBook) return;
++    if (this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.importingBooks) return;
+     try {
+       this.cancelSearch();
+       this.searchQuery = '';
+@@ -363,10 +517,14 @@
+     this.engineReady = false;
+     this.startedSessionId = '';
+     this.readerError = '';
++    this.imagePreviewOpen = false;
++    this.closingImagePreview = false;
+   }
+ 
+   private failReader(message: string): void {
+     if (this.route !== 'reader') return;
++    this.imagePreviewOpen = false;
++    this.closingImagePreview = false;
+     readerRuntime.stopReading();
+     this.cancelSearch();
+     this.clearBootProbe();
+@@ -501,6 +659,12 @@
+     }
+     if (this.readerError.length > 0) return;
+     if (book === null || event.bookId !== book.id || event.sessionId !== this.activeSessionId) {
++      return;
++    }
++    if (event.type === 'imagePreview') {
++      if (typeof event.open === 'boolean' && this.route === 'reader' && !this.closingReader) {
++        this.imagePreviewOpen = event.open;
++      }
+       return;
+     }
+     if (event.type === 'searchResults') {
+@@ -1000,7 +1164,7 @@
+   }
+ 
+   private requestRemoveBook(book: Book): void {
+-    if (this.route !== 'shelf' || this.isLoading || this.removingBook) return;
++    if (this.route !== 'shelf' || this.isLoading || this.removingBook || this.importingBooks || this.groupBusy || this.groupPanel) return;
+     this.pendingRemoval = book;
+   }
+ 
+@@ -1026,6 +1190,24 @@
+     }
+   }
+ 
++  private async closeImagePreview(): Promise<void> {
++    if (!this.imagePreviewOpen || this.closingImagePreview) return;
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || this.route !== 'reader') return;
++    this.closingImagePreview = true;
++    try {
++      const response: string = await this.sendCommand({ type: 'closeImagePreview', bookId: book.id, sessionId: sessionId });
++      if (this.activeSessionId !== sessionId) return;
++      if (response === 'accepted') this.imagePreviewOpen = false;
++      else this.showNotice('图片预览暂时无法关闭，请使用图片上方的关闭按钮。');
++    } catch (_) {
++      if (this.activeSessionId === sessionId) this.showNotice('图片预览暂时无法关闭，请使用图片上方的关闭按钮。');
++    } finally {
++      if (this.activeSessionId === sessionId) this.closingImagePreview = false;
++    }
++  }
++
+   onBackPress(): boolean {
+     if (this.noticeText.length > 0) {
+       this.clearNotice();
+@@ -1035,11 +1217,19 @@
+       if (!this.removingBook) this.pendingRemoval = null;
+       return true;
+     }
++    if (this.groupPanel) {
++      this.closeGroupPanel();
++      return true;
++    }
+     if (this.panel.length > 0 && this.route === 'reader') {
+       this.cancelSearch();
+       this.panel = '';
+       return true;
+     }
++    if (this.route === 'reader' && (this.imagePreviewOpen || this.closingImagePreview)) {
++      void this.closeImagePreview();
++      return true;
++    }
+     if (this.route === 'reader') {
+       void this.closeReader();
+       return true;
+@@ -1075,11 +1265,17 @@
+     Stack() {
+       if (this.route === 'reader') {
+         this.readerPage();
+-      } else if (this.route === 'settings') {
+-        this.settingsPage();
+       } else {
+-        this.shelfPage();
+-      }
++        Column() {
++          if (this.route === 'settings') {
++            this.settingsPage();
++          } else {
++            this.shelfPage();
++          }
++          this.bottomDock();
++        }.width('100%').height('100%');
++      }
++      if (this.groupPanel) this.shelfGroupPanel();
+       if (this.pendingRemoval !== null) {
+         Column() {
+           Column({ space: 14 }) {
+@@ -1113,14 +1309,139 @@
+   }
+ 
+   @Builder
++  private bottomDock() {
++    Row({ space: 10 }) {
++      Button(this.route === 'shelf' ? '▤  书架' : '书架')
++        .fontSize(14).fontWeight(this.route === 'shelf' ? FontWeight.Medium : FontWeight.Regular)
++        .fontColor(this.route === 'shelf' ? '#315D53' : '#7B887F')
++        .backgroundColor(this.route === 'shelf' ? '#E5ECE4' : '#00000000')
++        .borderRadius(18).layoutWeight(1).height(46)
++        .onClick((): void => { this.openShelf(); });
++      Button(this.route === 'settings' ? '⚙  设置' : '设置')
++        .fontSize(14).fontWeight(this.route === 'settings' ? FontWeight.Medium : FontWeight.Regular)
++        .fontColor(this.route === 'settings' ? '#315D53' : '#7B887F')
++        .backgroundColor(this.route === 'settings' ? '#E5ECE4' : '#00000000')
++        .borderRadius(18).layoutWeight(1).height(46)
++        .onClick((): void => { void this.openSettings(); });
++    }
++    .width('100%').height(68).padding({ left: 26, right: 26, top: 8, bottom: 10 })
++    .backgroundColor('#FFFEFA');
++  }
++
++  @Builder
++  private shelfGroupPanel() {
++    Column() {
++      Column({ space: 12 }) {
++        Row() {
++          Column({ space: 3 }) {
++            Text(this.groupBookTarget === null ? '书架分组' : '选择分组')
++              .fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32');
++            if (this.groupBookTarget !== null) {
++              Text(this.groupBookTarget.title).fontSize(12).fontColor('#78867D')
++                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++            }
++          }.alignItems(HorizontalAlign.Start).layoutWeight(1);
++          Button('×').fontSize(23).fontColor('#52645A').backgroundColor('#00000000')
++            .enabled(!this.groupBusy).onClick((): void => { this.closeGroupPanel(); });
++        }.width('100%');
++        if (this.groupBookTarget !== null) {
++          Button('未分组').fontSize(14).fontColor('#315D53').backgroundColor('#E5ECE4')
++            .borderRadius(14).width('100%').enabled(!this.groupBusy)
++            .onClick((): void => { void this.chooseShelfGroup('ungrouped'); });
++          if (this.shelfGroups.length === 0) {
++            Column({ space: 8 }) {
++              Text('还没有自定义分组').fontSize(14).fontColor('#65776D');
++              Text('可以在下方新建分组并直接归入这本书。').fontSize(12).fontColor('#8A978F');
++            }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++          } else {
++            List({ space: 7 }) {
++              ForEach(this.shelfGroups, (group: ShelfGroup) => {
++                ListItem() {
++                  Button(group.name).fontSize(14).fontColor('#315D53').backgroundColor('#F1F3ED')
++                    .borderRadius(14).width('100%').enabled(!this.groupBusy)
++                    .onClick((): void => { void this.chooseShelfGroup(group.id); });
++                }
++              }, (group: ShelfGroup): string => group.id);
++            }.width('100%').layoutWeight(1);
++          }
++        } else {
++          Row({ space: 8 }) {
++            Button(this.shelfSettings.group === 'all' ? '全部书籍 ✓' : '全部书籍').fontSize(12)
++              .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++              .onClick((): void => { void this.chooseShelfGroup('all'); });
++            Button(this.shelfSettings.group === 'ungrouped' ? '未分组 ✓' : '未分组').fontSize(12)
++              .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++              .onClick((): void => { void this.chooseShelfGroup('ungrouped'); });
++          }.width('100%');
++          if (this.shelfGroups.length === 0) {
++            Column({ space: 8 }) {
++              Text('还没有自定义分组').fontSize(14).fontColor('#65776D');
++              Text('创建分组后，可从书籍卡片中将书移入。').fontSize(12).fontColor('#8A978F');
++            }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++          } else {
++            List({ space: 7 }) {
++              ForEach(this.shelfGroups, (group: ShelfGroup) => {
++                ListItem() {
++                  if (this.renamingGroupId === group.id) {
++                    Row({ space: 6 }) {
++                      TextInput({ placeholder: '分组名称', text: this.groupNameDraft })
++                        .fontSize(13).layoutWeight(1).backgroundColor('#F1F3ED').borderRadius(12)
++                        .enabled(!this.groupBusy)
++                        .onChange((value: string): void => { this.groupNameDraft = value.substring(0, 40); });
++                      Button('保存').fontSize(11).fontColor('#FFFFFF').backgroundColor('#315D53')
++                        .enabled(!this.groupBusy).onClick((): void => { void this.renameShelfGroup(group); });
++                      Button('取消').fontSize(11).fontColor('#65776D').backgroundColor('#E5ECE4')
++                        .enabled(!this.groupBusy).onClick((): void => { this.renamingGroupId = ''; this.groupNameDraft = ''; });
++                    }.width('100%');
++                  } else {
++                    Row({ space: 6 }) {
++                      Button(group.name + (this.shelfSettings.group === group.id ? ' ✓' : ''))
++                        .fontSize(12).fontColor('#315D53').backgroundColor('#F1F3ED').borderRadius(12)
++                        .layoutWeight(1).onClick((): void => { void this.chooseShelfGroup(group.id); });
++                      Button('改名').fontSize(10).fontColor('#60746A').backgroundColor('#E5ECE4')
++                        .borderRadius(10).onClick((): void => {
++                          this.renamingGroupId = group.id;
++                          this.groupNameDraft = group.name;
++                          this.confirmDeleteGroupId = '';
++                        });
++                      Button(this.confirmDeleteGroupId === group.id ? '确认删除' : '删除').fontSize(10)
++                        .fontColor('#8A6255').backgroundColor('#F1ECE4').borderRadius(10)
++                        .enabled(!this.groupBusy).onClick((): void => { void this.deleteShelfGroup(group); });
++                    }.width('100%');
++                  }
++                }
++              }, (group: ShelfGroup): string => group.id);
++            }.width('100%').layoutWeight(1);
++          }
++        }
++        Row({ space: 7 }) {
++          TextInput({ placeholder: this.renamingGroupId.length > 0 ? '输入新名称' : '新建分组名称', text: this.groupNameDraft })
++            .fontSize(13).backgroundColor('#F1F3ED').borderRadius(12).layoutWeight(1)
++            .enabled(!this.groupBusy && this.renamingGroupId.length === 0)
++            .onChange((value: string): void => { this.groupNameDraft = value.substring(0, 40); });
++          Button(this.groupBusy ? '处理中…' : '新建').fontSize(12).fontColor('#FFFFFF')
++            .backgroundColor('#315D53').borderRadius(13).enabled(!this.groupBusy && this.renamingGroupId.length === 0)
++            .onClick((): void => { void this.createShelfGroup(); });
++        }.width('100%');
++        Text(this.groupBookTarget === null ? '删除分组不会删除书籍，成员会回到未分组。' : '每本书只属于一个分组；移入新组会替换当前分组。')
++          .fontSize(11).fontColor('#87928A').width('100%');
++      }.padding(18).width('90%').height('78%').backgroundColor('#FFFEFA').borderRadius(22)
++        .shadow({ radius: 28, color: '#30000000', offsetY: 8 });
++    }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000')
++      .onClick((): void => {});
++  }
++
++  @Builder
+   private shelfPage() {
+     Column() {
+-      Row() {
++      Row({ space: 8 }) {
+         Column({ space: 4 }) {
+           Text($r('app.string.app_name')).fontSize(13).fontColor('#769086').fontWeight(FontWeight.Medium);
+           Text('我的书架').fontSize(29).fontWeight(FontWeight.Bold).fontColor('#273A32');
+         }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+-        Button('＋ 导入书籍').fontSize(14).fontWeight(FontWeight.Medium)
++        Button('分组').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(16)
++          .onClick((): void => { this.openGroupPanel(); });
++        Button('＋ 导入书籍').fontSize(13).fontWeight(FontWeight.Medium)
+           .fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(18)
+           .onClick((): void => { this.pickAndImport(); });
+       }.width('100%').padding({ left: 22, right: 22, top: 24, bottom: 16 });
+@@ -1129,8 +1450,6 @@
+         Text('·').fontSize(14).fontColor('#A0AAA2');
+         Text('仅保存在本机').fontSize(13).fontColor('#708077');
+         Blank();
+-        Button('设置').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14)
+-          .onClick((): void => { void this.openSettings(); });
+       }.width('100%').padding({ left: 24, right: 22, bottom: 16 });
+       Row({ space: 8 }) {
+         TextInput({ placeholder: '搜索书名或作者', text: this.shelfQuery })
+@@ -1152,7 +1471,22 @@
+           .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+           .onClick((): void => { this.updateShelf(this.shelfSettings.sort, 'epub', this.shelfSettings.status); });
+         Text(this.shelfBooks.length.toString() + ' 本').fontSize(12).fontColor('#7A887F').layoutWeight(1).textAlign(TextAlign.End);
+-      }.width('100%').padding({ left: 22, right: 22, bottom: 10 });
++      }.width('100%').padding({ left: 22, right: 22, bottom: 8 });
++      Scroll() {
++        Row({ space: 7 }) {
++          Button(this.shelfSettings.group === 'all' ? '全部 ✓' : '全部').fontSize(11)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, 'all'); });
++          Button(this.shelfSettings.group === 'ungrouped' ? '未分组 ✓' : '未分组').fontSize(11)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, 'ungrouped'); });
++          ForEach(this.shelfGroups, (group: ShelfGroup) => {
++            Button(this.shelfSettings.group === group.id ? group.name + ' ✓' : group.name).fontSize(11)
++              .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++              .onClick((): void => { this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, group.id); });
++          }, (group: ShelfGroup): string => group.id);
++        }.padding({ left: 22, right: 22, bottom: 8 });
++      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').height(40);
+       if (this.isLoading) {
+         Column({ space: 12 }) {
+           LoadingProgress().color('#315D53').width(38).height(38);
+@@ -1173,7 +1507,7 @@
+           Text('没有匹配的书籍').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#35473E');
+           Text('试试清空搜索词或切换格式、进度筛选。').fontSize(13).fontColor('#819087');
+           Button('清除筛选').fontSize(13).fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(16)
+-            .onClick((): void => { this.shelfQuery = ''; void this.updateShelf(this.shelfSettings.sort, 'all', 'all'); });
++            .onClick((): void => { this.shelfQuery = ''; void this.updateShelf(this.shelfSettings.sort, 'all', 'all', 'all'); });
+         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+       } else {
+         List({ space: 12 }) {
+@@ -1191,6 +1525,12 @@
+                     .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+                   Text(book.author.length > 0 ? book.author : book.chapterLabel || '本地书籍')
+                     .fontSize(12).fontColor('#839087').maxLines(1).width('100%');
++                  Row({ space: 6 }) {
++                    Text('分组 · ' + this.groupNameForBook(book.id)).fontSize(11).fontColor('#748579')
++                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
++                    Button('调整分组').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4')
++                      .borderRadius(11).height(28).onClick((): void => { this.openBookGroup(book); });
++                  }.width('100%');
+                   Row({ space: 8 }) {
+                     Progress({ value: book.progress * 100, total: 100, type: ProgressType.Linear })
+                       .color('#6C9380').backgroundColor('#E2E8DF').layoutWeight(1).height(4);
+@@ -1233,7 +1573,7 @@
+         Text(this.statusText).fontSize(13).fontColor('#728078').padding({ left: 22, right: 22, bottom: 12 });
+       }
+     }
+-    .width('100%').height('100%').backgroundColor(this.themeBackground());
++    .width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
+   }
+ 
+   @Builder
+@@ -1590,6 +1930,6 @@
+       .padding(22).width('100%').alignItems(HorizontalAlign.Start).backgroundColor('#FFFEFA').borderRadius(20);
+       }.width('100%').layoutWeight(1).align(Alignment.Top);
+     }
+-    .width('100%').height('100%').padding({ left: 18, right: 18, bottom: 18 }).backgroundColor('#F6F4ED');
++    .width('100%').layoutWeight(1).padding({ left: 18, right: 18, bottom: 18 }).backgroundColor('#F6F4ED');
+   }
+ }
+--- alignment/entry/src/main/resources/rawfile/reader/index.html
++++ groups-images/entry/src/main/resources/rawfile/reader/index.html
+@@ -11,6 +11,11 @@
+   <main id="reader" aria-label="书籍正文"></main>
+   <div id="status" role="status">正在准备阅读…</div>
+   <dialog id="note"><div id="note-content"></div><button id="note-close" type="button">返回正文</button></dialog>
++  <dialog id="image-preview" aria-label="图片预览">
++    <div id="image-toolbar"><span id="image-title">图片预览</span><button id="image-zoom-out" type="button" aria-label="缩小图片">−</button><button id="image-zoom-reset" type="button">适应</button><button id="image-zoom-in" type="button" aria-label="放大图片">＋</button><button id="image-close" type="button">关闭</button></div>
++    <div id="image-viewport"><img id="preview-image" alt="书中图片"/></div>
++    <div id="image-status" role="status"></div>
++  </dialog>
+   <script src="bootstrap.js"></script>
+   <script type="module" src="reader.js"></script>
+ </body>
+--- alignment/entry/src/main/resources/rawfile/reader/reader.css
++++ groups-images/entry/src/main/resources/rawfile/reader/reader.css
+@@ -8,3 +8,10 @@
+ dialog::backdrop { background: #0006; }
+ #note-content { overflow-wrap: anywhere; white-space: pre-wrap; }
+ #note-close { display: block; margin: 20px auto 0; padding: 10px 24px; border: 0; border-radius: 20px; background: #315f4b; color: white; font-size: 15px; }
++#image-preview { width: 94vw; max-width: 1100px; height: 90vh; max-height: 90vh; padding: 12px; overflow: hidden; }
++#image-toolbar { display: flex; align-items: center; gap: 6px; height: 42px; margin-bottom: 8px; }
++#image-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
++#image-toolbar button { border: 0; border-radius: 12px; background: #e5ece4; color: #315d53; min-width: 36px; min-height: 36px; padding: 6px 10px; font-size: 14px; }
++#image-viewport { display: block; overflow: auto; width: 100%; height: calc(100% - 80px); overscroll-behavior: contain; background: #0001; border-radius: 10px; }
++#preview-image { display: block; margin: auto; max-width: none; max-height: none; object-fit: contain; }
++#image-status { margin-top: 6px; font-size: 12px; line-height: 20px; text-align: center; }
+--- alignment/entry/src/main/resources/rawfile/reader/reader.js
++++ groups-images/entry/src/main/resources/rawfile/reader/reader.js
+@@ -26,6 +26,70 @@
+ const note = document.getElementById('note');
+ const noteContent = document.getElementById('note-content');
+ document.getElementById('note-close').addEventListener('click', () => note.close());
++const imagePreview = document.getElementById('image-preview');
++const previewImage = document.getElementById('preview-image');
++const imageViewport = document.getElementById('image-viewport');
++const imageStatus = document.getElementById('image-status');
++let imageScale = 1;
++let previewURL = '';
++let previewOwner = null;
++function sizeImagePreview() {
++  if (!imagePreview.open || !previewImage.naturalWidth || !previewImage.naturalHeight) return;
++  const fit = Math.min(1, imageViewport.clientWidth / previewImage.naturalWidth,
++    imageViewport.clientHeight / previewImage.naturalHeight);
++  previewImage.style.width = `${Math.max(1, previewImage.naturalWidth * fit * imageScale)}px`;
++  previewImage.style.height = `${Math.max(1, previewImage.naturalHeight * fit * imageScale)}px`;
++  imageStatus.textContent = imageScale === 1 ? '适应窗口 · 可放大后滑动查看' : `放大 ${Math.round(imageScale * 100)}% · 滑动查看`;
++}
++function releaseImagePreview() {
++  previewImage.removeAttribute('src');
++  if (previewURL) URL.revokeObjectURL(previewURL);
++  previewURL = '';
++  imageScale = 1;
++  if (previewOwner) {
++    const owner = previewOwner;
++    previewOwner = null;
++    emit('imagePreview', { bookId: owner.bookId, sessionId: owner.sessionId, open: false });
++  }
++}
++function closeImagePreview() {
++  imagePreview.close();
++  releaseImagePreview();
++}
++const zoomImage = amount => { imageScale = Math.max(1, Math.min(4, imageScale + amount)); sizeImagePreview(); };
++document.getElementById('image-close').addEventListener('click', closeImagePreview);
++document.getElementById('image-zoom-in').addEventListener('click', () => zoomImage(.5));
++document.getElementById('image-zoom-out').addEventListener('click', () => zoomImage(-.5));
++document.getElementById('image-zoom-reset').addEventListener('click', () => { imageScale = 1; sizeImagePreview(); });
++imagePreview.addEventListener('close', () => { if (!imagePreview.open) releaseImagePreview(); });
++previewImage.addEventListener('load', sizeImagePreview);
++previewImage.addEventListener('error', () => { if (imagePreview.open) imageStatus.textContent = '这张图片暂时无法解码，请返回正文'; });
++addEventListener('resize', sizeImagePreview);
++function openImagePreview(element) {
++  if (!element) return false;
++  const tag = element.localName?.toLowerCase();
++  let src = '';
++  if (tag === 'img') {
++    if (!element.complete || !element.naturalWidth) return false;
++    src = element.currentSrc || element.getAttribute('src') || '';
++    if (!src.startsWith('blob:' + location.origin + '/') && !/^data:image\/(?:png|jpeg|gif|webp|avif)[;,]/i.test(src)) return false;
++  } else if (tag === 'svg') {
++    const doc = element.ownerDocument.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
++    doc.replaceChild(doc.importNode(element, true), doc.documentElement);
++    const text = new XMLSerializer().serializeToString(sanitizeDocument(doc));
++    src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
++  } else return false;
++  closeImagePreview();
++  if (tag === 'svg') previewURL = src;
++  previewImage.alt = (element.getAttribute('alt') || element.getAttribute('aria-label') || '书中图片').slice(0, 200);
++  imageStatus.textContent = '正在载入图片…';
++  previewImage.src = src;
++  imagePreview.showModal();
++  previewOwner = current;
++  if (previewOwner) emit('imagePreview', { open: true });
++  sizeImagePreview();
++  return true;
++}
+ // Keep a private bound method. The publication cannot script its sandbox and
+ // never receives this reference, application file paths, or a storage API.
+ let nativePost = null;
+@@ -167,13 +231,21 @@
+   });
+   view.addEventListener('load', ({ detail: { doc } }) => {
+     if (!active()) return;
++    // The host owns this handler; the sandboxed publication cannot script it.
++    doc.addEventListener('click', event => {
++      if (!active() || doc.getSelection()?.toString()) return;
++      const image = event.target.closest?.('img, svg');
++      if (!openImagePreview(image)) return;
++      event.preventDefault();
++      event.stopImmediatePropagation();
++    }, true);
+     // Parent listeners still work in Chromium even without allow-scripts.
+     let start;
+     doc.addEventListener('pointerdown', event => start = { x: event.clientX, y: event.clientY, time: performance.now() });
+     doc.addEventListener('pointerup', event => {
+       if (!active()) return;
+       if (!start || performance.now() - start.time > 400 || Math.abs(start.x - event.clientX) + Math.abs(start.y - event.clientY) > 16) return;
+-      if (event.target.closest('a') || doc.getSelection()?.toString()) return;
++      if (event.target.closest('a, img, svg') || doc.getSelection()?.toString()) return;
+       emit('tapped');
+     });
+     doc.addEventListener('keydown', event => {
+@@ -321,6 +393,7 @@
+   // must not depend on that abandoned promise completing.
+   queue = Promise.resolve();
+   note.close();
++  closeImagePreview();
+ }
+ const requestChapter = (index, owner = current) => new Promise((resolve, reject) => {
+   if (current !== owner) { reject(new Error('阅读已关闭')); return; }
+@@ -423,6 +496,9 @@
+     }
+     if (message.type === 'snapshot') return snapshot(message);
+     if (message.type !== 'begin' && (current ? !matchesSession(message) : message.sessionId !== undefined)) return 'stale';
++    // Native back handling must close the modal immediately, even while the
++    // navigation queue is awaiting a chapter or renderer operation.
++    if (message.type === 'closeImagePreview') { closeImagePreview(); return 'accepted'; }
+     if (message.type === 'search') return startSearch(message);
+     if (message.type === 'searchCancel') {
+       if (typeof message.requestId !== 'string' || !message.requestId || message.requestId.length > 128) return 'invalid';
+--- alignment/entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js
++++ groups-images/entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js
+@@ -794,12 +794,28 @@
+         const tryLoadBlob = Promise.resolve().then(() => this.loadBlob(href))
+         return this.createURL(href, tryLoadBlob, mediaType, parent)
+     }
+-    async loadHref(href, base, parents = []) {
+-        if (isExternal(href)) return href
+-        const path = resolveURL(href, base)
++    async loadHref(href, base, parents = [], embedRaster = false) {
++        if (!href || isExternal(href) || href.startsWith('#')) return href
++        const hrefPath = href.split(/[?#]/, 1)[0]
++        const path = resolveURL(hrefPath, base)
+         const item = this.manifest.find(item => item.href === path)
+         if (!item) return href
+-        return this.loadItem(item, parents.concat(base))
++        let url
++        if (embedRaster && /^image\/(?:png|jpeg|gif|webp|avif)$/i.test(item.mediaType)) {
++            // SVG-as-image cannot fetch nested Blob URLs in Chromium/ArkWeb.
++            // Embed only manifest raster bytes, preserving the image MIME type;
++            // SVG markup and external URLs still pass through the normal loader.
++            const blob = await this.loadBlob(item.href)
++            if (!blob) return ''
++            url = await new Promise((resolve, reject) => {
++                const reader = new FileReader()
++                reader.onload = () => resolve(reader.result)
++                reader.onerror = () => reject(reader.error)
++                reader.readAsDataURL(new Blob([blob], { type: item.mediaType }))
++            })
++        } else url = await this.loadItem(item, parents.concat(base))
++        const fragment = href.includes('#') ? href.slice(href.indexOf('#')) : ''
++        return url && fragment ? url + fragment : url
+     }
+     async loadReplaced(item, parents = []) {
+         const { href, mediaType } = item
+@@ -841,15 +857,25 @@
+                 }
+             }
+             // replace hrefs (excluding anchors)
++            const isSVGImage = el => el.namespaceURI === 'http://www.w3.org/2000/svg'
++                && el.localName === 'image'
+             const replace = async (el, attr) => el.setAttribute(attr,
+-                await this.loadHref(el.getAttribute(attr), href, parents))
++                await this.loadHref(el.getAttribute(attr), href, parents, isSVGImage(el)))
+             for (const el of doc.querySelectorAll('link[href]')) await replace(el, 'href')
+             for (const el of doc.querySelectorAll('[src]')) await replace(el, 'src')
+             for (const el of doc.querySelectorAll('[poster]')) await replace(el, 'poster')
+             for (const el of doc.querySelectorAll('object[data]')) await replace(el, 'data')
+-            for (const el of doc.querySelectorAll('[*|href]:not([href])'))
+-                el.setAttributeNS(NS.XLINK, 'href', await this.loadHref(
+-                    el.getAttributeNS(NS.XLINK, 'href'), href, parents))
++            // Replace resource hrefs but leave anchors to the view's link handler.
++            for (const el of doc.querySelectorAll('[href]:not(a[href])')) {
++                const value = el.getAttribute('href')
++                if (value && !value.startsWith('#')) await replace(el, 'href')
++            }
++            for (const el of doc.querySelectorAll('[*|href]')) {
++                const value = el.getAttributeNS(NS.XLINK, 'href')
++                if (value && !value.startsWith('#')) {
++                    el.setAttributeNS(NS.XLINK, 'href', await this.loadHref(value, href, parents, isSVGImage(el)))
++                }
++            }
+             for (const el of doc.querySelectorAll('[srcset]'))
+                 el.setAttribute('srcset', await replaceSeries(el.getAttribute('srcset'),
+                     /(\s*)(.+?)\s*((?:\s[\d.]+[wx])+\s*(?:,|$)|,\s+|$)/g,
+--- alignment/entry/src/main/resources/rawfile/reader/vendor/provenance.json
++++ groups-images/entry/src/main/resources/rawfile/reader/vendor/provenance.json
+@@ -13,7 +13,7 @@
+                                       "path":  "foliate/epub.js",
+                                       "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epub.js",
+                                       "sourceSha256":  "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298",
+-                                      "sha256":  "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
++                                      "sha256":  "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+                                   },
+                                   {
+                                       "path":  "foliate/epubcfi.js",
+@@ -80,6 +80,8 @@
+     "patches":  [
+                     "paginator/fixed-layout iframe sandbox drops allow-scripts (Chromium/ArkWeb target)",
+                     "paginator lifecycle guards cancel pending iframe loads and ignore stale or destroyed ResizeObserver, font and RAF callbacks",
+-                     "epub.js shares XHTML-to-HTML fallback between renderer and search; createSearchDocument bounds section bytes and structure before DOM parsing"
++                     "epub.js shares XHTML-to-HTML fallback between renderer and search; createSearchDocument bounds section bytes and structure before DOM parsing",
++                      "epub.js resolves manifest resource paths without query/fragment while retaining image fragments; rewrites SVG2 href resources without changing publication anchors",
++                      "epub.js embeds manifest PNG/JPEG/GIF/WebP/AVIF bytes as typed data URLs for SVG image href and xlink:href; SVG-as-image and inline SVG preview no longer paint broken-image icons for nested Blob resources"
+                 ]
+ }
+--- alignment/tests/bootstrap.test.cjs
++++ groups-images/tests/bootstrap.test.cjs
+@@ -26,7 +26,9 @@
+     style: { setProperty() {} },
+     addEventListener() {}, close() {}, showModal() {}, replaceChildren() {}, remove() {}
+   });
+-  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close'].map(id => [id, node()]));
++  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close',
++    'image-preview', 'preview-image', 'image-viewport', 'image-status', 'image-close',
++    'image-zoom-in', 'image-zoom-out', 'image-zoom-reset'].map(id => [id, node()]));
+   if (!withStatus) nodes.delete('status');
+   class HostCustomEvent {
+     constructor(type, { detail }) { this.type = type; this.detail = detail; }
+--- alignment/tests/engine-browser.mjs
++++ groups-images/tests/engine-browser.mjs
+@@ -19,6 +19,9 @@
+ assert.ok((await readFile(path.join(output, 'Lora-OFL.txt'), 'utf8')).includes('SIL OPEN FONT LICENSE'));
+ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+ const xhtml = (title, content) => `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${title}</title><link rel="stylesheet" href="style.css"/></head><body>${content}</body></html>`;
++const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDuvC+haPceEtGmm0qxklksYHd3t0LMxjUkkkckmiiivzvFfx5+r/M5Kv8AEl6s/9k=', 'base64');
++const imageName = 'Images/插 图 100%.png';
++const imageHref = imageName.split('/').map(encodeURIComponent).join('/');
+ const paras = Array.from({ length: 160 }, (_, i) => `<p id="p-${i}">Paragraph ${i}. A real offline book with enough text to turn pages and restore a precise position. 离线排版与进度恢复测试，图片和字体来自 EPUB 包内。</p>`).join('');
+ const hostileInline = '<style>@import "https://blocked.invalid/inline-import.css";#inline-css {background-image:url("https://blocked.invalid/style-element");color:inherit}</style><p id="inline-css" style="background-image:url(https://blocked.invalid/style-attribute);color:inherit">Sanitized inline styles</p>';
+ const files = {
+@@ -32,6 +35,13 @@
+   'OEBPS/pixel.png': png,
+   'OEBPS/lora.woff2': new Uint8Array(font),
+ };
++const imageMarkup = `<img id="fragment-image" src="pixel.png#preview"/><img id="encoded-image" src="${imageHref}?version=1#view"/><img id="jpeg-image" src="photo.jpg"/><img id="svg-image" src="illustration.svg#view"/><img id="svg-xlink-image" src="illustration-xlink.svg"/><svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><image id="svg2-inline" href="${imageHref}" width="2" height="2"/></svg>`;
++files['OEBPS/ch1.xhtml'] = strToU8(new TextDecoder().decode(files['OEBPS/ch1.xhtml']).replace('</h1>', '</h1>' + imageMarkup));
++files['OEBPS/book.opf'] = strToU8(new TextDecoder().decode(files['OEBPS/book.opf']).replace('</manifest>', `<item id="encoded-image" href="${imageHref}" media-type="image/png"/><item id="jpeg-image" href="photo.jpg" media-type="image/jpeg"/><item id="svg-image" href="illustration.svg" media-type="image/svg+xml"/><item id="svg-xlink-image" href="illustration-xlink.svg" media-type="image/svg+xml"/></manifest>`));
++files['OEBPS/' + imageName] = png;
++files['OEBPS/photo.jpg'] = jpeg;
++files['OEBPS/illustration.svg'] = strToU8(`<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2"><image href="${imageHref}" width="2" height="2"/></svg>`);
++files['OEBPS/illustration-xlink.svg'] = strToU8(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2" height="2" viewBox="0 0 2 2"><image xlink:href="${imageHref}" width="2" height="2"/></svg>`);
+ const epub = zipSync(files, { level: 6 });
+ const hits = [];
+ const origin = 'https://reader.local.invalid';
+@@ -241,6 +251,63 @@
+   assert.equal(await evaluate(`document.fonts.ready.then(()=>document.fonts.check('20px "Fixture Lora"'))`, context), true);
+   assert.ok((await evaluate(`Array.from(document.fonts).map(f=>({family:f.family,status:f.status}))`, context)).some(f => f.family.includes('Fixture Lora') && f.status === 'loaded'));
+   checks.push('Packaged image and embedded WOFF2 font loaded');
++  const imageChecks = await evaluate(`(async()=>{
++    const ids=['local-image','fragment-image','encoded-image','jpeg-image','svg-image','svg-xlink-image'];
++    const images=await Promise.all(ids.map(async id=>{
++      const image=document.getElementById(id);
++      if(!image.complete) await new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true});});
++      const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
++      const ctx=canvas.getContext('2d');
++      if(image.naturalWidth) ctx.drawImage(image,0,0,2,2);
++      const rgba=Array.from(ctx.getImageData(0,0,2,2).data);
++      const alpha=rgba.filter((_,index)=>index%4===3);
++      return {id,src:image.getAttribute('src'),width:image.naturalWidth,height:image.naturalHeight,rgba,alpha};
++    }));
++    return {images,svg2:document.getElementById('svg2-inline').getAttribute('href')};
++  })()`, context);
++  for (const image of imageChecks.images) {
++    assert.ok(image.src.startsWith('blob:' + origin + '/'), 'Image resource stays on its Blob URL: ' + image.id);
++    assert.ok(image.width > 0 && image.height > 0, 'Actual browser decoded image: ' + image.id);
++    assert.ok(image.alpha.some(value => value > 0), 'Actual image contains rendered pixels: ' + image.id);
++  }
++  assert.ok(imageChecks.svg2.startsWith('data:image/png;base64,'), 'SVG2 image[href] embeds only its packaged raster bytes');
++  diagnostics.images = imageChecks;
++  const rasterPixels = imageChecks.images.find(image => image.id === 'encoded-image').rgba;
++  assert.deepEqual(imageChecks.images.find(image => image.id === 'svg-image').rgba, rasterPixels,
++    'Standalone SVG must paint the nested PNG exactly, not a nontransparent broken-image icon');
++  assert.deepEqual(imageChecks.images.find(image => image.id === 'svg-xlink-image').rgba, rasterPixels,
++    'Standalone SVG xlink:href must paint the nested PNG exactly');
++  checks.push('PNG/JPEG/SVG decode with fragments and Chinese, space and percent-encoded resource paths; SVG2 href embeds packaged raster bytes');
++  checks.push('Standalone SVG href and xlink:href paint the exact nested PNG RGBA pixels, excluding blank images and broken-image icons');
++  const previewLocation = JSON.parse(await command({ type: 'snapshot' })).location;
++  await evaluate(`getSelection().removeAllRanges();document.getElementById('jpeg-image').click()`, context);
++  await wait(`document.getElementById('image-preview').open && document.getElementById('preview-image').naturalWidth===2`);
++  assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='imagePreview').at(-1)`),
++    { version: 1, type: 'imagePreview', bookId: 'epub-test', sessionId: activeSession, open: true });
++  const previewWidth = await evaluate(`parseFloat(document.getElementById('preview-image').style.width)`);
++  await evaluate(`document.getElementById('image-zoom-in').click()`);
++  assert.ok(await evaluate(`parseFloat(document.getElementById('preview-image').style.width)` ) > previewWidth);
++  await evaluate(`document.getElementById('image-zoom-reset').click()`);
++  assert.equal(await evaluate(`parseFloat(document.getElementById('preview-image').style.width)`), previewWidth);
++  await evaluate(`document.getElementById('image-close').click()`);
++  assert.equal(await evaluate(`document.getElementById('image-preview').open`), false);
++  assert.equal(await evaluate(`document.getElementById('preview-image').getAttribute('src')`), null);
++  await evaluate(`getSelection().removeAllRanges();document.getElementById('svg2-inline').dispatchEvent(new MouseEvent('click',{bubbles:true}))`, context);
++  await wait(`document.getElementById('image-preview').open && document.getElementById('preview-image').naturalWidth===2`);
++  const previewPixels = await evaluate(`(()=>{const c=document.createElement('canvas');c.width=2;c.height=2;const ctx=c.getContext('2d');ctx.drawImage(document.getElementById('preview-image'),0,0,2,2);return Array.from(ctx.getImageData(0,0,2,2).data)})()`);
++  assert.deepEqual(previewPixels, rasterPixels, 'Inline SVG preview paints its nested PNG exactly');
++  assert.equal(await command({ type: 'closeImagePreview', sessionId: 'old-session' }), 'stale');
++  assert.equal(await command({ type: 'closeImagePreview', bookId: 'wrong-book' }), 'stale');
++  assert.equal(await evaluate(`document.getElementById('image-preview').open`), true);
++  assert.equal(await command({ type: 'closeImagePreview', bookId: 'epub-test' }), 'accepted');
++  assert.equal(await evaluate(`document.getElementById('image-preview').open`), false);
++  assert.equal(await evaluate(`document.getElementById('preview-image').getAttribute('src')`), null);
++  assert.equal(await command({ type: 'closeImagePreview' }), 'accepted');
++  assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='imagePreview').map(e=>e.open)`), [true, false, true, false]);
++  assert.equal(JSON.parse(await command({ type: 'snapshot' })).location, previewLocation, 'Preview operations preserve the reading CFI');
++  diagnostics.imagePreview = { pixels: previewPixels, events: await evaluate(`__events.filter(e=>e.type==='imagePreview')`), locationPreserved: true };
++  checks.push('Clicking raster and inline SVG opens a local preview; zoom/reset/close work without leaving the reading location');
++  checks.push('Native closeImagePreview rejects stale sessions and wrong books, closes synchronously, and emits scoped imagePreview open/close events once');
+   assert.equal(await evaluate(`document.querySelectorAll('script,[onerror],iframe').length`, context), 0);
+   assert.equal(await evaluate(`window.__compromised === true`), false);
+   assert.equal((await evaluate(`__events.filter(e=>e.type==='error')`)).length, 0);
+@@ -427,7 +494,7 @@
+   assert.ok(normalResources.some(r => r.name === 'vendor/foliate/paginator.js' && r.mime === 'text/javascript'));
+   checks.push('Static module graph and dynamic paginator load exact packaged bytes with correct MIME at fixed HTTPS origin');
+   checks.push('No external HTTP requests while reading, including hostile remote image/CSS');
+-  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
++  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, images: diagnostics.images, imagePreview: diagnostics.imagePreview, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
+   await capturePage();
+   await writeFile(path.join(output, 'diagnostics.json'), JSON.stringify(diagnostics, null, 2) + '\n');
+   await writeFile(path.join(output, 'results.json'), JSON.stringify(summary, null, 2) + '\n');
+--- alignment/tests/engine-commands.mjs
++++ groups-images/tests/engine-commands.mjs
+@@ -29,8 +29,24 @@
+   const openGate = deferred();
+   const navigationGate = deferred();
+   let waitOnFirstOpen = true;
+-  const element = () => ({ style: { setProperty() {} }, addEventListener() {}, replaceChildren() {}, close() {}, showModal() {}, remove() {} });
+-  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close'].map(id => [id, element()]));
++  class TestElement extends EventTarget {
++    constructor() {
++      super(); this.style = { setProperty() {} }; this.open = false;
++      this.clientWidth = 800; this.clientHeight = 600;
++      this.naturalWidth = 2; this.naturalHeight = 2;
++    }
++    replaceChildren() {}
++    close() {
++      if (!this.open) return;
++      this.open = false;
++      queueMicrotask(() => this.dispatchEvent(new Event('close')));
++    }
++    showModal() { this.open = true; }
++    remove() {}
++    removeAttribute(name) { delete this[name]; }
++  }
++  const element = () => new TestElement();
++  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close', 'image-preview', 'preview-image', 'image-viewport', 'image-status', 'image-close', 'image-zoom-in', 'image-zoom-out', 'image-zoom-reset'].map(id => [id, element()]));
+   class TestView extends EventTarget {
+     constructor() {
+       super();
+@@ -60,6 +76,7 @@
+   const context = vm.createContext({
+     console, performance, EventTarget, setTimeout, clearTimeout, Uint8Array, CustomEvent: DetailEvent,
+     ...(!lateBridge ? { NativeReader: nativeBridge } : {}),
++    location: { origin: 'https://reader.local.invalid' },
+     document: {
+       dispatchEvent: event => { fallbackEvents.push(event.detail); return true; },
+       getElementById: id => nodes.get(id),
+@@ -77,9 +94,49 @@
+     begin: bookId => { context.currentSession = `${bookId}-session`; return context.Reader.command({ type: 'begin', format: 'txt', bookId, sessionId: context.currentSession, title: bookId, chapters: [{ title: 'Chapter' }] }); },
+     rawCommand: command => context.Reader.command(command),
+     injectBridge: () => { context.NativeReader = nativeBridge; },
+-    fallbackEvents,
++    fallbackEvents, nodes,
++    clickImage() {
++      const doc = new EventTarget();
++      doc.getSelection = () => null;
++      views.at(-1).dispatchEvent(new DetailEvent('load', { detail: { doc } }));
++      const image = { localName: 'img', complete: true, naturalWidth: 2,
++        currentSrc: 'blob:https://reader.local.invalid/fixture', getAttribute: () => null };
++      const click = new Event('click', { cancelable: true });
++      Object.defineProperty(click, 'target', { value: { closest: () => image } });
++      doc.dispatchEvent(click);
++      return click.defaultPrevented;
++    },
+     error: event => listeners.get('error')(event),
+   };
++}
++{
++  const host = createHost();
++  host.begin('preview-book'); host.openGate.resolve(); await tick();
++  host.command({ type: 'next' }); await tick(); // Leave navigation awaiting its gate.
++  assert.equal(host.clickImage(), true);
++  assert.equal(host.nodes.get('image-preview').open, true);
++  const states = () => host.events.filter(event => event.type === 'imagePreview');
++  assert.deepEqual(states(), [{ version: 1, type: 'imagePreview', bookId: 'preview-book', sessionId: 'preview-book-session', open: true }]);
++  assert.equal(host.rawCommand({ type: 'closeImagePreview' }), 'stale');
++  assert.equal(host.command({ type: 'closeImagePreview', sessionId: 'old-session' }), 'stale');
++  assert.equal(host.command({ type: 'closeImagePreview', bookId: 'wrong-book' }), 'stale');
++  assert.equal(host.nodes.get('image-preview').open, true);
++  assert.equal(host.command({ type: 'closeImagePreview' }), 'accepted');
++  assert.equal(host.nodes.get('image-preview').open, false, 'Native back closes immediately while navigation is pending');
++  assert.equal(host.nodes.get('preview-image').src, undefined, 'Closing drops the retained image resource');
++  assert.equal(states().at(-1).open, false);
++  host.command({ type: 'closeImagePreview' }); await tick();
++  assert.equal(states().length, 2, 'Repeated close and delayed dialog event cannot duplicate the closing event');
++  host.clickImage();
++  host.begin('replacement-preview'); await tick();
++  assert.deepEqual(states().at(-1), { version: 1, type: 'imagePreview', bookId: 'preview-book', sessionId: 'preview-book-session', open: false }, 'Replacing a book closes its preview under the original owner');
++  host.clickImage();
++  assert.equal(states().at(-1).sessionId, 'replacement-preview-session');
++  host.nodes.get('image-preview').close(); await tick();
++  assert.deepEqual(states().at(-1), { version: 1, type: 'imagePreview', bookId: 'replacement-preview', sessionId: 'replacement-preview-session', open: false }, 'Dialog cancellation also reports the scoped closed state');
++  host.navigationGate.resolve(); await tick();
++  host.command({ type: 'close' });
++  assert.equal(states().length, 6);
+ }
+ {
+   const host = createHost({ lateBridge: true });
+@@ -513,4 +570,4 @@
+   assert.equal(host.reads, afterDestroy, 'RAF/fonts/ResizeObserver do not touch destroyed documents');
+   assert.equal(paginator.getContents().length, 0);
+ }
+-console.log('PASS: delayed bridge/bootstrap/session/snapshot; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle');
++console.log('PASS: delayed bridge/bootstrap/session/snapshot; immediate closeImagePreview during pending navigation, scoped imagePreview events and stale-session/book rejection; bounded cancellable search, TXT IO cancellation, query replacement, stale-session isolation, independent navigation, 20-result batches and 200-result cap; CSS sanitization; paginator lifecycle');
+--- alignment/tests/native-page.test.cjs
++++ groups-images/tests/native-page.test.cjs
+@@ -91,7 +91,7 @@
+   const savedShelfSettings = [];
+   const importedUris = [];
+   const removedBooks = [];
+-  const hooks = { ready: false, onRefresh: null, books: [] };
++  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [] };
+   let timerNumber = 0;
+   let now = 0;
+   const store = {
+@@ -101,11 +101,53 @@
+       if (hooks.loadReadingStats) return hooks.loadReadingStats();
+       return clone(hooks.readingStats ?? modelModule.exports.defaultReadingStats());
+     },
+-    async loadShelfSettings() { return clone(hooks.shelfSettings ?? shelfModule.exports.defaultShelfSettings()); },
++    async loadShelfSettings() {
++      const value = hooks.shelfSettings ?? shelfModule.exports.defaultShelfSettings();
++      return { sort: value.sort, format: value.format, status: value.status, group: value.group ?? 'all' };
++    },
+     async saveShelfSettings(value) {
+       savedShelfSettings.push(clone(value));
+       if (hooks.saveShelfSettings) await hooks.saveShelfSettings(value);
+       hooks.shelfSettings = clone(value);
++    },
++    async listShelfGroups() {
++      calls.push(['listShelfGroups']);
++      if (hooks.listShelfGroups) return clone(await hooks.listShelfGroups());
++      return clone(hooks.groups);
++    },
++    async listShelfBookGroups() {
++      calls.push(['listShelfBookGroups']);
++      if (hooks.listShelfBookGroups) return clone(await hooks.listShelfBookGroups());
++      return clone(hooks.assignments);
++    },
++    async createShelfGroup(name) {
++      calls.push(['createShelfGroup', name]);
++      if (hooks.createShelfGroup) return clone(await hooks.createShelfGroup(name));
++      const normalized = String(name).trim();
++      const group = { id: 'group-' + (hooks.groups.length + 1).toString(), name: normalized, createdAt: hooks.groups.length + 1 };
++      hooks.groups.push(group);
++      return clone(group);
++    },
++    async renameShelfGroup(groupId, name) {
++      calls.push(['renameShelfGroup', groupId, name]);
++      if (hooks.renameShelfGroup) return hooks.renameShelfGroup(groupId, name);
++      const group = hooks.groups.find(item => item.id === groupId);
++      if (!group) throw new Error('分组不存在');
++      group.name = String(name).trim();
++    },
++    async deleteShelfGroup(groupId) {
++      calls.push(['deleteShelfGroup', groupId]);
++      if (hooks.deleteShelfGroup) return hooks.deleteShelfGroup(groupId);
++      const index = hooks.groups.findIndex(item => item.id === groupId);
++      if (index < 0) throw new Error('分组不存在');
++      hooks.groups.splice(index, 1);
++      hooks.assignments = hooks.assignments.filter(item => item.groupId !== groupId);
++    },
++    async setBookShelfGroup(bookId, groupId) {
++      calls.push(['setBookShelfGroup', bookId, groupId]);
++      if (hooks.setBookShelfGroup) return hooks.setBookShelfGroup(bookId, groupId);
++      hooks.assignments = hooks.assignments.filter(item => item.bookId !== bookId);
++      if (groupId.length > 0) hooks.assignments.push({ bookId, groupId });
+     },
+     async importUri(uri) {
+       importedUris.push(uri);
+@@ -578,7 +620,7 @@
+   }
+   assert.deepEqual(books, unchanged, 'sorting and filtering preserve source records and order');
+   assert.deepEqual(h.page.books, unchanged, 'all view changes preserve the page source array');
+-  assert.deepEqual(h.savedShelfSettings.at(-1), { sort: 'progress', format: 'all', status: 'all' });
++  assert.deepEqual(h.savedShelfSettings.at(-1), { sort: 'progress', format: 'all', status: 'all', group: 'all' });
+ });
+ 
+ test('shelf pagination exposes 50 books per page and refresh/query/filter reset to the first page', async () => {
+@@ -609,10 +651,235 @@
+   assert.equal(h.page.shelfPageIndex, 0);
+ });
+ 
++test('shelf group filtering composes with search, format, status and sort', async () => {
++  const h = createHarness();
++  h.page.isLoading = false;
++  h.hooks.books = [
++    { ...bookFixture('ga', 'epub'), title: 'Apple', author: 'Alice', createdAt: 10, lastReadAt: 10, progress: 0.2 },
++    { ...bookFixture('gb', 'txt'), title: 'Birch', author: 'Bob', createdAt: 20, lastReadAt: 0, progress: 0, location: '' },
++    { ...bookFixture('gc', 'epub'), title: 'Cedar', author: 'Alice', createdAt: 30, lastReadAt: 30, progress: 0.999 },
++    { ...bookFixture('gd', 'txt'), title: 'Dune', author: 'Dana', createdAt: 40, lastReadAt: 40, progress: 0.5 }
++  ];
++  h.hooks.groups = [{ id: 'g1', name: '收藏', createdAt: 1 }, { id: 'g2', name: '待读', createdAt: 2 }];
++  h.hooks.assignments = [{ bookId: 'ga', groupId: 'g1' }, { bookId: 'gb', groupId: 'g1' },
++    { bookId: 'gc', groupId: 'g2' }];
++  await h.page.reloadBooks();
++  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['gd', 'gc', 'ga', 'gb']);
++  await h.page.updateShelf('title', 'all', 'all', 'g1');
++  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['ga', 'gb']);
++  await h.page.updateShelf('recent', 'epub', 'reading', 'g1');
++  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['ga']);
++  h.page.changeShelfQuery('alice');
++  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['ga']);
++  h.page.changeShelfQuery('');
++  await h.page.updateShelf('progress', 'all', 'all', 'ungrouped');
++  assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['gd']);
++  assert.deepEqual(h.page.books.map(book => book.id), ['ga', 'gb', 'gc', 'gd'], 'derived ordering never mutates source books');
++});
++
++test('moving one book replaces its old group, and ungrouping preserves the book', async () => {
++  const h = createHarness();
++  h.page.isLoading = false;
++  const book = bookFixture('move-book');
++  h.hooks.books = [book];
++  h.hooks.groups = [{ id: 'g1', name: '旧组', createdAt: 1 }, { id: 'g2', name: '新组', createdAt: 2 }];
++  h.hooks.assignments = [{ bookId: book.id, groupId: 'g1' }];
++  await h.page.reloadBooks();
++  h.page.openBookGroup(book);
++  await h.page.chooseShelfGroup('g2');
++  assert.deepEqual(h.hooks.assignments, [{ bookId: book.id, groupId: 'g2' }]);
++  assert.deepEqual(h.page.shelfAssignments, h.hooks.assignments, 'successful move reloads current membership');
++  assert.equal(h.page.groupPanel, false);
++  assert.equal(h.page.groupNameForBook(book.id), '新组');
++  h.page.openBookGroup(book);
++  await h.page.chooseShelfGroup('ungrouped');
++  assert.deepEqual(h.hooks.assignments, []);
++  assert.equal(h.page.groupNameForBook(book.id), '未分组');
++  assert.deepEqual(h.page.books.map(item => item.id), [book.id]);
++});
++
++test('group create, rename and confirmed delete refreshes the shelf and preserves books', async () => {
++  const h = createHarness();
++  h.page.isLoading = false;
++  const book = bookFixture('group-keep-book');
++  h.hooks.books = [book];
++  await h.page.reloadBooks();
++  h.page.openGroupPanel();
++  h.page.groupNameDraft = '  周末阅读  ';
++  await h.page.createShelfGroup();
++  assert.equal(h.hooks.groups.length, 1);
++  assert.equal(h.hooks.groups[0].name, '周末阅读');
++  assert.deepEqual(h.page.shelfGroups, h.hooks.groups, 'create refreshes available groups');
++  assert.equal(h.page.shelfSettings.group, h.hooks.groups[0].id);
++  assert.deepEqual(h.savedShelfSettings.at(-1), { sort: 'recent', format: 'all', status: 'all', group: h.hooks.groups[0].id });
++  assert.match(h.page.noticeText, /已创建分组/);
++  const group = h.hooks.groups[0];
++  h.page.renamingGroupId = group.id;
++  h.page.groupNameDraft = '假日';
++  await h.page.renameShelfGroup(group);
++  assert.equal(h.page.shelfGroups[0].name, '假日');
++  assert.equal(h.page.renamingGroupId, '');
++  h.hooks.assignments = [{ bookId: book.id, groupId: group.id }];
++  await h.page.reloadBooks();
++  h.page.shelfSettings = { sort: 'recent', format: 'all', status: 'all', group: group.id };
++  h.page.refreshShelf();
++  h.page.confirmDeleteGroupId = '';
++  await h.page.deleteShelfGroup(group);
++  assert.equal(h.page.confirmDeleteGroupId, group.id, 'first delete tap only requests confirmation');
++  assert.equal(h.hooks.groups.length, 1);
++  await h.page.deleteShelfGroup(group);
++  assert.deepEqual(h.hooks.groups, []);
++  assert.deepEqual(h.page.shelfGroups, [], 'confirmed deletion refreshes the group list');
++  assert.deepEqual(h.page.books.map(item => item.id), [book.id], 'deleting a group retains member books');
++  assert.deepEqual(h.page.shelfAssignments, [], 'deleting a group clears membership');
++  assert.equal(h.page.shelfSettings.group, 'all');
++  assert.deepEqual(h.savedShelfSettings.at(-1), { sort: 'recent', format: 'all', status: 'all', group: 'all' });
++});
++
++test('group assignment failure preserves membership and keeps selection open; duplicate async writes are blocked', async () => {
++  const h = createHarness();
++  h.page.isLoading = false;
++  const book = bookFixture('group-failure-book');
++  h.hooks.books = [book];
++  h.hooks.groups = [{ id: 'g1', name: '旧组', createdAt: 1 }, { id: 'g2', name: '新组', createdAt: 2 }];
++  h.hooks.assignments = [{ bookId: book.id, groupId: 'g1' }];
++  await h.page.reloadBooks();
++  const before = clone(h.hooks.assignments);
++  const gate = deferred();
++  let writes = 0;
++  h.hooks.setBookShelfGroup = () => { writes++; return gate.promise; };
++  h.page.openBookGroup(book);
++  const moving = h.page.chooseShelfGroup('g2');
++  assert.equal(h.page.groupBusy, true);
++  assert.equal(h.page.onBackPress(), true);
++  assert.equal(h.page.groupPanel, true, 'busy mutation prevents back from dismissing the panel');
++  h.page.openShelf();
++  await h.page.openSettings();
++  assert.equal(h.page.route, 'shelf', 'navigation remains in place while group mutation is active');
++  await h.page.chooseShelfGroup('ungrouped');
++  assert.equal(writes, 1, 'duplicate submission is ignored until the first write settles');
++  gate.reject(new Error('disk unavailable'));
++  await moving;
++  assert.equal(h.page.groupBusy, false);
++  assert.equal(h.page.groupPanel, true, 'failed move leaves the picker open for retry');
++  assert.deepEqual(h.hooks.assignments, before, 'failed move cannot change prior membership');
++  assert.deepEqual(h.page.shelfAssignments, before);
++  assert.match(h.page.noticeText, /书籍分组保存失败/);
++});
++
++test('creating a group then failing membership write reports partial success and refreshes the new group', async () => {
++  const h = createHarness();
++  h.page.isLoading = false;
++  const book = bookFixture('group-create-partial');
++  h.hooks.books = [book];
++  await h.page.reloadBooks();
++  h.page.openBookGroup(book);
++  h.page.groupNameDraft = '新组';
++  h.hooks.setBookShelfGroup = () => { throw new Error('membership unavailable'); };
++  await h.page.createShelfGroup();
++  assert.equal(h.page.shelfGroups.length, 1, 'the created group is reloaded for a retry');
++  assert.equal(h.page.shelfGroups[0].name, '新组');
++  assert.equal(h.page.groupPanel, true);
++  assert.equal(h.page.groupBookTarget.id, book.id);
++  assert.deepEqual(h.hooks.assignments, []);
++  assert.match(h.page.noticeText, /分组“新组”已创建/);
++  assert.match(h.page.noticeText, /归组未完成|移动书籍失败|归组失败/);
++  assert.doesNotMatch(h.page.noticeText, /创建分组失败/);
++});
++
++test('Dock navigates shelf and settings both ways and refuses reader, import, deletion and group transitions', async () => {
++  const h = createHarness();
++  h.page.isLoading = false;
++  await h.page.openSettings();
++  assert.equal(h.page.route, 'settings');
++  h.page.openShelf();
++  assert.equal(h.page.route, 'shelf');
++  h.page.route = 'reader';
++  await h.page.openSettings();
++  assert.equal(h.page.route, 'reader', 'settings Dock never leaves an active reader');
++  h.page.openShelf();
++  assert.equal(h.page.route, 'reader', 'shelf Dock never leaves an active reader');
++  h.page.route = 'shelf';
++  h.page.groupPanel = true;
++  await h.page.openSettings();
++  h.page.openShelf();
++  assert.equal(h.page.route, 'shelf', 'Dock is blocked while a group panel is open');
++  h.page.groupPanel = false;
++  h.page.groupBusy = true;
++  await h.page.openSettings();
++  h.page.openShelf();
++  assert.equal(h.page.route, 'shelf', 'Dock is blocked during group writes');
++  h.page.groupBusy = false;
++  h.page.importingBooks = true;
++  await h.page.openSettings();
++  h.page.openShelf();
++  assert.equal(h.page.route, 'shelf', 'Dock is blocked during imports');
++  h.page.importingBooks = false;
++  h.page.pendingRemoval = bookFixture('pending-dock-removal');
++  await h.page.openSettings();
++  h.page.openShelf();
++  assert.equal(h.page.route, 'shelf', 'Dock is blocked while deletion confirmation is pending');
++});
++
++test('image preview events are scoped to the active book/session and system back closes only the preview', async () => {
++  const h = createHarness();
++  const book = bookFixture('preview-book');
++  await h.openReadyBook(book);
++  const sessionId = h.page.activeSessionId;
++  await h.page.handleReaderEvent(eventFor(h.page, 'imagePreview', { open: true }));
++  assert.equal(h.page.imagePreviewOpen, true);
++  await h.page.handleReaderEvent(eventFor(h.page, 'imagePreview', { sessionId: 'stale-session', open: false }));
++  await h.page.handleReaderEvent(eventFor(h.page, 'imagePreview', { bookId: 'other-book', open: false }));
++  assert.equal(h.page.imagePreviewOpen, true, 'obsolete sessions or books cannot dismiss the preview');
++  h.page.panel = 'settings';
++  assert.equal(h.page.onBackPress(), true);
++  assert.equal(h.page.panel, '', 'a native panel is dismissed before the Web preview');
++  assert.equal(h.page.imagePreviewOpen, true);
++  h.calls.length = 0;
++  assert.equal(h.page.onBackPress(), true);
++  assert.equal(h.page.onBackPress(), true, 'duplicate back while the close is pending is consumed');
++  assert.equal(h.page.route, 'reader');
++  assert.equal(h.page.activeSessionId, sessionId);
++  await turn();
++  assert.equal(h.page.imagePreviewOpen, false);
++  assert.equal(h.page.activeBook.location, book.location, 'closing a preview preserves the confirmed reading location');
++  const closeCommands = h.commands.filter(command => command.type === 'closeImagePreview');
++  assert.equal(closeCommands.length, 1);
++  assert.equal(closeCommands[0].bookId, book.id);
++  assert.equal(closeCommands[0].sessionId, sessionId);
++  assert.equal(h.commands.some(command => command.type === 'snapshot' || command.type === 'close'), false,
++    'closing an image preview neither snapshots nor exits the reader');
++});
++
++test('failed preview close leaves it open, and reader failure/retry/close reset preview state', async () => {
++  const h = createHarness();
++  const book = bookFixture('preview-failure');
++  await h.openReadyBook(book);
++  await h.page.handleReaderEvent(eventFor(h.page, 'imagePreview', { open: true }));
++  h.hooks.command = command => command.type === 'closeImagePreview' ? 'error' : 'accepted';
++  assert.equal(h.page.onBackPress(), true);
++  await turn();
++  assert.equal(h.page.imagePreviewOpen, true, 'unaccepted native close retains the visible preview state');
++  assert.match(h.page.noticeText, /图片预览暂时无法关闭/);
++  h.page.failReader('preview renderer exited');
++  assert.equal(h.page.imagePreviewOpen, false);
++  await h.page.handleReaderEvent(eventFor(h.page, 'imagePreview', { open: true }));
++  assert.equal(h.page.imagePreviewOpen, false, 'failed reader rejects subsequent stale preview events');
++  h.page.retryReader();
++  assert.equal(h.page.imagePreviewOpen, false);
++  h.hooks.command = null;
++  await h.openReadyBook(book);
++  await h.page.handleReaderEvent(eventFor(h.page, 'imagePreview', { open: true }));
++  h.page.engineReady = false;
++  await h.page.closeReader();
++  assert.equal(h.page.imagePreviewOpen, false);
++  assert.equal(h.page.route, 'shelf');
++});
++
+ test('page initialization loads persisted shelf settings through the real module and update failures remain visible', async () => {
+   const h = createHarness();
+   h.page.context = {};
+-  h.hooks.shelfSettings = { sort: 'title', format: 'txt', status: 'unread' };
++  h.hooks.shelfSettings = { sort: 'title', format: 'txt', status: 'unread', group: 'all' };
+   h.hooks.books = [
+     { ...bookFixture('z', 'txt'), title: 'Zebra', location: '', progress: 0 },
+     { ...bookFixture('a', 'txt'), title: 'Apple', location: '', progress: 0 },
+@@ -620,7 +887,7 @@
+   ];
+   await h.page.loadApplication();
+   assert.equal(h.page.isLoading, false);
+-  assert.deepEqual(h.page.shelfSettings, h.hooks.shelfSettings);
++  assert.deepEqual(h.page.shelfSettings, { sort: 'title', format: 'txt', status: 'unread', group: 'all' });
+   assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['a', 'z']);
+   h.hooks.saveShelfSettings = () => { throw new Error('preference unavailable'); };
+   await h.page.updateShelf('recent', 'epub', 'all');
+--- alignment/tests/reading-stats.test.cjs
++++ groups-images/tests/reading-stats.test.cjs
+@@ -177,7 +177,7 @@
+   const reading = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
+   fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ reading: JSON.stringify(reading) }));
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 2);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 3);
+   assert.equal((await h.store.listBooks())[0].title, '旧书');
+   assert.equal((await h.store.getBookmarks('old-book'))[0].excerpt, '原文');
+   await h.store.saveProgress('old-book', 'new-cfi', 0.7, '第三章');
+--- alignment/tests/text-import.test.cjs
++++ groups-images/tests/text-import.test.cjs
+@@ -319,13 +319,13 @@
+   fs.mkdirSync(filesDir);
+   let store = new ReaderStore();
+   await store.init({ filesDir });
+-  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'all', status: 'all' });
+-  const settings = { sort: 'progress', format: 'epub', status: 'finished' };
++  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'all', status: 'all', group: 'all' });
++  const settings = { sort: 'progress', format: 'epub', status: 'finished', group: 'favorites' };
+   await Promise.all([
+     store.saveShelfSettings(settings),
+     store.saveSettings({ fontSize: 24, lineHeight: 2, theme: 'sepia', flow: 'scrolled' })
+   ]);
+-  assert.deepEqual(settings, { sort: 'progress', format: 'epub', status: 'finished' }, 'saving does not mutate the caller');
++  assert.deepEqual(settings, { sort: 'progress', format: 'epub', status: 'finished', group: 'favorites' }, 'saving does not mutate the caller');
+   await store.flush();
+   closeConnections();
+   store = new ReaderStore();
+@@ -340,21 +340,23 @@
+   let store = new ReaderStore();
+   await store.init({ filesDir });
+   await store.saveShelfSettings({ sort: 'future-sort', format: 'pdf', status: 'future-status' });
+-  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'all', status: 'all' });
+-  await store.saveShelfSettings({ sort: 'title', format: 'txt', status: 'unread' });
+-  await store.saveShelfSettings({ sort: 'unknown', format: 'epub', status: 'reading' });
++  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'all', status: 'all', group: 'all' });
++  await store.saveShelfSettings({ sort: 'title', format: 'txt', status: 'unread', group: 'favorites' });
++  await store.saveShelfSettings({ sort: 'unknown', format: 'epub', status: 'reading', group: 'too/unsafe' });
+   await store.flush();
+   closeConnections();
+   store = new ReaderStore();
+   await store.init({ filesDir });
+-  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'epub', status: 'reading' },
++  assert.deepEqual(await store.loadShelfSettings(), { sort: 'recent', format: 'epub', status: 'reading', group: 'all' },
+     'unknown fields fall back independently without discarding valid settings');
+   for (const sort of ['recent', 'imported', 'title', 'progress']) {
+     for (const format of ['all', 'txt', 'epub']) {
+       for (const status of ['all', 'unread', 'reading', 'finished']) {
+-        const value = { sort, format, status };
+-        await store.saveShelfSettings(value);
+-        assert.deepEqual(await store.loadShelfSettings(), value);
++        for (const group of ['all', 'ungrouped', 'favorites']) {
++          const value = { sort, format, status, group };
++          await store.saveShelfSettings(value);
++          assert.deepEqual(await store.loadShelfSettings(), value);
++        }
+       }
+     }
+   }
+@@ -362,11 +364,11 @@
+ 
+ test('shelf preference reads normalize legacy or corrupt disk values on a fresh store', async () => {
+   const cases = [
+-    ['unknown fields', JSON.stringify({ sort: 'future', format: 'txt', status: 'reading' }), { sort: 'recent', format: 'txt', status: 'reading' }],
+-    ['missing fields', JSON.stringify({ sort: 'imported' }), { sort: 'imported', format: 'all', status: 'all' }],
+-    ['malformed JSON', '{not-json', { sort: 'recent', format: 'all', status: 'all' }],
+-    ['JSON null', 'null', { sort: 'recent', format: 'all', status: 'all' }],
+-    ['non-string preference', 42, { sort: 'recent', format: 'all', status: 'all' }]
++    ['unknown fields', JSON.stringify({ sort: 'future', format: 'txt', status: 'reading' }), { sort: 'recent', format: 'txt', status: 'reading', group: 'all' }],
++    ['missing fields', JSON.stringify({ sort: 'imported' }), { sort: 'imported', format: 'all', status: 'all', group: 'all' }],
++    ['malformed JSON', '{not-json', { sort: 'recent', format: 'all', status: 'all', group: 'all' }],
++    ['JSON null', 'null', { sort: 'recent', format: 'all', status: 'all', group: 'all' }],
++    ['non-string preference', 42, { sort: 'recent', format: 'all', status: 'all', group: 'all' }]
+   ];
+   for (const [label, stored, expected] of cases) {
+     const filesDir = path.join(temp, 'shelf-disk-' + (++fixtureNumber));
+@@ -378,6 +380,137 @@
+   }
+ });
+ 
++test('shelf groups persist across restart and deleting groups or books preserves unrelated reading data', async () => {
++  const filesDir = path.join(temp, 'group-restart-app'); fs.mkdirSync(filesDir);
++  let store = new ReaderStore();
++  await store.init({ filesDir });
++  const picker = path.join(temp, 'group-book.txt');
++  fs.writeFileSync(picker, '第一章 分组测试\n正文');
++  const book = await store.importUri(picker);
++  await store.saveProgress(book.id, 'epubcfi(/6/4!/4/2/1:8)', 0.625, '第一章');
++  const bookmark = await store.addBookmark(book.id, 'epubcfi(/6/4!/4/2/1:8)', '第一章', 0.625, '正文');
++  const chapters = await store.getChapters(book.id);
++  const group = await store.createShelfGroup('  我的   收藏  ');
++  assert.equal(group.name, '我的 收藏');
++  await store.setBookShelfGroup(book.id, group.id);
++  await store.saveShelfSettings({ sort: 'title', format: 'txt', status: 'reading', group: group.id });
++  await store.flush();
++  closeConnections();
++  store = new ReaderStore();
++  await store.init({ filesDir });
++  assert.deepEqual(await store.listShelfGroups(), [group]);
++  assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
++  assert.equal((await store.loadShelfSettings()).group, group.id);
++  const beforeRemoval = await store.getBook(book.id);
++  await store.deleteShelfGroup(group.id);
++  assert.deepEqual(await store.listShelfGroups(), []);
++  assert.deepEqual(await store.listShelfBookGroups(), []);
++  assert.deepEqual(await store.getBook(book.id), beforeRemoval, 'group removal leaves progress and metadata unchanged');
++  assert.equal((await store.getBookmarks(book.id))[0].id, bookmark.id);
++  assert.deepEqual(await store.getChapters(book.id), chapters);
++  assert.equal(fs.existsSync(book.path), true, 'group removal does not delete the private original');
++  const secondGroup = await store.createShelfGroup('待删除');
++  await store.setBookShelfGroup(book.id, secondGroup.id);
++  await store.setBookShelfGroup(book.id, '');
++  assert.deepEqual(await store.listShelfBookGroups(), [], 'empty group means ungrouped');
++  await store.setBookShelfGroup(book.id, secondGroup.id);
++  await store.removeBook(book.id);
++  assert.deepEqual(await store.listShelfBookGroups(), []);
++  assert.deepEqual(await store.listShelfGroups(), [secondGroup], 'book deletion leaves its group');
++  assert.equal((await store.listBooks()).length, 0);
++});
++
++test('group names normalize whitespace, reject invalid or duplicate names and bound the number of groups', async () => {
++  const filesDir = path.join(temp, 'group-validation-app'); fs.mkdirSync(filesDir);
++  const store = new ReaderStore(); await store.init({ filesDir });
++  const first = await store.createShelfGroup('  My\t  Shelf  ');
++  assert.equal(first.name, 'My Shelf');
++  await assert.rejects(store.createShelfGroup('my shelf'), /^Error: 分组名称已存在$/);
++  await assert.rejects(store.createShelfGroup(' My   Shelf '), /^Error: 分组名称已存在$/);
++  for (const invalid of ['', '  \t\n', 'x'.repeat(41), 'bad\u0000name']) {
++    await assert.rejects(store.createShelfGroup(invalid), /不能为空|不能超过 40|无效字符/);
++    await assert.rejects(store.renameShelfGroup(first.id, invalid), /不能为空|不能超过 40|无效字符/);
++  }
++  await store.renameShelfGroup(first.id, ' My Shelf ');
++  const second = await store.createShelfGroup('Other');
++  await assert.rejects(store.renameShelfGroup(second.id, 'MY SHELF'), /^Error: 分组名称已存在$/);
++  await assert.rejects(store.renameShelfGroup('missing-group', 'New'), /所选分组已不存在/);
++  await assert.rejects(store.deleteShelfGroup('missing-group'), /所选分组已不存在/);
++  await store.renameShelfGroup(second.id, '  已 改名  ');
++  assert.equal((await store.listShelfGroups()).find(item => item.id === second.id).name, '已 改名');
++  await Promise.all(Array.from({ length: 98 }, (_, index) => store.createShelfGroup('Group ' + index)));
++  assert.equal((await store.listShelfGroups()).length, 100);
++  await assert.rejects(store.createShelfGroup('Overflow'), /最多可创建 100/);
++  await store.deleteShelfGroup(second.id);
++  await store.createShelfGroup('Freed slot');
++  assert.equal((await store.listShelfGroups()).length, 100, 'queue recovers after a rejected operation');
++});
++
++test('real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion', async () => {
++  const filesDir = path.join(temp, 'group-rollback-app'); fs.mkdirSync(filesDir);
++  const store = new ReaderStore(); await store.init({ filesDir });
++  const picker = path.join(temp, 'group-rollback-book.txt'); fs.writeFileSync(picker, '第一章\n正文');
++  const book = await store.importUri(picker);
++  const first = await store.createShelfGroup('First');
++  const second = await store.createShelfGroup('Second');
++  await store.setBookShelfGroup(book.id, first.id);
++  const expected = [{ bookId: book.id, groupId: first.id }];
++  await assert.rejects(store.setBookShelfGroup(book.id, 'missing-group'), /所选分组已不存在/);
++  assert.deepEqual(await store.listShelfBookGroups(), expected);
++  await assert.rejects(store.setBookShelfGroup('missing-book', second.id), /这本书已从书架移除/);
++  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
++  try {
++    raw.exec("CREATE TRIGGER fail_group_insert BEFORE INSERT ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'internal SQL detail'); END");
++    await assert.rejects(store.setBookShelfGroup(book.id, second.id), error => {
++      assert.equal(error.message, '无法保存书籍分组，请稍后重试');
++      return true;
++    });
++    assert.deepEqual(await store.listShelfBookGroups(), expected, 'insert failure after DELETE rolls back the original group');
++    raw.exec('DROP TRIGGER fail_group_insert');
++    raw.exec("CREATE TRIGGER fail_group_delete BEFORE DELETE ON shelf_groups BEGIN SELECT RAISE(ABORT, 'internal SQL detail'); END");
++    await assert.rejects(store.deleteShelfGroup(first.id), /^Error: 无法删除分组，请稍后重试$/);
++    assert.deepEqual(await store.listShelfBookGroups(), expected, 'failed group deletion restores memberships');
++    assert.equal((await store.listShelfGroups()).length, 2);
++    raw.exec('DROP TRIGGER fail_group_delete');
++    await store.setBookShelfGroup(book.id, second.id);
++    assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: second.id }]);
++  } finally { raw.close(); }
++});
++
++test('actual v2 schema gains group tables while keeping books, progress, bookmarks, statistics and legacy preferences', async () => {
++  const filesDir = path.join(temp, 'group-v2-app'); fs.mkdirSync(filesDir);
++  let store = new ReaderStore(); await store.init({ filesDir });
++  const picker = path.join(temp, 'group-v2-book.txt'); fs.writeFileSync(picker, '第一章 旧库\n正文');
++  const book = await store.importUri(picker);
++  await store.saveProgress(book.id, 'old-v2-cfi', 0.25, '第一章');
++  const bookmark = await store.addBookmark(book.id, 'old-v2-cfi', '旧书签', 0.25);
++  await store.saveReadingActivity({ batchId: 'v2-batch', sessionId: 'v2-session', date: '2026-12-10', durationMs: 2500, lastReadAt: 1796860800000 });
++  const originalBook = await store.getBook(book.id);
++  const originalStats = await store.loadReadingStats();
++  await store.flush(); closeConnections();
++  const db = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
++  db.exec('DROP TABLE shelf_book_groups; DROP TABLE shelf_groups; PRAGMA user_version = 2;');
++  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN ('shelf_groups','shelf_book_groups')").get().n, 0);
++  db.close();
++  const preferenceFile = safePrivatePath(path.join(filesDir, 'reader_settings.json'));
++  const values = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
++  values.shelf = JSON.stringify({ sort: 'title', format: 'txt', status: 'reading' });
++  fs.writeFileSync(preferenceFile, JSON.stringify(values));
++  store = new ReaderStore(); await store.init({ filesDir });
++  assert.deepEqual(await store.getBook(book.id), originalBook);
++  assert.equal((await store.getBookmarks(book.id))[0].id, bookmark.id);
++  assert.deepEqual(await store.loadReadingStats(), originalStats);
++  assert.deepEqual(await store.loadShelfSettings(), { sort: 'title', format: 'txt', status: 'reading', group: 'all' });
++  const group = await store.createShelfGroup('迁移组');
++  await store.setBookShelfGroup(book.id, group.id);
++  const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
++  try {
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 3);
++    assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
++  } finally { check.close(); }
++  assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
++});
++
+ after(() => {
+   closeConnections();
+   // Verify the resolved temporary root and the unique prefix before recursive cleanup.
+--- alignment/tests/web-assets.test.cjs
++++ groups-images/tests/web-assets.test.cjs
+@@ -277,8 +277,14 @@
+   ]) assert.equal(allowReaderNavigation(url), false, url);
+ });
+ 
+-test('module permission manifest keeps the local reader offline', () => {
++test('module permission manifest keeps the local reader offline and limits image sources', () => {
+   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/module.json5'), 'utf8').replace(/^\uFEFF/, ''));
+   assert.ok(!(manifest.module.requestPermissions || []).some(p => p.name === 'ohos.permission.INTERNET'));
+   assert.doesNotMatch(source, /(?:\bfetch\s*\(|\bhttp\.request\s*\(|\.loadUrl\s*\()/, 'resource adapter does not start fallback network requests');
+-});
++  const page = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
++  assert.match(page, /\.fileAccess\(false\)\.onlineImageAccess\(false\)\.imageAccess\(true\)\.domStorageAccess\(false\)/,
++    'EPUB images load automatically while online images and arbitrary file access stay disabled');
++  const html = fs.readFileSync(path.join(readerRoot, 'index.html'), 'utf8');
++  assert.match(html, /img-src blob: data:/);
++  assert.match(html, /connect-src 'none'/);
++});
+--- alignment/tools/export-delivery.mjs
++++ groups-images/tools/export-delivery.mjs
+@@ -1,4 +1,4 @@
+-// Export a new, clean project; never overwrite an existing destination.
++// Export a new, clean project; validate recorded evidence before creating it.
+ import assert from 'node:assert/strict';
+ import { readFile, writeFile, readdir, mkdir, access } from 'node:fs/promises';
+ import { createHash } from 'node:crypto';
+@@ -6,29 +6,79 @@
+ import { fileURLToPath } from 'node:url';
+ import { zipSync } from '../entry/src/main/resources/rawfile/reader/vendor/fflate.js';
+ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+-if (!process.argv[2]) throw new Error('Usage: node tools/export-delivery.mjs ABSOLUTE_NEW_PROJECT_DIRECTORY');
++if (!process.argv[2]) throw new Error('Usage: node tools/export-delivery.mjs ABSOLUTE_NEW_PROJECT_DIRECTORY [BUILD_LOG]');
+ const target = path.resolve(process.argv[2]);
+ assert.notEqual(root, target);
+-try { await access(target); throw new Error('Destination already exists; refusing to overwrite: ' + target); }
+-catch (error) { if (error.code !== 'ENOENT') throw error; }
+ const archive = target + '-source.zip';
+-try { await access(archive); throw new Error('Archive already exists: ' + archive); }
+-catch (error) { if (error.code !== 'ENOENT') throw error; }
++for (const filename of [target, archive, archive + '.sha256']) {
++  try { await access(filename); throw new Error('Destination exists; refusing to overwrite: ' + filename); }
++  catch (error) { if (error.code !== 'ENOENT') throw error; }
++}
++const hash = bytes => createHash('sha256').update(bytes).digest('hex');
++const json = async relative => JSON.parse(await readFile(path.join(root, relative), 'utf8'));
++const verifyHash = async (relative, expected) => {
++  assert.ok(!path.isAbsolute(relative) && !relative.split(/[\\/]/).includes('..'));
++  assert.match(expected, /^[a-f0-9]{64}$/);
++  assert.equal(hash(await readFile(path.join(root, relative))), expected, 'Evidence input: ' + relative);
++};
++const output = 'tests/engine-output/';
++const hap = await readFile(path.join(root, 'entry/build/default/outputs/default/entry-default-unsigned.hap'));
++const verified = await json(output + 'hap-verification.json');
++assert.equal(hash(hap), verified.sha256, 'Export the exact verified HAP');
++const workspace = await json(output + 'build-workspace.json');
++assert.equal(workspace.hapSha256, hash(hap));
++for (const item of workspace.inputs) await verifyHash(item.path, item.sha256);
++const sources = await json(output + 'source-manifest.json');
++assert.equal(sources.hapSha256, hash(hap));
++for (const item of sources.files) await verifyHash(item.path, item.sha256);
++const host = await json(output + 'host-runs.json');
++assert.equal(host.sourcesUnchanged, true);
++assert.deepEqual(host.sourceHashesBefore, host.sourceHashesAfter);
++for (const [name, expected] of Object.entries(host.sourceHashesAfter)) await verifyHash(name, expected);
++for (const run of host.runs) {
++  assert.equal(run.exitCode, 0, 'Suite exited successfully: ' + run.name);
++  await verifyHash(output + run.log, run.logSha256);
++}
++const browser = await json(output + 'browser-regression-receipt.json');
++assert.equal(browser.exitCode, 0);
++await verifyHash(browser.results.path, browser.results.sha256);
++await verifyHash(browser.diagnostics.path, browser.diagnostics.sha256);
++await verifyHash('entry/src/main/resources/rawfile/reader/reader.js', browser.adapterSha256);
++await verifyHash('entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js', browser.epubSha256);
++const results = await json(browser.results.path);
++assert.equal(results.passed, results.checks.length);
++assert.equal(browser.passed, results.passed);
++assert.equal(results.arkwebDeviceTested, false);
++const brand = await json(output + 'brand-resources.json');
++assert.equal(brand.hapSha256, hash(hap));
++const rawLog = await readFile(path.resolve(root, process.argv[3] || 'deliverables/build-final.log'));
++const logText = rawLog.toString(rawLog[0] === 0xff && rawLog[1] === 0xfe || rawLog[1] === 0 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '').replace(/\x1b\[[0-9;]*m/g, '');
++assert.match(logText, /BUILD SUCCESSFUL in [^\r\n]+/, 'Export a successful build log');
++assert.ok(!logText.includes('BUILD FAILED'), 'Never export a failed build as final');
++assert.ok(logText.includes(verified.sha256), 'Build log identifies the verified HAP');
++const evidence = {
++  verifiedAt: new Date().toISOString(), kind: 'delivery-input-integrity-check', reranTestsOrBuild: false,
++  hapSha256: hash(hap), verifiedBuildInputs: workspace.inputs.length,
++  verifiedRuntimeSources: sources.files.length, verifiedRegressionInputs: Object.keys(host.sourceHashesAfter).length,
++  suites: host.runs.map(run => ({ name: run.name, exitCode: run.exitCode, tests: run.tests, passed: run.passed })),
++  browserChecks: browser.passed, browserRawStdoutCapturedToFile: browser.rawStdoutCapturedToFile,
++  deviceTested: false, signing: verified.signing
++};
++await writeFile(path.join(root, output, 'delivery-input-verification.json'), JSON.stringify(evidence, null, 2) + '\n');
+ await mkdir(target, { recursive: true });
+ const packed = {};
+ const checksums = [];
+-const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+ async function emit(relative, bytes) {
+   assert.ok(!relative.startsWith('/') && !relative.split('/').includes('..'));
+-  const output = path.join(target, relative);
+-  await mkdir(path.dirname(output), { recursive: true });
+-  await writeFile(output, bytes, { flag: 'wx' });
++  const destination = path.join(target, relative);
++  await mkdir(path.dirname(destination), { recursive: true });
++  await writeFile(destination, bytes, { flag: 'wx' });
+   packed['PaperBoat/' + relative] = bytes;
+   checksums.push(hash(bytes) + '  ' + relative);
+ }
+ async function copy(relative) { await emit(relative, await readFile(path.join(root, relative))); }
+ async function copyTree(relative) {
+-  for (const item of await readdir(path.join(root, relative), { withFileTypes: true })) {
++  for (const item of (await readdir(path.join(root, relative), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+     assert.ok(!item.isSymbolicLink(), 'No linked files in delivery: ' + relative);
+     const next = relative + '/' + item.name;
+     if (item.isDirectory()) await copyTree(next);
+@@ -37,19 +87,17 @@
+ }
+ for (const file of ['.gitignore', 'build.cmd', 'build-profile.json5', 'hvigorfile.ts', 'oh-package.json5', 'README.md', 'THIRD_PARTY_NOTICES.md', 'entry/build-profile.json5', 'entry/hvigorfile.ts', 'entry/oh-package.json5']) await copy(file);
+ for (const directory of ['AppScope', 'entry/src', 'hvigor', 'docs', 'tools']) await copyTree(directory);
+-for (const name of await readdir(path.join(root, 'tests'))) if (/\.(?:mjs|cjs)$/.test(name)) await copy('tests/' + name);
+-for (const name of ['results.json', 'diagnostics.json', 'fixture.epub', 'lora.woff2', 'Lora-OFL.txt', 'hap-verification.json', 'host-regression.log', 'reading-stats-regression.log', 'zip-regression.log', 'command-regression.log', 'browser-regression.log', 'source-manifest.json', 'brand-resources.json', 'execution-summary.json', 'regression-review.json', 'run-integrity.json', 'engine-code-current.json', 'build-workspace.json', 'device-status.json']) await copy('tests/engine-output/' + name);
+-const hap = await readFile(path.join(root, 'entry/build/default/outputs/default/entry-default-unsigned.hap'));
+-const verified = JSON.parse(await readFile(path.join(root, 'tests/engine-output/hap-verification.json'), 'utf8'));
+-assert.equal(hash(hap), verified.sha256, 'Export the exact verified HAP');
++for (const name of (await readdir(path.join(root, 'tests'))).sort()) if (/\.(?:mjs|cjs)$/.test(name)) await copy('tests/' + name);
++for (const name of ['results.json', 'diagnostics.json', 'fixture.epub', 'lora.woff2', 'Lora-OFL.txt', 'hap-verification.json', 'host-regression.log', 'reading-stats-regression.log', 'zip-regression.log', 'command-regression.log', 'source-manifest.json', 'brand-resources.json', 'build-workspace.json', 'device-status.json', 'host-runs.json', 'browser-regression-receipt.json', 'delivery-input-verification.json']) await copy(output + name);
+ await emit('deliverables/entry-default-unsigned.hap', hap);
+-const rawLog = await readFile(path.resolve(root, process.argv[3] || 'deliverables/build-final.log'));
+-const logText = rawLog.toString(rawLog[0] === 0xff && rawLog[1] === 0xfe || rawLog[1] === 0 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '').replace(/\x1b\[[0-9;]*m/g, '');
+-assert.match(logText, /BUILD SUCCESSFUL in [^\r\n]+/, 'Export a successful build log');
+-assert.ok(!logText.includes('BUILD FAILED'), 'Never export a failed build as final');
+ await emit('deliverables/build-final.log', Buffer.from(logText, 'utf8'));
+-await emit('deliverables/SHA256SUMS.txt', Buffer.from(checksums.join('\n') + '\n', 'utf8'));
++const sums = Buffer.from(checksums.join('\n') + '\n', 'utf8');
++await emit('deliverables/SHA256SUMS.txt', sums);
+ const zip = zipSync(packed, { level: 6 });
+ await writeFile(archive, zip, { flag: 'wx' });
+ await writeFile(archive + '.sha256', hash(zip) + '  ' + path.basename(archive) + '\n', { flag: 'wx' });
+-console.log(JSON.stringify({ target, archive, files: Object.keys(packed).length, archiveBytes: zip.length, archiveSha256: hash(zip), hapBytes: hap.length, hapSha256: hash(hap), excludes: ['build caches', 'browser profiles', 'old failures', 'signing credentials'] }, null, 2));
++// Keep the active project's delivery links aligned with this exported snapshot.
++await writeFile(path.join(root, 'deliverables/entry-default-unsigned.hap'), hap);
++await writeFile(path.join(root, 'deliverables/build-final.log'), logText, 'utf8');
++await writeFile(path.join(root, 'deliverables/SHA256SUMS.txt'), sums);
++console.log(JSON.stringify({ target, archive, files: Object.keys(packed).length, archiveBytes: zip.length, archiveSha256: hash(zip), hapBytes: hap.length, hapSha256: hash(hap), excludes: ['build caches', 'browser profiles', 'old regression evidence', 'old failures', 'signing credentials'] }, null, 2));
+--- alignment/tools/run-regression.mjs
++++ groups-images/tools/run-regression.mjs
+@@ -0,0 +1,61 @@
++// Run the local suites with stdout/stderr attached directly to log files.
++// No piped child-process IPC is needed; preserve actual exit codes and source hashes.
++import assert from 'node:assert/strict';
++import { openSync, closeSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
++import { spawnSync } from 'node:child_process';
++import { createHash } from 'node:crypto';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
++const output = path.join(root, 'tests/engine-output');
++mkdirSync(output, { recursive: true });
++const sha = bytes => createHash('sha256').update(bytes).digest('hex');
++function sources() {
++  const files = {};
++  function walk(relative) {
++    for (const entry of readdirSync(path.join(root, relative), { withFileTypes: true })) {
++      assert.ok(!entry.isSymbolicLink(), 'No linked regression inputs: ' + relative);
++      const name = relative + '/' + entry.name;
++      if (entry.isDirectory()) walk(name);
++      else files[name] = sha(readFileSync(path.join(root, name)));
++    }
++  }
++  walk('entry/src');
++  for (const name of readdirSync(path.join(root, 'tests')).filter(name => /\.(?:mjs|cjs)$/.test(name)).sort()) {
++    files['tests/' + name] = sha(readFileSync(path.join(root, 'tests', name)));
++  }
++  return files;
++}
++const before = sources();
++const specs = [
++  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/text-import.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs'] },
++  { name: 'statistics', log: 'reading-stats-regression.log', argv: ['--test', '--test-isolation=none', 'tests/reading-stats.test.cjs'] },
++  { name: 'commands', log: 'command-regression.log', argv: ['tests/engine-commands.mjs'] },
++  { name: 'zip', log: 'zip-regression.log', argv: ['tests/engine-zip.mjs'] },
++];
++const receipt = { executable: process.execPath, node: process.version, runs: [], sourceHashesBefore: before };
++for (const spec of specs) {
++  const startedAt = new Date().toISOString();
++  const filename = path.join(output, spec.log);
++  writeFileSync(filename, 'START ' + startedAt + '\nNODE ' + process.execPath + ' (' + process.version + ')\nARGS ' + JSON.stringify(spec.argv) + '\n');
++  const fd = openSync(filename, 'a');
++  let result;
++  try { result = spawnSync(process.execPath, spec.argv, { cwd: root, stdio: ['ignore', fd, fd] }); }
++  finally { closeSync(fd); }
++  if (result.error) throw result.error;
++  const run = { ...spec, startedAt, finishedAt: new Date().toISOString(), exitCode: result.status, signal: result.signal };
++  const content = readFileSync(filename, 'utf8');
++  const count = /(?:ℹ|#) tests (\d+)/.exec(content);
++  const passed = /(?:ℹ|#) pass (\d+)/.exec(content);
++  if (count) { run.tests = Number(count[1]); run.passed = Number(passed?.[1] || 0); }
++  writeFileSync(filename, content + '\nEND ' + run.finishedAt + '\nRESULT ' + JSON.stringify({ exitCode: run.exitCode, signal: run.signal }) + '\n');
++  run.logSha256 = sha(readFileSync(filename));
++  receipt.runs.push(run);
++  receipt.sourceHashesAfter = sources();
++  receipt.sourcesUnchanged = JSON.stringify(receipt.sourceHashesAfter) === JSON.stringify(before);
++  writeFileSync(path.join(output, 'host-runs.json'), JSON.stringify(receipt, null, 2) + '\n');
++  console.log(JSON.stringify(run));
++  if (result.status !== 0) process.exit(result.status || 1);
++  assert.ok(receipt.sourcesUnchanged, 'Regression sources changed during execution');
++}
++console.log('PASS: all local suites exited zero; runtime and test inputs stayed unchanged.');
+--- alignment/tools/vendor-engine.mjs
++++ groups-images/tools/vendor-engine.mjs
+@@ -1,5 +1,8 @@
+ // Historical initial vendor download. Current checked-in paginator.js and epub.js
+-// additionally contain reviewed lifecycle/search fixes in vendor/provenance.json.
++// additionally contain reviewed lifecycle/search/image fixes in vendor/provenance.json.
++// EPUB fixes include fragment/query-safe manifest paths and SVG2 resource hrefs;
++// SVG image href/xlink:href embeds packaged raster bytes so SVG-as-image and preview
++// do not depend on nested Blob fetches. Upstream source hashes remain unchanged.
+ // Preserve these sources; this bootstrap is not a patch regenerator. Existing files are refused.
+ // Downloads only fixed upstream modules. Run with the IDE's Node.js.
+ import { mkdir, writeFile, readFile, access } from 'node:fs/promises';

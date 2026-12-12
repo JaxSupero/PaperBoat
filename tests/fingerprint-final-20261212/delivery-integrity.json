@@ -1,0 +1,14 @@
+{
+  "runtimeAndTestsStillMatch": true,
+  "compiledInputsStillMatch": true,
+  "deliveredHapStillMatches": true,
+  "changedFiles": 12,
+  "sourceDiffSha256": "7cf022a2ac6eb03d861d537f7b973aa15121fffb29167358b8f2512d81608fbd",
+  "documentation": {
+    "README.md": "6792b5e87232cc6fa90349f096ce20414c5ac3944e51e979c367016eb193fefa",
+    "docs/fingerprint-verification.md": "50f477e701c2f76ece62b5966e4cee21faf30094fff267fd6dc6a2e1c39cbfe1",
+    "docs/notes-selection-verification.md": "6ce442576248d7efd3b72bbaa46c7a56e802acfd8f4d34076dd1f2e48151b9be",
+    "docs/storage.md": "490f03b8be42b531d9c8b5b5cdd41a7c62187d26b3b53c64afb7b7768c19602a",
+    "docs/anx-v1.15.0-beta.3-matrix.md": "adf4e1bff7ab558c8a96f45c8e9018d8c52b2b8288645fcbf0e3faa61038f24c"
+  }
+}

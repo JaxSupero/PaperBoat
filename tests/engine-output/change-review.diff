@@ -1,0 +1,2052 @@
+--- previous/docs/engine.md
++++ current/docs/engine.md
+@@ -11,9 +11,17 @@
+ 
+ 原生 ArkUI 负责书架/按钮/目录/设置/书签，本适配层仅负责正文解析、排版和位置。TXT 也转换为 foliate book 接口，CFI 与 EPUB 一致；按原生缓存章请求，浏览器最多保留 3 个纯文本章缓存，不进行主线程全本转码。
+ 
++## 本地来源与启动
++
++ArkWeb 入口为 `https://reader.local.invalid/reader/index.html?session=<UUID>`。固定源的 HTML / CSS / JS 请求在 `onInterceptRequest` 内从 HAP rawfile 白名单精确读取并返回 ArrayBuffer、MIME、nosniff 与就绪响应；不启动本地服务器，不增加 INTERNET 权限，不开放任意文件路径。所有受支持静态模块和分页 / 固定排版动态模块均在白名单。出版物使用受清理和 sandbox 约束的同源 Blob。
++
++经典 bootstrap 先于模块图执行，固定捕获入口 UUID 并记录早期模块故障。原生每250ms执行 `ReaderBoot.probe(sessionId)`，可得 `loading / bridge-pending / ready / error / stale-document`。只有自身文档对应的 UUID 能触发握手，旧文档首先返回 stale-document；原生忽略未带本次 requestId 的初始ready。桥晚于模块注入时，握手重新绑定 `NativeReader.postMessage`。每次重试生成新UUID并仅调用一次loadUrl，旧传输或入口错误不影响新会话。
++
++原生页面启动15秒、打开或传输停滞30秒后显示重试 / 返回书架。此机制也覆盖无返回的runJavaScript；加载失败返回书架不等待失效Web的快照。主机回归已经验证这些超时和竞态，设备ArkWeb拦截、无INTERNET权限的虚拟HTTPS及桥注入仍待真机确认。
++
+ ## 桥接协议 v1
+ 
+-原生注册唯一 `NativeReader.postMessage(json: string)`；Web 顶层通过私有引用发送事件。原生使用 `runJavaScript('window.Reader.command(' + JSON.stringify(command) + ')')`，正文、路径、CFI 绝不拼接进手写 JS 字符串。必须等待 `ready` 再开始。
++原生注册唯一 `NativeReader.postMessage(json: string)`；Web 顶层通过私有引用发送事件。原生使用 `runJavaScript('window.Reader.command(' + JSON.stringify(command) + ')')`，正文、路径、CFI 绝不拼接进手写 JS 字符串。必须等待本次文档会话的握手完成再开始。
+ 
+ ### 原生到 Web
+ 
+@@ -24,6 +32,8 @@
+   theme: 'paper' | 'sepia' | 'dark';
+   flow: 'paginated' | 'scrolled';
+ }
++// 原生通过ReaderBoot.probe调用；requestId须等于入口文档UUID。
++{ type: 'handshake', requestId: string } // 返回 ready / bridge-pending
+ // 每次打开生成新的非空 sessionId，包括重新打开同一本书。
+ // 后续每个命令必带相同 sessionId；bookId 若携带也必须匹配。
+ // EPUB：begin，然后依次await每个chunk调用，再end。
+@@ -59,7 +69,7 @@
+ 每个事件 `{version:1,type,...}`。ready 以外的书籍事件带 `bookId`、`sessionId`，原生必须同时匹配两者。未打开书籍时的 error 可无书籍标识。
+ 
+ ```ts
+-{ type:'ready', engine:'foliate-js', protocol:1 }
++{ type:'ready', engine:'foliate-js', protocol:1, requestId:string /*本次入口UUID*/ }
+ { type:'opened', bookId, sessionId, metadata:{title,author,language},
+   sectionCount:number, fixedLayout:boolean }
+ { type:'toc', bookId, sessionId, toc:Array<{label:string,href:string,index:number,level:number}>,
+@@ -91,14 +101,13 @@
+ 
+ ## 测试方式与当前证据
+ 
+-`D:\DevEcoStudio\tools\node\node.exe tests/engine-browser.mjs` 使用已安装Edge的CDP，Node原生WebSocket，无npm依赖。首次测试下载仅用于测试的 Lora WOFF2 与OFL许可，存 `tests/engine-output`；运行阅读引擎自身不联网。自动生成真实包含OPF/nav/两个长章节/图片/字体/跨章脚注/恶意脚本和外部资源的EPUB，覆盖分块传输、解析、字体图片、设置、目录、CFI重开、TXT按需章及安全行为。全部通过才生成 `results.json`。
++[真实浏览器回归](<../tests/engine-browser.mjs>)使用已安装Edge的CDP和Node原生WebSocket，无npm依赖。测试字体与OFL许可已保存在测试资料，回归不下载依赖。CDP Fetch 对固定 `https://reader.local.invalid` 源返回当前 rawfile 的原始字节、MIME 和nosniff，入口HTML不改写，不运行应用资源HTTP服务；该宿主传输不模拟设备ArkWeb原生资源拦截或权限检查。
+ 
+-2026-12-09（Asia/Shanghai）在当前工程使用 Node v24.14.1 实际复测：
++2026-12-09（Asia/Shanghai）使用 Node v24.14.1 的最终结果：
+ 
+-- `tests/engine-zip.mjs` 9项真实ZIP检查通过（deflate XML、图片二进制、长文本、缺失资源、非ZIP、缺少container、路径穿越、截断、声明资源过大）。
+-- `tests/engine-commands.mjs` 对实际 reader.js/security.js/paginator.js 使用可控宿主执行：会话隔离、打开/关闭/替换、导航后的snapshot与单次确认、CSS转义URL/import/image-set/内联及完整资源清理、iframe加载/替换/销毁时的ResizeObserver/字体/RAF回调隔离均通过。宿主不模拟浏览器排版。
+-- `tests/engine-browser.mjs` 在已安装 Edge `158.0.4370.61` 的真实CDP中 **14项通过，退出码0**。验证ZIP/OPF/spine/nav解析、包内图片/字体、跨章脚注、外链拦截、字号/行距/暗色/滚动模式、目录/导航队列快照、EPUB及TXT的CFI重开恢复、按需TXT章、20,000分段TXT的有界目录传输、损坏EPUB错误，以及恶意远程图片/外部CSS/内联样式无外部HTTP请求。`results.json` 的 `consoleErrors` 和 `externalRequests` 均为空，结果带UTC时间。
+-- Windows沙箱内 Chromium 因Mojo命名管道拒绝访问（0x5）启动失败；主代理经工具审批后在沙箱外运行同一测试命令获得上述结果。浏览器测试用HTTP仅用于宿主资源服务器，设备运行使用ArkWeb `$rawfile`，不启动服务器、不联网。
+-- 上一次中断留下的安全与分页生命周期修复已复核；修正现有分页器宿主测试缺失的Element.nodeType和Document事件适配，最终命令回归通过。未删除或屏蔽真实异常来获得通过结果。
++- [ZIP回归](<../tests/engine-zip.mjs>)9项检查通过，覆盖deflate XML、图片二进制、长文本、缺失资源、非ZIP、缺少container、路径穿越、截断和声明资源过大。
++- [命令回归](<../tests/engine-commands.mjs>)执行实际reader/bootstrap/security/paginator源码，覆盖晚桥、文档session、关闭/替换、导航后snapshot与单次确认、CSS资源清理、iframe/ResizeObserver/字体/RAF生命周期。退出码0，宿主不模拟排版。
++- [Edge结果](<../tests/engine-output/results.json>)为20项通过、退出码0，Edge 158.0.4370.61，UTC `2026-12-09T14:29:28.886Z`。新增模块404、错误MIME的可见启动错误、晚桥握手、旧文档拒绝新session、模块字节和动态分页器MIME核对。保留EPUB/TXT、图片字体、脚注、外链、字号行距主题、目录、CFI恢复及20,000项目录检查。正常阅读未捕获异常0、外部请求0，预期故障日志单列。
++- 原生页面、TXT/存储、资源和bootstrap联合宿主回归46/46通过；15秒启动与30秒打开超时、旧块回调不能覆盖新deadline、重试单次导航等由实际页面逻辑回归验证。详见[完整验证记录](<verification.md>)。
+ 
+-ArkWeb rawfile模块加载、桥注入时序、blob CSP/字体解混淆、手势、关闭时快照落库以及进程杀掉后数据库恢复仍需真机验证。固定排版、复杂字体/排版与大EPUB内存压力也需真机覆盖。构建、签名及真机状态由主工程记录。
++设备虚拟HTTPS本地响应、无INTERNET权限、桥注入、Blob CSP/字体解混淆、手势、关闭落库及进程结束后恢复仍需真机验证。固定排版、复杂字体/排版与大EPUB内存压力也需设备覆盖。
+--- previous/docs/storage.md
++++ current/docs/storage.md
+@@ -73,7 +73,7 @@
+ 
+ 测试使用安装的 TypeScript 编译器转译同一份 `.ets` 文件，Kit 适配器连接真实临时文件、WHATWG TextDecoder 和 Node 内建 SQLite。2026-12-09（Asia/Shanghai）最终运行 9/9 通过、退出码 0，覆盖 UTF-8 BOM、GBK 与延迟非 ASCII、UTF-16 LE/BE、跨字节块 emoji、长无换行文本的完整性/分段上限、章节与 CRLF 边界、导入失败清理、SQLite 重开后的 CFI/书签/设置恢复、书签去重与书籍删除，以及共享 ReaderRuntime 对快速/在途更新的合并和最后位置恢复。
+ 
+-同轮 `tests/native-page.test.cjs` 直接转译并运行页面的逻辑部分（不模拟 ArkUI 布局），8/8 通过。覆盖 20,000 项目录经真实桥接入口按32项重组并每页100项呈现、过期session、书签等待快照并使用新位置、关闭重入、超时及空快照。联合命令 `--test --test-isolation=none tests/native-page.test.cjs tests/text-import.test.cjs` 为 17/17 通过。
++同轮[页面逻辑测试](<../tests/native-page.test.cjs>)直接转译并运行实际页面逻辑部分（不模拟 ArkUI 布局），16/16 通过。除长目录、快照书签与关闭流程外，还覆盖晚桥与控制器、15 / 30 秒超时、重试新会话、旧 EPUB 回调晚到、旧文档及请求错误隔离、Web 失去响应时返回书架。本轮联合页面、数据、资源与 bootstrap 共 46/46 通过。
+ 
+ `--test-isolation=none` 用于避免 Windows 沙箱禁止的 Node 子进程管道。测试会提示 Node SQLite 为 experimental；本应用设备侧使用鸿蒙关系型数据库，不依赖 Node SQLite。
+ 
+--- previous/docs/verification.md
++++ current/docs/verification.md
+@@ -1,52 +1,65 @@
+-# 首版验证记录
++# 启动加载修复验证记录
+ 
+ 日期：2026-12-09，Asia/Shanghai。应用 `com.example.harmonyreader`，版本 0.1.0；ArkTS / ArkUI Stage 手机应用。
+ 
+-## 结果
++## 本轮结论
++
++已完成“打开书籍一直停在加载中”的启动链路修复和恢复机制，并实际重新构建。尚无设备，不能确认用户手机上的原始故障已消失；以下分别列出源码、宿主、浏览器、编译及真机的实际证据。
+ 
+ | 验证层 | 实际结果 | 范围 |
+ | --- | --- | --- |
+-| Hvigor 编译与打包 | 成功，退出码 0 | SDK 26.0.1、Hvigor 6.26.22；最终打包 15 s 683 ms，包含全部最终源码与依赖来源记录 |
+-| 页面与存储宿主测试 | 17 / 17 通过 | 页面 8 项、数据 / TXT 9 项；临时文件和 SQLite 实际读写与重开 |
+-| 引擎命令回归 | 通过 | 实际适配器、会话、异步导航快照、CSS 资源清理、分页器销毁回调 |
++| Hvigor 编译与打包 | 成功，退出码 0 | `BUILD SUCCESSFUL in 20 s 741 ms`；34 项任务全部执行；SDK 26.0.1、Hvigor 6.26.22 |
++| 页面 / 存储 / 资源 / bootstrap 宿主测试 | 46 / 46 通过 | 页面 16、数据 / TXT 9、本地资源 11、bootstrap 10；包括超时、重试及旧回调隔离 |
++| 引擎命令回归 | 通过，退出码 0 | 延迟桥、文档会话、生命周期、异步导航快照、安全 CSS、分页器销毁回调 |
+ | ZIP 回归 | 9 / 9 通过 | 真实压缩文件、资源读取及畸形 / 超限输入 |
+-| Edge 实际排版 | 14 / 14 通过 | Edge 158.0.4370.61，TXT / EPUB、图片字体、脚注、设置、目录、CFI 恢复、20,000 项目录 |
+-| HAP 内容核对 | 通过 | 18 个阅读器资源逐字节等于源码；依赖哈希、字节码、包名和无 INTERNET 权限 |
+-| 新包名签名 | 尚未配置 | 当前 HAP 未签名；没有冒用旧工程 Profile |
+-| 手机安装 / 启动 / 交互 | 未执行 | HDC 目标列表为 `[Empty]` |
++| Edge 实际排版与启动故障注入 | 20 / 20 通过 | Edge 158.0.4370.61；固定虚拟 HTTPS 源、本地字节响应；模块缺失、错误 MIME、晚桥和正常阅读 |
++| HAP 内容核对 | 通过 | 19 个阅读器资源逐字节等于源码；依赖哈希、字节码、包名、无 INTERNET 权限 |
++| 新包名签名 | 尚未配置 | 当前 HAP 未签名；没有使用旧工程 Profile |
++| 手机安装 / 启动 / 交互 | 未执行 | 本轮 `hdc list targets` 返回 `[Empty]` |
+ 
+ ## 产物
+ 
+-[未签名 HAP](<../deliverables/entry-default-unsigned.hap>)：598,677 字节。
++[未签名 HAP](<../deliverables/entry-default-unsigned.hap>)：632,584 字节。
+ 
+ ```text
+-SHA-256 de69328da17d08c5749440649796ff822465b90280606bf749b16f12f4743086
++SHA-256 e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47
+ ```
+ 
+-[包核验报告](<../tests/engine-output/hap-verification.json>)记录 ArkTS 字节码 203,032 字节、26 个包条目、18 个阅读器资源及依赖校验。原生模块元数据确认设备类型 phone、包名正确、目标 SDK 26.0.1 和最低兼容声明 API 12；打包格式中的版本数字分别为 260001026 和 50000012。
++[包核验报告](<../tests/engine-output/hap-verification.json>)记录 ArkTS 字节码 222,928 字节、27 个包条目、19 个阅读器资源。原生模块元数据确认设备类型 phone、包名正确、目标 SDK 26.0.1 和最低兼容声明 API 12；打包格式中的版本数字分别为 260001026 和 50000012。
+ 
+-[最终构建日志](<../deliverables/build-final.log>)保留 Hvigor 结果与警告。前一次完整页面修改构建耗时43 s 558 ms；补齐来源哈希后的最后打包耗时15 s 683 ms。任务名 `SignHap` 显示完成不等于已经签名，工具明确提示 `No signingConfig found for product default`，输出文件也为 unsigned。
++[构建日志](<../deliverables/build-final.log>)保留本轮 Hvigor 输出与警告。任务名 `SignHap` 显示完成不等于已经签名，实际提示为 `No signingConfig found for product default`，产物为 unsigned。另有模块 SemVer、API 弃用和可抛异常提示，未宣称零警告。
+ 
+-## 测试证据与边界
++[运行源码哈希清单](<../tests/engine-output/source-manifest.json>)绑定本轮 HAP 哈希及验证时的 AppScope、entry/src 源码。JS / rawfile 字节已与包逐一比较；ArkTS 源码编译由实际构建日志证明，哈希清单本身不宣称能从字节码反推源码等价。
+ 
+-[页面逻辑测试](<../tests/native-page.test.cjs>)直接读取当前页面逻辑、去除 ArkUI 布局与装饰器后转译执行，验证大目录分片、session隔离、快照顺序、导航后的书签位置、重复关闭、超时和空快照。未模拟 ArkUI 渲染或系统文件选择器。
++## 修复内容与故障边界
+ 
+-[文本与存储测试](<../tests/text-import.test.cjs>)转译实际数据层和 worker，通过 Kit 适配器使用真实文件、WHATWG 编码器和 Node SQLite；验证 UTF-8 / GBK / UTF-16、跨读块编码与 CRLF、长无换行文本、章节识别、失败清理、书签去重、设置与 CFI 的数据库重开，以及进度合并。taskpool 在主机适配器中直接执行函数，设备线程与 RDB 生命周期需手机验收。
++1. 原先直接依赖本地 rawfile 页面的 ES 模块来源、MIME 和一次性 `ready`。现在由 [ReaderWebAssets](<../entry/src/main/ets/data/ReaderWebAssets.ets>)在 `onInterceptRequest` 内，以固定 `https://reader.local.invalid` 源对 HAP 中白名单资源返回精确 ArrayBuffer、HTML / CSS / JavaScript MIME、nosniff 和完整就绪响应。没有运行本地服务器、增加 INTERNET 权限或开放任意文件访问。
++2. [经典 bootstrap](<../entry/src/main/resources/rawfile/reader/bootstrap.js>)先于模块图运行，捕获模块加载或初始化失败；[引擎适配器](<../entry/src/main/resources/rawfile/reader/reader.js>)在握手时重新连接桥，支持桥晚于模块注入。原生每 250 ms 探测，只有本次请求匹配的 `ready` 才开始传书，每个 session 只开始一次。
++3. 每次打开或重试使用 `index.html?session=<UUID>`，bootstrap 固定捕获自身文档标识。旧页面不能回答新 session，即使新导航尚未提交或旧页面已有错误。重试仅调用一次 `loadUrl`，避免同时改变 Web src 引起重复导航。
++4. 页面启动 15 秒、书籍打开或传输停滞 30 秒后显示可恢复错误，提供“重试 / 返回书架”。模块缺失、桥始终未注入、`runJavaScript` 挂起、TXT 读取停滞等都有原生超时；加载失败返回书架不等待无法回应的 Web 快照。
++5. 旧 EPUB 块命令返回后再次验证 session，统一超时入口也先拒绝旧 session；旧回调不能清除重试的新超时或修改其状态。旧入口错误也按 URL 隔离，共享模块请求错误由当前文档探测和超时判断。
++6. 保留此前的 32 项目录分批、100 项原生分页、异步快照书签、关闭防重入及行距设置；本轮复验了这些行为。
+ 
+-[命令回归](<../tests/engine-commands.mjs>)运行实际 reader / security / paginator 源码，重点覆盖关闭、替换、旧回调隔离、排在导航之后的异步确认、CSS URL / import / image-set / 内联样式清理及 iframe / ResizeObserver / 字体 / RAF 回调生命周期。控件宿主不执行真实排版；原测试宿主缺少 DOM Element.nodeType 与 Document 事件接口的问题已经修复。
++这些是代码中可验证的缺陷和修复。没有手机日志或设备重现，不能断言它们已证明用户手机故障的唯一根因。
+ 
+-[真实浏览器结果](<../tests/engine-output/results.json>)时间为 `2026-12-08T16:49:10.252Z`（北京时间 2026-12-09 00:49:10）。实际生成并载入包含 OPF / nav / 两个长章 / PNG / WOFF2 / 跨章脚注的 EPUB，还包含测试恶意脚本和远程资源。全部14项检查通过、未捕获异常0、外部HTTP请求0。也验证TXT按需章、安全文本节点、CFI重开，以及20,000分段目录消息均低于原生1Mi字符上限。测试资源字体的 OFL 许可随测试资料保留，字体不进入HAP。
++## 测试证据
+ 
+-浏览器初次在Windows沙箱内因Mojo命名管道拒绝访问退出，Hvigor也会因子进程IPC限制误报缓存入口不存在；在允许进程运行的环境重试同一命令后成功。没有修改IDE、删除正常缓存或更换SDK。当前测试记录以最终成功结果为准，历史失败不代表最终版本仍有相同失败。
++[宿主联合记录](<../tests/engine-output/host-regression.log>)：46 项通过，失败 0。测试直接转译实际页面、数据层和资源适配器；DOM / Web transport / timers / Kit 仅做宿主适配。覆盖迟到控制器和桥、单双 JSON 返回、ready 竞态、模块失败、挂起命令和读取、打开超时、重试新会话、旧 EPUB 块晚到、延迟导航、旧请求错误、快照顺序、书签、长目录及真实临时文件和 SQLite 重开。故障注入产生的预期错误会写入日志，不代表测试失败。
+ 
+-## 本轮修复
++[文本与存储测试](<../tests/text-import.test.cjs>)覆盖 UTF-8 / GBK / UTF-16、跨读块编码与 CRLF、长无换行文本、章节识别、失败清理、书签去重、设置与 CFI 的数据库重开和进度合并。主机 taskpool 适配器直接执行函数，不验证设备线程行为。
+ 
+-- 上次中断留下的安全CSS清理、分页器关闭 / 替换生命周期防护已核实并通过真实浏览器测试。
+-- 小型 `opened` 确认与目录32项分批事件分离；原生完整重组后每页100项，修复长TXT目录超过桥接上限而加载遮罩不消失。
+-- 添加书签先等待导航后的快照，再读取确认的新位置；超时不创建可能过期的书签。
+-- 关闭流程防重入；快照超时时保留已知位置并提示。阅读页补齐行距控件。
+-- 更新20,000分段限制、17项联合测试和来源哈希记录。
++[模块资源测试](<../tests/web-assets.test.cjs>)验证精确字节、MIME、就绪顺序、入口参数、导航及所有受支持静态 / 动态模块路径。[bootstrap 测试](<../tests/bootstrap.test.cjs>)执行实际经典脚本及桥连接代码，验证文档身份、错误捕获与晚桥握手；不模拟 ES 模块执行、CSP 或排版。
+ 
+-## 待真机验收
++[命令回归](<../tests/engine-commands.mjs>)运行实际 reader / bootstrap / security / paginator 源码，覆盖延迟桥、session、关闭 / 替换、旧回调、导航后的异步确认、CSS URL / import / image-set / 内联样式和 iframe / ResizeObserver / 字体 / RAF 生命周期。它使用控件宿主，不执行真实排版。[ZIP 记录](<../tests/engine-output/zip-regression.log>)保存 9 项实际压缩文件检查。
+ 
+-ArkWeb本地ES模块、桥注入时序、图片 / 字体与Blob CSP、字体混淆、分页 / 滚动手势、DocumentViewPicker授权、设备taskpool、RDB前后台和结束进程恢复、复杂EPUB及接近大小上限的内存 / 磁盘压力。需要用户完成新包名签名、手机连接与物理调试授权；具体步骤见[使用说明](<../README.md>)。未用编译成功或Edge通过代替真机结论。
++[真实浏览器结果](<../tests/engine-output/results.json>)时间为 `2026-12-09T14:29:28.886Z`（北京时间 22:29:28）。Edge CDP Fetch 对固定 HTTPS 源返回原始 rawfile 字节和 MIME，入口 HTML 未改写，没有运行应用资源 HTTP 服务。模块缺失和错误 MIME 两种预期故障均被 ReaderBoot 捕获，晚桥注入可重新握手；新导航前旧文档拒绝新 session，新文档独立握手。原生延迟导航窗口则由宿主控制器回归构造，未将 CDP 导航当成 ArkWeb 时序证明。
++
++20 项浏览器检查还包含真实 EPUB 的 ZIP / OPF / nav / 长章节 / PNG / WOFF2 / 跨章脚注、TXT 按需章、安全正文、目录、设置、CFI 重开和 20,000 项目录。正常阅读阶段未捕获异常 0、外部资源请求 0；模块故障的预期日志单独列于 `expectedStartupFailures`。字体 OFL 许可保留在测试资料，字体不进入应用包。[详细诊断](<../tests/engine-output/diagnostics.json>)记录响应、哈希及错误。
++
++## 架构依据与待真机验收
++
++OpenHarmony 官方[本地资源跨域说明](https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/web/web-cross-origin.md)给出使用自定义 HTTP / HTTPS 源配合本地请求拦截的方案；[自定义响应说明](https://raw.githubusercontent.com/openharmony/docs/master/zh-cn/application-dev/web/web-resource-interception-request-mgmt.md)描述响应由应用构造。本机 SDK 声明中的 loadUrl（API 9）、getRawFileContentSync（API 10）、响应 ArrayBuffer（API 11）均在最低声明 API 12 范围内；最终 ArkTS 编译已通过。
++
++官方资料未明确保证完全本地拦截的虚拟 HTTPS 在无 INTERNET 权限时对所有目标 ArkWeb 都可用。本轮保持离线权限边界，此项仍需真机确认。Edge / 宿主结果不能替代 ArkWeb 的资源拦截、桥注入、Blob CSP、图片字体、字体解混淆、手势、DocumentViewPicker 授权、设备 taskpool / RDB、前后台和结束进程恢复，复杂 EPUB 和接近大小上限的内存 / 磁盘压力也待设备检查。
++
++需要用户完成新包名签名、手机连接和物理调试授权；具体步骤及验收顺序见[使用说明](<../README.md>)。
+--- previous/entry/src/main/ets/data/ReaderWebAssets.ets
++++ current/entry/src/main/ets/data/ReaderWebAssets.ets
+@@ -0,0 +1,65 @@
++import { common } from '@kit.AbilityKit';
++
++// A reserved name: every application resource is answered from this HAP.
++// No server, DNS lookup, INTERNET permission, or universal file access is used.
++export const READER_ORIGIN: string = 'https://reader.local.invalid';
++export const READER_PAGE_URL: string = READER_ORIGIN + '/reader/index.html';
++const ASSETS: string[] = [
++  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js',
++  'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
++  'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
++  'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js'
++];
++
++const SESSION_PAGE: RegExp = /^index\.html\?session=[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\s\S])/;
++
++export function readerPageUrlForSession(sessionId: string): string {
++  return READER_PAGE_URL + '?session=' + sessionId;
++}
++
++export function readerAssetPath(url: string): string {
++  const prefix: string = READER_ORIGIN + '/reader/';
++  if (!url.startsWith(prefix)) return '';
++  const name: string = url.substring(prefix.length);
++  if (SESSION_PAGE.test(name)) return 'reader/index.html';
++  return ASSETS.includes(name) ? 'reader/' + name : '';
++}
++
++export function allowReaderNavigation(url: string): boolean {
++  return readerAssetPath(url) === 'reader/index.html' || url === 'about:blank' || url.startsWith('blob:' + READER_ORIGIN + '/');
++}
++
++export function readerResourceResponse(url: string, method: string, context: common.UIAbilityContext | null): WebResourceResponse | null {
++  // Publication resources are already sanitized Blob URLs; the browser owns them.
++  if (url.startsWith('blob:' + READER_ORIGIN + '/') || url.startsWith('data:')) return null;
++  const response: WebResourceResponse = new WebResourceResponse();
++  response.setResponseEncoding('utf-8');
++  response.setResponseHeader([
++    { headerKey: 'Cache-Control', headerValue: 'no-store' },
++    { headerKey: 'X-Content-Type-Options', headerValue: 'nosniff' }
++  ]);
++  const asset: string = method === 'GET' ? readerAssetPath(url) : '';
++  if (asset.length === 0 || context === null) {
++    response.setResponseData('Offline resource unavailable');
++    response.setResponseMimeType('text/plain');
++    response.setResponseCode(403);
++    response.setReasonMessage('Forbidden');
++  } else {
++    try {
++      const bytes: Uint8Array = context.resourceManager.getRawFileContentSync(asset);
++      const buffer: ArrayBuffer = new ArrayBuffer(bytes.byteLength);
++      new Uint8Array(buffer).set(bytes);
++      response.setResponseData(buffer);
++      response.setResponseMimeType(asset.endsWith('.html') ? 'text/html' : asset.endsWith('.css') ? 'text/css' : 'text/javascript');
++      response.setResponseCode(200);
++      response.setReasonMessage('OK');
++    } catch (_) {
++      response.setResponseData('Packaged reader resource missing');
++      response.setResponseMimeType('text/plain');
++      response.setResponseCode(404);
++      response.setReasonMessage('Not Found');
++    }
++  }
++  response.setResponseIsReady(true);
++  return response;
++}
+--- previous/entry/src/main/ets/pages/Index.ets
++++ current/entry/src/main/ets/pages/Index.ets
+@@ -6,6 +6,12 @@
+ import { Book, Bookmark, Chapter, ReaderSettings, TxtChapterManifest, TxtManifest, defaultReaderSettings } from '../model/ReaderModels';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+ import { readerRuntime } from '../data/ReaderRuntime';
++import { READER_PAGE_URL, readerPageUrlForSession, allowReaderNavigation, readerAssetPath, readerResourceResponse } from '../data/ReaderWebAssets';
++
++interface ReaderBootState {
++  phase: string;
++  message?: string;
++}
+ 
+ interface ReaderTocItem {
+   label: string;
+@@ -90,12 +96,18 @@
+   @State private panel: string = '';
+   @State private isLoading: boolean = true;
+   @State private readerLoading: boolean = false;
++  @State private readerError: string = '';
++  private engineReady: boolean = false;
++  private startedSessionId: string = '';
++  private bootProbeTimer: number = -1;
++  private readerDeadlineTimer: number = -1;
+   @State private statusText: string = '';
+   @State private noticeText: string = '';
+   @State private context: common.UIAbilityContext | null = null;
+   @State private readingPercent: number = 0;
+   private store: ReaderStore = readerRuntime.store;
+   private webController: webview.WebviewController = new webview.WebviewController();
++  private readerInitialUrl: string = READER_PAGE_URL;
+   private bridge: NativeReaderBridge = new NativeReaderBridge((message: string): void => {
+     this.onReaderMessage(message);
+   });
+@@ -112,6 +124,9 @@
+   }
+ 
+   aboutToDisappear(): void {
++    this.clearBootProbe();
++    this.clearReaderDeadline();
++    this.activeSessionId = '';
+     void readerRuntime.flush().catch((): void => {});
+   }
+ 
+@@ -174,7 +189,9 @@
+       if (!(await this.store.hasBookFile(book.id))) {
+         throw new Error('书籍文件已丢失，请从系统文件中重新导入。书架记录已保留。');
+       }
++      this.resetReaderStartup();
+       this.activeSessionId = util.generateRandomUUID(false);
++      this.readerInitialUrl = readerPageUrlForSession(this.activeSessionId);
+       this.activeBook = book;
+       this.readingPercent = book.progress * 100;
+       this.toc = [];
+@@ -184,9 +201,119 @@
+       this.bookmarks = [];
+       this.panel = '';
+       this.readerLoading = true;
++      this.statusText = '正在启动阅读页面…';
+       this.route = 'reader';
++      this.armReaderDeadline(this.activeSessionId, 15000, '阅读页面未能启动，请重试。');
++      this.scheduleBootProbe(this.activeSessionId);
+     } catch (error) {
+       this.showNotice(this.errorText(error));
++    }
++  }
++
++  private clearBootProbe(): void {
++    if (this.bootProbeTimer >= 0) clearTimeout(this.bootProbeTimer);
++    this.bootProbeTimer = -1;
++  }
++
++  private clearReaderDeadline(): void {
++    if (this.readerDeadlineTimer >= 0) clearTimeout(this.readerDeadlineTimer);
++    this.readerDeadlineTimer = -1;
++  }
++
++  private resetReaderStartup(): void {
++    this.clearBootProbe();
++    this.clearReaderDeadline();
++    this.engineReady = false;
++    this.startedSessionId = '';
++    this.readerError = '';
++  }
++
++  private failReader(message: string): void {
++    if (this.route !== 'reader') return;
++    this.clearBootProbe();
++    this.clearReaderDeadline();
++    this.readerLoading = false;
++    this.readerError = message;
++    this.statusText = '';
++    console.error('[HarmonyReader] ' + message);
++  }
++
++  private armReaderDeadline(sessionId: string, delay: number, message: string): void {
++    if (sessionId !== this.activeSessionId || this.readerError.length > 0 || this.closingReader) return;
++    this.clearReaderDeadline();
++    this.readerDeadlineTimer = setTimeout((): void => {
++      this.readerDeadlineTimer = -1;
++      if (this.activeSessionId === sessionId && this.readerLoading) this.failReader(message);
++    }, delay);
++  }
++
++  private scheduleBootProbe(sessionId: string): void {
++    this.clearBootProbe();
++    this.bootProbeTimer = setTimeout((): void => {
++      this.bootProbeTimer = -1;
++      void this.probeReaderStartup(sessionId);
++    }, 250);
++  }
++
++  private async probeReaderStartup(sessionId: string): Promise<void> {
++    if (this.route !== 'reader' || this.closingReader || this.activeSessionId !== sessionId || this.engineReady || this.readerError.length > 0) return;
++    try {
++      const script: string = 'JSON.stringify(window.ReaderBoot ? window.ReaderBoot.probe(' +
++        JSON.stringify(sessionId) + ') : {phase:"loading"})';
++      const raw: string = await this.webController.runJavaScript(script);
++      if (this.activeSessionId !== sessionId || this.readerError.length > 0) return;
++      const decoded: string = raw.startsWith('"') ? JSON.parse(raw) as string : raw;
++      const state: ReaderBootState = JSON.parse(decoded) as ReaderBootState;
++      if (state.phase === 'error') {
++        console.error('[HarmonyReader] boot: ' + (state.message ?? 'unknown'));
++        this.failReader('阅读资源加载失败，请重试。');
++        return;
++      }
++      if (state.phase === 'ready') {
++        this.engineReady = true;
++        this.clearBootProbe();
++        const book: Book | null = this.activeBook;
++        if (book !== null) await this.beginReading(book);
++        return;
++      }
++    } catch (_) {
++      // The controller or initial document may not be attached yet. The outer
++      // deadline also covers a runJavaScript call that never resolves.
++    }
++    if (this.activeSessionId === sessionId && !this.engineReady && this.readerError.length === 0) this.scheduleBootProbe(sessionId);
++  }
++
++  private onReaderResourceError(url: string, mainFrame: boolean): void {
++    if (this.route !== 'reader' || this.readerError.length > 0) return;
++    if (url === readerPageUrlForSession(this.activeSessionId)) {
++      this.failReader('阅读页面加载失败，请重试。');
++    } else if (!mainFrame && readerAssetPath(url).length > 0 && !this.engineReady) {
++      // Module URLs are shared across documents, so a late old request cannot
++      // identify the current navigation. Its bootstrap probe/deadline decides.
++      this.scheduleBootProbe(this.activeSessionId);
++    }
++  }
++
++  private async retryReader(): Promise<void> {
++    const book: Book | null = this.activeBook;
++    if (book === null || this.closingReader) return;
++    for (const resolve of this.snapshotResolvers.values()) resolve();
++    this.snapshotResolvers.clear();
++    this.resetReaderStartup();
++    this.activeSessionId = util.generateRandomUUID(false);
++    this.toc = [];
++    this.pendingToc = [];
++    this.tocTotal = -1;
++    this.tocPage = 0;
++    this.readerLoading = true;
++    this.statusText = '正在重新打开书籍…';
++    this.panel = '';
++    this.armReaderDeadline(this.activeSessionId, 15000, '阅读页面未能启动，请返回书架后重试。');
++    try {
++      this.webController.loadUrl(readerPageUrlForSession(this.activeSessionId));
++      this.scheduleBootProbe(this.activeSessionId);
++    } catch (_) {
++      this.failReader('阅读页面无法重新加载，请返回书架后再打开。');
+     }
+   }
+ 
+@@ -221,11 +348,13 @@
+   private async handleReaderEvent(event: ReaderEvent): Promise<void> {
+     const book: Book | null = this.activeBook;
+     if (event.type === 'ready') {
+-      if (book !== null && this.activeSessionId.length > 0) {
+-        await this.beginReading(book);
+-      }
++      if (event.requestId !== this.activeSessionId || this.readerError.length > 0 || this.route !== 'reader') return;
++      this.engineReady = true;
++      this.clearBootProbe();
++      if (book !== null && this.activeSessionId.length > 0) await this.beginReading(book);
+       return;
+     }
++    if (this.readerError.length > 0) return;
+     if (book === null || event.bookId !== book.id || event.sessionId !== this.activeSessionId) {
+       return;
+     }
+@@ -250,6 +379,7 @@
+     } else if (event.type === 'toc') {
+       await this.acceptTocBatch(book, event);
+     } else if (event.type === 'opened') {
++      this.clearReaderDeadline();
+       this.readerLoading = false;
+       this.statusText = '';
+       if (event.toc !== undefined) {
+@@ -265,10 +395,11 @@
+         }
+       }
+     } else if (event.type === 'error') {
+-      this.readerLoading = false;
+-      this.statusText = event.message ?? '阅读引擎发生错误';
+-      if (!event.recoverable) {
+-        this.showNotice(this.statusText);
++      const message: string = event.message ?? '阅读引擎发生错误';
++      if (event.recoverable) {
++        this.showNotice(message);
++      } else {
++        this.failReader(message);
+       }
+     }
+   }
+@@ -327,14 +458,17 @@
+     if (event.index === undefined || event.requestId === undefined) {
+       return;
+     }
++    const sessionId: string = this.activeSessionId;
+     try {
+       const text: string = await this.store.readTxtChapter(book.id, event.index);
++      if (this.activeSessionId !== sessionId || this.readerError.length > 0 || this.closingReader) return;
+       await this.sendCommand({
+-        type: 'chapter', bookId: book.id, index: event.index, requestId: event.requestId, text: text
++        type: 'chapter', bookId: book.id, sessionId: sessionId, index: event.index, requestId: event.requestId, text: text
+       });
+     } catch (error) {
++      if (this.activeSessionId !== sessionId || this.readerError.length > 0 || this.closingReader) return;
+       await this.sendCommand({
+-        type: 'chapter', bookId: book.id, index: event.index, requestId: event.requestId,
++        type: 'chapter', bookId: book.id, sessionId: sessionId, index: event.index, requestId: event.requestId,
+         text: '', error: this.errorText(error)
+       });
+       this.showNotice(this.errorText(error));
+@@ -344,7 +478,10 @@
+   private async beginReading(book: Book): Promise<void> {
+     const sessionId: string = this.activeSessionId;
+     const isCurrent: () => boolean = (): boolean => this.activeSessionId === sessionId &&
+-      this.activeBook !== null && this.activeBook.id === book.id;
++      this.activeBook !== null && this.activeBook.id === book.id && this.readerError.length === 0;
++    if (this.startedSessionId === sessionId || !isCurrent()) return;
++    this.startedSessionId = sessionId;
++    this.armReaderDeadline(sessionId, 30000, '书籍打开超时，请重试或选择其他书籍。');
+     try {
+       if (!isCurrent()) {
+         return;
+@@ -379,7 +516,10 @@
+           throw new Error('EPUB 读取到空数据，文件可能已损坏或被截断。');
+         }
+         await this.sendAccepted({ type: 'chunk', bookId: book.id, sessionId: sessionId, data: chunk.base64 });
++        if (!isCurrent()) return;
+         offset += chunk.length;
++        this.statusText = '正在读取 EPUB… ' + Math.round(offset * 100 / book.size).toString() + '%';
++        this.armReaderDeadline(sessionId, 30000, '书籍读取超时，请重试。');
+       }
+       if (!isCurrent()) {
+         return;
+@@ -390,9 +530,7 @@
+       }
+     } catch (error) {
+       if (isCurrent()) {
+-        this.readerLoading = false;
+-        this.statusText = '';
+-        this.showNotice('打开失败：' + this.errorText(error));
++        this.failReader('打开失败：' + this.errorText(error));
+       }
+     }
+   }
+@@ -462,54 +600,50 @@
+       });
+       timerId = setTimeout(finish, 8000);
+     });
+-    try {
+-      await this.sendCommand({ type: 'snapshot', bookId: book.id, sessionId: sessionId, requestId: requestId });
+-    } catch (_) {
+-      finish();
+-    }
++    void this.sendCommand({ type: 'snapshot', bookId: book.id, sessionId: sessionId, requestId: requestId })
++      .catch((): void => { finish(); });
+     await confirmation;
+     return acknowledged;
+   }
+ 
+   private async closeReader(): Promise<void> {
+-    if (this.closingReader) {
+-      return;
+-    }
++    if (this.closingReader) return;
+     this.closingReader = true;
+-    try {
++    this.clearBootProbe();
++    this.clearReaderDeadline();
+     const book: Book | null = this.activeBook;
+     const sessionId: string = this.activeSessionId;
+-    if (book !== null && sessionId.length > 0) {
+-      if (!(await this.requestSnapshot(book, sessionId))) {
+-        this.showNotice('未能确认最新位置，已保留最近保存的阅读进度。');
+-      }
+-    }
++    const canSnapshot: boolean = this.engineReady && !this.readerLoading && this.readerError.length === 0;
+     try {
+-      const latest: Book | null = this.activeBook;
+-      if (latest !== null && book !== null && latest.id === book.id && latest.location.length > 0) {
+-        readerRuntime.remember(latest.id, latest.location, latest.progress, latest.chapterLabel);
+-      }
+-      await readerRuntime.flush();
+-    } catch (error) {
+-      this.showNotice('阅读位置保存失败：' + this.errorText(error));
+-    }
+-    try {
+-      if (book !== null && sessionId.length > 0) {
+-        await this.sendCommand({ type: 'close', bookId: book.id, sessionId: sessionId });
+-      }
+-    } catch (_) {
+-      // A Web renderer may already have been destroyed during navigation.
+-    }
+-    for (const resolve of this.snapshotResolvers.values()) {
+-      resolve();
+-    }
+-    this.snapshotResolvers.clear();
+-    this.activeSessionId = '';
+-    this.activeBook = null;
+-    this.readerLoading = false;
+-    this.panel = '';
+-    this.route = 'shelf';
+-    await this.reloadBooks();
++      if (book !== null && sessionId.length > 0 && canSnapshot) {
++        if (!(await this.requestSnapshot(book, sessionId))) {
++          this.showNotice('未能确认最新位置，已保留最近保存的阅读进度。');
++        }
++      }
++      try {
++        const latest: Book | null = this.activeBook;
++        if (latest !== null && book !== null && latest.id === book.id && latest.location.length > 0) {
++          readerRuntime.remember(latest.id, latest.location, latest.progress, latest.chapterLabel);
++        }
++        await readerRuntime.flush();
++      } catch (error) {
++        this.showNotice('阅读位置保存失败：' + this.errorText(error));
++      }
++      if (book !== null && sessionId.length > 0 && this.engineReady) {
++        // The Web process can already be gone. Native navigation must not wait
++        // for this best-effort cleanup after persistence has completed.
++        void this.sendCommand({ type: 'close', bookId: book.id, sessionId: sessionId }).catch((): void => {});
++      }
++      for (const resolve of this.snapshotResolvers.values()) resolve();
++      this.snapshotResolvers.clear();
++      this.activeSessionId = '';
++      this.activeBook = null;
++      this.readerLoading = false;
++      this.resetReaderStartup();
++      this.panel = '';
++      this.statusText = '';
++      this.route = 'shelf';
++      await this.reloadBooks();
+     } finally {
+       this.closingReader = false;
+     }
+@@ -749,16 +883,47 @@
+           .borderRadius(15).onClick((): void => { this.setReaderPanel('bookmarks'); });
+       }.width('100%').padding({ left: 8, right: 12, top: 12, bottom: 8 });
+       Stack() {
+-        Web({ src: $rawfile('reader/index.html'), controller: this.webController })
++        Web({ src: this.readerInitialUrl, controller: this.webController })
++          .javaScriptAccess(true)
+           .javaScriptProxy({ object: this.bridge, name: 'NativeReader', methodList: ['postMessage'], controller: this.webController })
+           .fileAccess(false).onlineImageAccess(false).imageAccess(true).domStorageAccess(false)
+           .mixedMode(MixedMode.None)
++          .onInterceptRequest((event) => {
++            return readerResourceResponse(event.request.getRequestUrl(), event.request.getRequestMethod(), this.context);
++          })
+           .onLoadIntercept((event) => {
+-            const url: string = event.data.getRequestUrl().toLowerCase();
+-            return url.startsWith('http:') || url.startsWith('https:') || url.startsWith('intent:') || url.startsWith('javascript:');
++            return !allowReaderNavigation(event.data.getRequestUrl());
++          })
++          .onControllerAttached((): void => {
++            if (this.route === 'reader' && this.readerError.length === 0) this.scheduleBootProbe(this.activeSessionId);
++          })
++          .onPageEnd((): void => {
++            if (this.route === 'reader' && !this.engineReady && this.readerError.length === 0) this.scheduleBootProbe(this.activeSessionId);
++          })
++          .onErrorReceive((event) => {
++            const url: string = event.request.getRequestUrl();
++            if (event.request.isMainFrame() || readerAssetPath(url).length > 0) {
++              console.error('[HarmonyReader] resource: ' + url + ' ' + event.error.getErrorInfo());
++              this.onReaderResourceError(url, event.request.isMainFrame());
++            }
++          })
++          .onHttpErrorReceive((event) => {
++            this.onReaderResourceError(event.request.getRequestUrl(), event.request.isMainFrame());
++          })
++          .onRenderExited((): void => {
++            this.failReader('阅读页面意外关闭，请重试。');
+           })
+           .width('100%').height('100%');
+-        if (this.readerLoading) {
++        if (this.readerError.length > 0) {
++          Column({ space: 16 }) {
++            Text('暂时无法打开书籍').fontSize(19).fontWeight(FontWeight.Medium).fontColor(this.themeForeground());
++            Text(this.readerError).fontSize(14).fontColor('#7D8177').textAlign(TextAlign.Center).padding({ left: 24, right: 24 });
++            Button('重试').fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(16)
++              .onClick((): void => { this.retryReader(); });
++            Button('返回书架').fontColor(this.themeForeground()).backgroundColor('#E8ECE5').borderRadius(16)
++              .onClick((): void => { this.closeReader(); });
++          }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor(this.themeBackground());
++        } else if (this.readerLoading) {
+           Column({ space: 12 }) {
+             LoadingProgress().color('#648877').width(34).height(34);
+             Text(this.statusText.length > 0 ? this.statusText : '正在打开书籍…').fontSize(14).fontColor('#697A70');
+--- previous/entry/src/main/resources/rawfile/reader/bootstrap.js
++++ current/entry/src/main/resources/rawfile/reader/bootstrap.js
+@@ -0,0 +1,28 @@
++// Classic bootstrap runs before ES module loading. Native probes this object
++// even when a dependency fails before reader.js can install its error handlers.
++(() => {
++  const documentSessionId = new URLSearchParams(globalThis.location.search).get('session');
++  let failure = '';
++  const fail = message => {
++    failure = String(message || '阅读页面启动失败').slice(0, 600);
++    const status = document.getElementById('status');
++    if (status) { status.hidden = false; status.textContent = '阅读页面未能启动，请重试。'; }
++  };
++  globalThis.addEventListener('error', event => {
++    if (typeof globalThis.Reader?.command === 'function') return;
++    const resource = event.target?.src || event.target?.href;
++    fail(resource ? '阅读资源加载失败：' + resource : event.message);
++  }, true);
++  globalThis.addEventListener('unhandledrejection', event => {
++    if (typeof globalThis.Reader?.command !== 'function') fail(event.reason?.message || event.reason);
++  });
++  Object.defineProperty(globalThis, 'ReaderBoot', { value: Object.freeze({
++    probe(requestId) {
++      if (requestId !== documentSessionId) return { phase: 'stale-document' };
++      if (failure) return { phase: 'error', message: failure };
++      if (typeof globalThis.Reader?.command !== 'function') return { phase: 'loading' };
++      const result = globalThis.Reader.command({ type: 'handshake', requestId });
++      return { phase: result === 'ready' ? 'ready' : 'bridge-pending' };
++    },
++  }), writable: false, configurable: false });
++})();
+--- previous/entry/src/main/resources/rawfile/reader/index.html
++++ current/entry/src/main/resources/rawfile/reader/index.html
+@@ -11,6 +11,7 @@
+   <main id="reader" aria-label="书籍正文"></main>
+   <div id="status" role="status">正在准备阅读…</div>
+   <dialog id="note"><div id="note-content"></div><button id="note-close" type="button">返回正文</button></dialog>
++  <script src="bootstrap.js"></script>
+   <script type="module" src="reader.js"></script>
+ </body>
+ </html>
+--- previous/entry/src/main/resources/rawfile/reader/reader.js
++++ current/entry/src/main/resources/rawfile/reader/reader.js
+@@ -27,7 +27,16 @@
+ document.getElementById('note-close').addEventListener('click', () => note.close());
+ // Keep a private bound method. The publication cannot script its sandbox and
+ // never receives this reference, application file paths, or a storage API.
+-const nativePost = globalThis.NativeReader?.postMessage?.bind(globalThis.NativeReader);
++let nativePost = null;
++function connectNativeBridge() {
++  try {
++    const bridge = globalThis.NativeReader;
++    if (typeof bridge?.postMessage !== 'function') return false;
++    nativePost = bridge.postMessage.bind(bridge);
++    return true;
++  } catch { return false; }
++}
++connectNativeBridge();
+ let current = null;
+ let view = null;
+ let book = null;
+@@ -274,6 +283,11 @@
+ function command(message) {
+   if (!message || typeof message !== 'object' || typeof message.type !== 'string') return 'invalid';
+   try {
++    if (message.type === 'handshake') {
++      if (!connectNativeBridge()) return 'bridge-pending';
++      emit('ready', { engine: 'foliate-js', protocol: 1, requestId: String(message.requestId || '') });
++      return 'ready';
++    }
+     if (message.type === 'snapshot') return snapshot(message);
+     if (message.type !== 'begin' && (current ? !matchesSession(message) : message.sessionId !== undefined)) return 'stale';
+     if (message.type === 'chapter' || message.type === 'chapterChunk') {
+--- previous/README.md
++++ current/README.md
+@@ -2,7 +2,7 @@
+ 
+ 仅面向 HarmonyOS 手机的本地阅读器首版，使用 ArkTS / ArkUI、Stage 模型和 ArkWeb + foliate-js。书架、导入、目录、设置和书签均由原生页面实现，Web 负责正文解析、排版与 CFI 位置。参考 Anx Reader 的阅读交互，没有引入 Flutter。
+ 
+-首版代码和主机侧验证已完成，**未签名 HAP 已实际构建；尚未进行手机安装、启动或交互验收**。独立包名为 `com.example.harmonyreader`，当前没有匹配的新包名调试 Profile，不能直接安装本交付的未签名包。
++首版代码和主机侧验证已完成，**未签名 HAP 已重新实际构建；尚未进行手机安装、启动或交互验收**。独立包名为 `com.example.harmonyreader`，当前没有匹配的新包名调试 Profile，不能直接安装本交付的未签名包。
+ 
+ ## 已实现
+ 
+@@ -14,6 +14,8 @@
+ - 书签添加、列表、跳转和删除；添加前等待导航后的异步快照，避免保存前一页。
+ - RDB 保存书架、目录、书签、CFI 和百分比；Preferences 保存阅读设置。显式返回书架等待快照和落库，重新打开传回已保存 CFI。
+ - 导入失败、格式不支持、空白或二进制 TXT、书籍 / 章节缓存丢失、损坏或受 DRM 保护 EPUB 均有错误处理。
++- 阅读资源通过固定 HTTPS 源在 ArkWeb 内从 HAP 本地响应，补齐 ES 模块 MIME 和启动探测；桥延迟注入可以重新握手。每次打开与重试绑定独立文档会话，旧回调不能覆盖新会话的超时。
++- 页面启动 15 秒、书籍打开或连续传输停滞 30 秒后显示可恢复错误，提供“重试”和“返回书架”，避免永久停在“正在打开书籍”。
+ 
+ ## 交付入口
+ 
+@@ -36,21 +38,20 @@
+ 
+ [构建脚本](<build.cmd>)默认使用 `D:\DevEcoStudio`，只设置当前进程环境；如 IDE 安装位置不同，可先设置 `DEVECO_HOME`。阅读引擎及解压库已经固定版本放入源码，日常构建不用重新下载。首次构建仍需要 IDE 的 OHPM / Hvigor 缓存初始化条件。
+ 
+-命令行产物位于 `entry/build/default/outputs/default/entry-default-unsigned.hap`。本次最后一次实际构建输出为 `BUILD SUCCESSFUL in 15 s 683 ms`、退出码 0；这是包含最终来源哈希清单的打包。它之前的完整页面修改构建为 43 s 558 ms。
++命令行产物位于 `entry/build/default/outputs/default/entry-default-unsigned.hap`。2026-12-09 本轮实际构建输出为 `BUILD SUCCESSFUL in 20 s 741 ms`、退出码 0，34 项任务全部执行。当前 HAP 为 632,584 字节，SHA-256 为 `e479bb576719616ab75a94101882f49d03f19ae42a29d1cef1fe8e12e9447f47`，包含本轮启动与重试修复。
+ 
+ ## 主机回归
+ 
+ ```powershell
+-& 'D:\DevEcoStudio\tools\node\node.exe' --test --test-isolation=none tests\native-page.test.cjs tests\text-import.test.cjs
++& 'D:\DevEcoStudio\tools\node\node.exe' --test --test-isolation=none tests\native-page.test.cjs tests\text-import.test.cjs tests\web-assets.test.cjs tests\bootstrap.test.cjs
+ & 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-commands.mjs
+ & 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-zip.mjs
+ & 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-browser.mjs
+-& 'D:\DevEcoStudio\tools\node\node.exe' tools\verify-hap.mjs
+ ```
+ 
+-前四项分别验证页面 / 数据层逻辑、引擎命令与生命周期、真实 ZIP 和实际 Edge 排版。宿主测试转译同一份 ArkTS 源码并使用真实临时文件、Node SQLite；它们不模拟真实 ArkUI、DocumentViewPicker 或设备 taskpool。浏览器测试默认使用已安装 Edge，可通过 `READER_BROWSER` 指定兼容 Chromium 的路径；测试字体及 OFL 许可已随测试资料保留。字体仅供测试，不随应用打包。
++前四项分别验证页面 / 数据层 / 本地资源 / bootstrap 逻辑、引擎命令与生命周期、真实 ZIP 和实际 Edge 排版。宿主联合测试 46/46 通过，转译同一份 ArkTS 源码并使用真实临时文件、Node SQLite；它们不模拟真实 ArkUI、DocumentViewPicker 或设备 taskpool。Edge 回归 20/20 通过，在固定 HTTPS 源用 CDP 本地响应原始资源，涵盖模块缺失、错误 MIME、晚桥注入和文档会话隔离。可通过 `READER_BROWSER` 指定兼容 Chromium 的路径；测试字体及 OFL 许可已随资料保留，字体仅供测试，不随应用打包。
+ 
+-`verify-hap.mjs` 默认核验当前构建输出；未重新构建时可运行 `tools\verify-hap.mjs deliverables\entry-default-unsigned.hap` 来核对交付包。工具会比较全部 18 个阅读器资源与源码字节、依赖哈希、ArkTS 字节码、包名及 INTERNET 权限。
++[包核验工具](<tools/verify-hap.mjs>)默认核验当前构建输出；未重新构建时可运行 `tools\verify-hap.mjs deliverables\entry-default-unsigned.hap` 来核对交付包。工具会比较全部 19 个阅读器资源与源码字节、依赖哈希、ArkTS 字节码、包名及 INTERNET 权限，并输出[运行源码哈希清单](<tests/engine-output/source-manifest.json>)。
+ 
+ 在 DSH Windows 文件沙箱内，Hvigor / Chromium 的命名管道和子进程可能被阻止。已确认会出现 Hvigor 缓存文件不存在的误报和 Mojo 拒绝访问；不要删除正常 SDK 或缓存来规避。当前交付记录是在允许这些进程启动的环境下取得的真实结果。
+ 
+@@ -76,10 +77,11 @@
+ 4. 返回书架，再次打开，确认恢复当前章和阅读位置；退出应用后重新启动复验。
+ 5. 进入后台并结束进程后复验已落库位置；检查书签、设置是否保留。突发终止可能丢失尚未写入的最后一小段进度。
+ 6. 用较长 TXT 和带图片 / 字体 / 脚注 EPUB 检查排版、滑动与内存；移除测试书确认私有副本清理。
++7. 检查进入阅读页后能够显示正文；加载失败时应出现“重试 / 返回书架”。点重试后复验目录和进度，连续返回再打开同一本书检查旧消息不会干扰。
+ 
+ ## 已知限制与下一步
+ 
+-- 设备侧 ArkWeb `$rawfile` ES 模块、桥注入时序、Blob CSP、手势和前后台生命周期尚待真机验证。Edge 集成通过不能代替这些结果；桥 `ready` 缺失时的启动超时恢复尚未实现，可返回书架重新打开。
++- 设备侧虚拟 HTTPS 本地响应、桥注入时序、Blob CSP、手势和前后台生命周期尚待真机验证。已实现启动探测、15 秒启动超时、30 秒打开 / 传输停滞超时和重试恢复；Edge 与宿主回归通过不能代替设备结论。完全本地拦截且无 INTERNET 权限的设备行为也在待验收范围。
+ - TXT 上限 512 MiB、20,000 分段；EPUB 上限 100 MiB、单资源 32 MiB、总声明展开 512 MiB、10,000 项。接近上限的手机耗时、内存和磁盘压力未验证。EPUB 在 Web 中保留压缩字节，不能称为常量内存。
+ - EPUB2 / EPUB3 解析由引擎支持；本次浏览器 fixture 主要验证 EPUB3 重排书。复杂固定排版、SVG 章节、混淆字体及长篇压力需扩大设备样本。固定排版的字号 / 行距不保证生效。
+ - 不支持受 DRM 保护的书籍、Big5 等额外编码自动识别、手动选择编码、重复书内容去重、缓存自动修复、EPUB 封面缩略图提取。
+--- previous/tests/bootstrap.test.cjs
++++ current/tests/bootstrap.test.cjs
+@@ -0,0 +1,194 @@
++'use strict';
++// Execute the shipped classic bootstrap in a VM. The DOM adapter only supplies
++// status nodes and event dispatch; it does not parse HTML, load ES imports,
++// emulate ArkWeb/proxy injection, enforce CSP, perform network I/O or lay out text.
++// The bridge-retry tests also execute reader.js after removing its ES imports;
++// no book or renderer commands are called, so module/layout coverage stays with
++// the resource and real-browser integration tests.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const vm = require('node:vm');
++const { test } = require('node:test');
++const sourceRoot = path.resolve(__dirname, '../entry/src/main/resources/rawfile/reader');
++const bootstrapSource = fs.readFileSync(path.join(sourceRoot, 'bootstrap.js'), 'utf8');
++const readerSource = fs.readFileSync(path.join(sourceRoot, 'reader.js'), 'utf8').replace(/^import .*;\r?\n/gm, '');
++const SESSION = '9d4b2186-47c6-4c70-9e6f-1c9f2cc3a148';
++const NEXT_SESSION = '660cb04b-1506-4e0d-99ea-6cc4044d8e53';
++const plain = value => JSON.parse(JSON.stringify(value));
++
++function createHost({ session = SESSION, withStatus = true } = {}) {
++  const listeners = new Map();
++  const localEvents = [];
++  const nativeEvents = [];
++  const node = () => ({
++    textContent: '', hidden: true,
++    style: { setProperty() {} },
++    addEventListener() {}, close() {}, showModal() {}, replaceChildren() {}, remove() {}
++  });
++  const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close'].map(id => [id, node()]));
++  if (!withStatus) nodes.delete('status');
++  class HostCustomEvent {
++    constructor(type, { detail }) { this.type = type; this.detail = detail; }
++  }
++  const context = vm.createContext({
++    URLSearchParams,
++    location: { search: session === null ? '' : '?session=' + session },
++    document: {
++      getElementById: id => nodes.get(id) || null,
++      documentElement: node(),
++      dispatchEvent(event) { localEvents.push(plain(event.detail)); return true; }
++    },
++    CustomEvent: HostCustomEvent,
++    addEventListener(type, callback, capture = false) {
++      const entries = listeners.get(type) || [];
++      entries.push({ callback, capture });
++      listeners.set(type, entries);
++    }
++  });
++  vm.runInContext(bootstrapSource, context, { filename: 'bootstrap.js', timeout: 1000 });
++  return {
++    context, listeners, localEvents, nativeEvents, status: nodes.get('status'),
++    probe: requestId => plain(context.ReaderBoot.probe(requestId)),
++    dispatch(type, event = {}) {
++      for (const entry of listeners.get(type) || []) entry.callback(event);
++    },
++    loadReader() { vm.runInContext(readerSource, context, { filename: 'reader.js', timeout: 1000 }); },
++    attachBridge() {
++      const bridge = { postMessage(text) {
++        assert.equal(this, bridge, 'the actual reader binds the native proxy receiver');
++        nativeEvents.push(JSON.parse(text));
++      } };
++      Object.defineProperty(context, 'NativeReader', { value: bridge, configurable: true, writable: true });
++      return bridge;
++    }
++  };
++}
++
++test('classic bootstrap installs a frozen probe before Reader exists and reports module loading', () => {
++  const h = createHost();
++  const descriptor = Object.getOwnPropertyDescriptor(h.context, 'ReaderBoot');
++  assert.equal(descriptor.writable, false);
++  assert.equal(descriptor.configurable, false);
++  assert.equal(Object.isFrozen(descriptor.value), true);
++  assert.deepEqual(h.probe(SESSION), { phase: 'loading' });
++  h.context.Reader = { command: 'not a function' };
++  assert.deepEqual(h.probe(SESSION), { phase: 'loading' });
++  assert.equal(h.listeners.get('error')[0].capture, true, 'resource errors use the capture phase');
++  assert.equal(h.listeners.get('unhandledrejection').length, 1);
++  assert.deepEqual(h.nativeEvents, []);
++});
++
++test('document session is captured once and stale probes never invoke a handshake', () => {
++  const h = createHost();
++  const handshakes = [];
++  h.context.Reader = { command(message) { handshakes.push(plain(message)); return 'ready'; } };
++  for (const requestId of [NEXT_SESSION, '', undefined, null]) {
++    assert.deepEqual(h.probe(requestId), { phase: 'stale-document' });
++  }
++  h.context.location.search = '?session=' + NEXT_SESSION;
++  assert.deepEqual(h.probe(NEXT_SESSION), { phase: 'stale-document' }, 'changing a location adapter does not rebind the old document');
++  assert.deepEqual(handshakes, []);
++  assert.deepEqual(h.probe(SESSION), { phase: 'ready' });
++  assert.deepEqual(handshakes, [{ type: 'handshake', requestId: SESSION }]);
++});
++
++test('an entry without a session cannot answer a native UUID probe', () => {
++  const h = createHost({ session: null });
++  let calls = 0;
++  h.context.Reader = { command() { calls++; return 'ready'; } };
++  assert.deepEqual(h.probe(SESSION), { phase: 'stale-document' });
++  assert.equal(calls, 0);
++});
++
++test('actual reader reports bridge-pending then emits scoped ready when the native bridge arrives late', () => {
++  const h = createHost();
++  assert.deepEqual(h.probe(SESSION), { phase: 'loading' });
++  h.loadReader();
++  assert.equal(h.localEvents.filter(event => event.type === 'ready').length, 1, 'initial unscoped ready is only a local fallback without the bridge');
++  assert.deepEqual(h.probe(SESSION), { phase: 'bridge-pending' });
++  assert.deepEqual(h.nativeEvents, []);
++  h.attachBridge();
++  assert.deepEqual(h.probe(NEXT_SESSION), { phase: 'stale-document' });
++  assert.deepEqual(h.nativeEvents, [], 'an old document cannot announce readiness for the new session');
++  assert.deepEqual(h.probe(SESSION), { phase: 'ready' });
++  assert.deepEqual(h.nativeEvents, [{ version: 1, type: 'ready', engine: 'foliate-js', protocol: 1, requestId: SESSION }]);
++  assert.equal(h.status.hidden, true);
++});
++
++test('actual reader tolerates missing proxy methods and a throwing proxy getter until reinjection', () => {
++  const h = createHost();
++  Object.defineProperty(h.context, 'NativeReader', { get() { throw new Error('proxy not injected'); }, configurable: true });
++  h.loadReader();
++  assert.deepEqual(h.probe(SESSION), { phase: 'bridge-pending' });
++  Object.defineProperty(h.context, 'NativeReader', { value: { postMessage: undefined }, configurable: true });
++  assert.deepEqual(h.probe(SESSION), { phase: 'bridge-pending' });
++  h.attachBridge();
++  assert.deepEqual(h.probe(SESSION), { phase: 'ready' });
++  assert.equal(h.nativeEvents.at(-1).requestId, SESSION);
++});
++
++test('script and stylesheet failures are captured before the module installs Reader', () => {
++  for (const target of [
++    { src: 'https://reader.local.invalid/reader/reader.js' },
++    { href: 'https://reader.local.invalid/reader/reader.css' }
++  ]) {
++    const h = createHost();
++    h.dispatch('error', { target });
++    const resource = target.src || target.href;
++    assert.deepEqual(h.probe(SESSION), { phase: 'error', message: '阅读资源加载失败：' + resource });
++    assert.equal(h.status.hidden, false);
++    assert.equal(h.status.textContent, '阅读页面未能启动，请重试。');
++  }
++});
++
++test('an old failure cannot reject a new session and a late Reader cannot hide the old document failure', () => {
++  const h = createHost();
++  h.dispatch('error', { message: 'module evaluation failed' });
++  let calls = 0;
++  h.context.Reader = { command() { calls++; return 'ready'; } };
++  assert.deepEqual(h.probe(NEXT_SESSION), { phase: 'stale-document' }, 'session mismatch is checked before stored failure');
++  assert.deepEqual(h.probe(SESSION), { phase: 'error', message: 'module evaluation failed' });
++  assert.equal(calls, 0, 'failed bootstrap does not call a late module handshake');
++  const replacement = createHost({ session: NEXT_SESSION });
++  replacement.loadReader();
++  replacement.attachBridge();
++  assert.deepEqual(replacement.probe(NEXT_SESSION), { phase: 'ready' }, 'new document owns independent error and readiness state');
++});
++
++test('bootstrap catches runtime errors and promise rejection messages with a bounded diagnostic', () => {
++  for (const [type, event, expected] of [
++    ['error', { message: 'module syntax or evaluation failure' }, 'module syntax or evaluation failure'],
++    ['error', {}, '阅读页面启动失败'],
++    ['unhandledrejection', { reason: { message: 'dependency rejected' } }, 'dependency rejected'],
++    ['unhandledrejection', { reason: 'plain rejection' }, 'plain rejection'],
++    ['unhandledrejection', { reason: undefined }, '阅读页面启动失败'],
++    ['error', { message: '错'.repeat(900) }, '错'.repeat(600)]
++  ]) {
++    const h = createHost();
++    h.dispatch(type, event);
++    assert.deepEqual(h.probe(SESSION), { phase: 'error', message: expected });
++    assert.equal(h.status.hidden, false);
++  }
++});
++
++test('bootstrap can preserve an actionable error even if the status node is unavailable', () => {
++  const h = createHost({ withStatus: false });
++  assert.doesNotThrow(() => h.dispatch('error', { message: 'DOM not ready' }));
++  assert.deepEqual(h.probe(SESSION), { phase: 'error', message: 'DOM not ready' });
++});
++
++test('after Reader installs, real reader owns runtime errors without poisoning future boot probes', () => {
++  const h = createHost();
++  h.attachBridge();
++  h.loadReader();
++  h.nativeEvents.length = 0;
++  let prevented = false;
++  h.dispatch('error', { message: 'runtime error after boot' });
++  h.dispatch('unhandledrejection', { reason: 'runtime promise rejection', preventDefault() { prevented = true; } });
++  assert.equal(prevented, true);
++  assert.deepEqual(h.nativeEvents.filter(event => event.type === 'error').map(event => event.message),
++    ['runtime error after boot', 'runtime promise rejection']);
++  assert.deepEqual(h.probe(SESSION), { phase: 'ready' });
++  assert.equal(h.nativeEvents.at(-1).requestId, SESSION);
++});
+--- previous/tests/engine-browser.mjs
++++ current/tests/engine-browser.mjs
+@@ -1,8 +1,10 @@
+-// Real Chromium integration test. Uses installed Edge + CDP, no npm packages.
++// Real Edge/CDP integration. Fetch fulfills the fixed HTTPS origin with exact
++// packaged bytes/MIME; it does not emulate ArkWeb or its native resource adapter.
+ import assert from 'node:assert/strict';
+ import { createServer } from 'node:http';
+ import { spawn } from 'node:child_process';
+-import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
++import { readFile, writeFile, mkdir } from 'node:fs/promises';
++import { randomUUID, createHash } from 'node:crypto';
+ import { openSync, closeSync } from 'node:fs';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+@@ -11,19 +13,10 @@
+ const assets = path.join(root, 'entry/src/main/resources/rawfile/reader');
+ const output = path.join(root, 'tests/engine-output');
+ await mkdir(output, { recursive: true });
+-let font;
+-try { font = await readFile(path.join(output, 'lora.woff2')); }
+-catch {
+-  for (const [url, filename] of [
+-    ['https://cdn.jsdelivr.net/npm/@fontsource/lora@5.2.6/files/lora-latin-400-normal.woff2', 'lora.woff2'],
+-    ['https://cdn.jsdelivr.net/npm/@fontsource/lora@5.2.6/LICENSE', 'Lora-OFL.txt'],
+-  ]) {
+-    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+-    assert.equal(response.status, 200, url);
+-    await writeFile(path.join(output, filename), Buffer.from(await response.arrayBuffer()));
+-  }
+-  font = await readFile(path.join(output, 'lora.woff2'));
+-}
++// Fixtures are retained in the project; this regression never downloads dependencies.
++const font = await readFile(path.join(output, 'lora.woff2'));
++assert.ok(font.length > 1000, 'Existing Lora font fixture is required');
++assert.ok((await readFile(path.join(output, 'Lora-OFL.txt'), 'utf8')).includes('SIL OPEN FONT LICENSE'));
+ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+ const xhtml = (title, content) => `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${title}</title><link rel="stylesheet" href="style.css"/></head><body>${content}</body></html>`;
+ const paras = Array.from({ length: 160 }, (_, i) => `<p id="p-${i}">Paragraph ${i}. A real offline book with enough text to turn pages and restore a precise position. 离线排版与进度恢复测试，图片和字体来自 EPUB 包内。</p>`).join('');
+@@ -40,25 +33,16 @@
+   'OEBPS/lora.woff2': new Uint8Array(font),
+ };
+ const epub = zipSync(files, { level: 6 });
+-await writeFile(path.join(output, 'fixture.epub'), epub);
+ const hits = [];
++const origin = 'https://reader.local.invalid';
++const assetNames = [
++  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js',
++  'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
++  'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
++  'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js',
++];
++const packagedAssets = new Map(await Promise.all(assetNames.map(async name => [name, await readFile(path.join(assets, name))])));
+ const bridge = `window.__events=[];window.__chapters=[];window.NativeReader={postMessage(text){let event=JSON.parse(text);__events.push(event);if(event.type==='chapterRequest')queueMicrotask(()=>Reader.command({type:'chapterChunk',bookId:event.bookId,index:event.index,requestId:event.requestId,sessionId:event.sessionId,text:__chapters[event.index],final:true}));}};`;
+-const server = createServer(async (req, res) => {
+-  const url = new URL(req.url, 'http://localhost');
+-  hits.push(url.pathname);
+-  if (url.pathname === '/bridge.js') { res.setHeader('content-type', 'text/javascript'); res.end(bridge); return; }
+-  let file = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
+-  const absolute = path.resolve(assets, file);
+-  if (!absolute.startsWith(assets + path.sep)) { res.writeHead(403); res.end(); return; }
+-  try {
+-    let data = await readFile(absolute);
+-    if (file === 'index.html') data = Buffer.from(data.toString().replace('<script type="module"', '<script src="/bridge.js"></script><script type="module"'));
+-    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream';
+-    res.setHeader('content-type', type); res.end(data);
+-  } catch { res.writeHead(404); res.end(); }
+-});
+-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+-const origin = `http://127.0.0.1:${server.address().port}`;
+ const debugServer = createServer();
+ await new Promise(resolve => debugServer.listen(0, '127.0.0.1', resolve));
+ const debugPort = debugServer.address().port;
+@@ -75,7 +59,11 @@
+ const consoleMessages = [];
+ const networkEvents = [];
+ const externalRequests = [];
+-const diagnostics = { origin, checks, consoleErrors, consoleMessages, networkEvents, externalRequests, localRequests: hits };
++const fulfilledResources = [];
++const interceptionErrors = [];
++const startupFailures = [];
++let fault = null;
++const diagnostics = { origin, transport: 'CDP Fetch fulfills packaged bytes; no application HTTP server', arkwebDeviceTested: false, checks, consoleErrors, consoleMessages, networkEvents, externalRequests, localRequests: hits, fulfilledResources, interceptionErrors, startupFailures };
+ let capturePage = async () => {};
+ try {
+   let pages;
+@@ -94,15 +82,50 @@
+   const requests = new Map();
+   socket.addEventListener('message', event => {
+     const data = JSON.parse(event.data);
+-    if (data.id) { const r = requests.get(data.id); requests.delete(data.id); data.error ? r.reject(new Error(JSON.stringify(data.error))) : r.resolve(data.result); }
++    if (data.id) {
++      const r = requests.get(data.id);
++      if (!r) return;
++      requests.delete(data.id); clearTimeout(r.timer);
++      data.error ? r.reject(new Error(JSON.stringify(data.error))) : r.resolve(data.result);
++    }
+     else if (data.method === 'Runtime.exceptionThrown') consoleErrors.push(data.params.exceptionDetails.text + ': ' + (data.params.exceptionDetails.exception?.description || ''));
+     else if (data.method === 'Runtime.consoleAPICalled') consoleMessages.push({ type: data.params.type, args: data.params.args.map(arg => arg.value ?? arg.description ?? arg.type) });
+     else if (data.method === 'Log.entryAdded') consoleMessages.push(data.params.entry);
+     else if (data.method === 'Network.responseReceived') networkEvents.push({ type: 'response', url: data.params.response.url, status: data.params.response.status, mimeType: data.params.response.mimeType });
+     else if (data.method === 'Network.loadingFailed') networkEvents.push({ type: 'failure', ...data.params });
+-    else if (data.method === 'Network.requestWillBeSent' && /^https?:/.test(data.params.request.url) && !data.params.request.url.startsWith(origin)) externalRequests.push(data.params.request.url);
++    else if (data.method === 'Network.requestWillBeSent' && /^https?:/.test(data.params.request.url) && new URL(data.params.request.url).origin !== origin) externalRequests.push(data.params.request.url);
++    else if (data.method === 'Fetch.requestPaused') void fulfillResource(data.params).catch(error => interceptionErrors.push(String(error)));
+   });
+-  const cdp = (method, params = {}) => new Promise((resolve, reject) => { const id = ++nextID; requests.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
++  const cdp = (method, params = {}) => new Promise((resolve, reject) => {
++    const id = ++nextID;
++    const timer = setTimeout(() => { requests.delete(id); reject(new Error('CDP timeout: ' + method)); }, 20000);
++    requests.set(id, { resolve, reject, timer });
++    socket.send(JSON.stringify({ id, method, params }));
++  });
++  const fulfillResource = async ({ requestId, request }) => {
++    const url = new URL(request.url);
++    hits.push(url.pathname + url.search);
++    if (url.origin !== origin) {
++      await cdp('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
++      return;
++    }
++    const name = url.pathname.startsWith('/reader/') ? url.pathname.slice('/reader/'.length) : '';
++    const validQuery = !url.search || name === 'index.html' && /^\?session=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.search);
++    let bytes = request.method === 'GET' && validQuery ? packagedAssets.get(name) : null;
++    let responseCode = bytes ? 200 : 403;
++    let mime = name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.html') ? 'text/html' : 'text/plain';
++    if (fault?.name === name) {
++      if (fault.kind === 'missing') { bytes = null; responseCode = 404; }
++      else if (fault.kind === 'mime') mime = 'text/plain';
++    }
++    if (!bytes) { bytes = Buffer.from('Offline resource unavailable'); mime = 'text/plain'; }
++    fulfilledResources.push({ url: request.url, name, responseCode, mime, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...(fault?.name === name ? { injectedFault: fault.kind } : {}) });
++    await cdp('Fetch.fulfillRequest', { requestId, responseCode, responsePhrase: responseCode === 200 ? 'OK' : responseCode === 404 ? 'Not Found' : 'Forbidden', responseHeaders: [
++      { name: 'Content-Type', value: mime + '; charset=utf-8' },
++      { name: 'Cache-Control', value: 'no-store' },
++      { name: 'X-Content-Type-Options', value: 'nosniff' },
++    ], body: bytes.toString('base64') });
++  };
+   const evaluate = async (expression, contextId) => {
+     const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, ...(contextId ? { contextId } : {}) });
+     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+@@ -135,9 +158,58 @@
+     return (await cdp('Page.createIsolatedWorld', { frameId: frame.frame.id, worldName: 'test' })).executionContextId;
+   };
+   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Network.enable'); await cdp('Log.enable');
+-  diagnostics.navigation = await cdp('Page.navigate', { url: origin + '/' });
+-  assert.ok(!diagnostics.navigation.errorText, 'Reader page navigation failed: ' + JSON.stringify(diagnostics.navigation));
+-  await wait(`window.__events?.some(e=>e.type==='ready')`);
++  await cdp('Network.setCacheDisabled', { cacheDisabled: true });
++  await cdp('Fetch.enable', { patterns: [{ urlPattern: 'http://*', requestStage: 'Request' }, { urlPattern: 'https://*', requestStage: 'Request' }] });
++  let documentSession = '';
++  const pageURL = session => origin + '/reader/index.html?session=' + session;
++  const probe = session => evaluate(`ReaderBoot.probe(${JSON.stringify(session)})`);
++  const navigate = async (sessionId = randomUUID()) => {
++    documentSession = sessionId;
++    const navigation = await cdp('Page.navigate', { url: pageURL(documentSession) });
++    assert.ok(!navigation.errorText, 'Reader page navigation failed: ' + JSON.stringify(navigation));
++    await wait(`location.href===${JSON.stringify(pageURL(documentSession))} && typeof window.ReaderBoot?.probe==='function'`);
++    return documentSession;
++  };
++  for (const injected of [{ name: 'vendor/foliate/view.js', kind: 'missing' }, { name: 'vendor/foliate/epub.js', kind: 'mime' }]) {
++    fault = injected;
++    const firstLog = consoleMessages.length;
++    const firstError = consoleErrors.length;
++    const failedSession = await navigate();
++    const failure = await wait(`ReaderBoot.probe(${JSON.stringify(failedSession)}).phase==='error' && ReaderBoot.probe(${JSON.stringify(failedSession)})`);
++    assert.ok(failure.message.length > 0);
++    assert.equal(await evaluate(`typeof window.Reader?.command`), 'undefined');
++    assert.equal(await evaluate(`document.getElementById('status').hidden`), false);
++    assert.match(await evaluate(`document.getElementById('status').textContent`), /未能启动.*重试/);
++    const nextSession = randomUUID();
++    assert.equal((await probe(nextSession)).phase, 'stale-document', 'even an old failed document must reject a new session before reporting its own failure');
++    startupFailures.push({ ...injected, sessionId: failedSession, failure, consoleErrors: consoleErrors.slice(firstError), consoleMessages: consoleMessages.slice(firstLog) });
++    assert.ok(fulfilledResources.some(r => r.name === injected.name && r.injectedFault === injected.kind));
++    checks.push(injected.kind === 'missing' ? 'Missing ES module surfaces a visible bootstrap error before Reader exists' : 'Wrong ES module MIME surfaces a visible bootstrap error before Reader exists');
++  }
++  fault = null;
++  const normalConsoleErrorStart = consoleErrors.length;
++  await navigate();
++  await wait(`typeof window.Reader?.command==='function'`);
++  assert.equal(await evaluate(`typeof window.NativeReader`), 'undefined');
++  assert.equal((await probe(documentSession)).phase, 'bridge-pending');
++  checks.push('Full ES module graph initializes before native bridge injection and reports bridge-pending');
++  await evaluate(bridge);
++  assert.equal((await probe(documentSession)).phase, 'ready');
++  assert.equal(await evaluate(`__events.filter(e=>e.type==='ready'&&e.requestId===${JSON.stringify(documentSession)}).length`), 1);
++  checks.push('Late native bridge injection reconnects through a session-scoped ready handshake');
++
++  // Probe with the next session while the old document is still current, then
++  // navigate and verify that the new document alone can acknowledge it.
++  const nextDocumentSession = randomUUID();
++  assert.equal(await evaluate('location.href'), pageURL(documentSession));
++  const readyCount = await evaluate(`__events.filter(e=>e.type==='ready').length`);
++  assert.equal((await probe(nextDocumentSession)).phase, 'stale-document');
++  assert.equal(await evaluate(`__events.filter(e=>e.type==='ready').length`), readyCount);
++  await navigate(nextDocumentSession);
++  await wait(`typeof window.Reader?.command==='function'`);
++  await evaluate(bridge);
++  assert.equal((await probe(documentSession)).phase, 'ready');
++  checks.push('Old document rejects the next session before navigation and only the new document handshakes');
+   checks.push('Ready event emitted by real browser');
+   const sendEPUB = async location => {
+     await command({ type: 'begin', bookId: 'epub-test', format: 'epub', title: 'Fixture', size: epub.byteLength, location, settings: { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' } });
+@@ -229,9 +301,18 @@
+   await wait(`__events.some(e=>e.type==='error')`);
+   checks.push('Truncated EPUB produces actionable error');
+   assert.equal(externalRequests.length, 0);
+-  assert.equal(consoleErrors.length, 0, 'Real browser must not report uncaught renderer exceptions');
++  assert.equal(consoleErrors.length - normalConsoleErrorStart, 0, 'Normal reading/recovery must not report uncaught renderer exceptions');
++  assert.equal(interceptionErrors.length, 0);
++  const normalResources = fulfilledResources.filter(r => !r.injectedFault && r.responseCode === 200);
++  for (const name of assetNames.filter(name => name !== 'vendor/foliate/fixed-layout.js')) {
++    const response = normalResources.find(r => r.name === name);
++    assert.ok(response, 'Static graph and dynamic pagination module loaded: ' + name);
++    assert.equal(response.sha256, createHash('sha256').update(packagedAssets.get(name)).digest('hex'), 'Fulfilled exact source bytes: ' + name);
++  }
++  assert.ok(normalResources.some(r => r.name === 'vendor/foliate/paginator.js' && r.mime === 'text/javascript'));
++  checks.push('Static module graph and dynamic paginator load exact packaged bytes with correct MIME at fixed HTTPS origin');
+   checks.push('No external HTTP requests while reading, including hostile remote image/CSS');
+-  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, consoleErrors, externalRequests, localRequests: hits };
++  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
+   await capturePage();
+   await writeFile(path.join(output, 'diagnostics.json'), JSON.stringify(diagnostics, null, 2) + '\n');
+   await writeFile(path.join(output, 'results.json'), JSON.stringify(summary, null, 2) + '\n');
+@@ -245,5 +326,10 @@
+   console.error(JSON.stringify(diagnostics, null, 2));
+   throw error;
+ } finally {
+-  socket?.close(); browser.kill(); await new Promise(resolve => server.close(resolve));
++  socket?.close();
++  if (browser.exitCode === null && browser.signalCode === null) {
++    const exited = new Promise(resolve => browser.once('exit', resolve));
++    browser.kill();
++    await exited;
++  }
+ }
+--- previous/tests/engine-commands.mjs
++++ current/tests/engine-commands.mjs
+@@ -21,8 +21,9 @@
+   const promise = new Promise(done => { resolve = done; });
+   return { promise, resolve };
+ };
+-function createHost() {
++function createHost({ lateBridge = false } = {}) {
+   const events = [];
++  const fallbackEvents = [];
+   const views = [];
+   const listeners = new Map();
+   const openGate = deferred();
+@@ -52,10 +53,13 @@
+     close() { this.closed = true; }
+     remove() {}
+   }
++  class DetailEvent extends Event { constructor(type, { detail }) { super(type); this.detail = detail; } }
++  const nativeBridge = { postMessage: text => events.push(JSON.parse(text)) };
+   const context = vm.createContext({
+-    console, performance, EventTarget, setTimeout, clearTimeout, Uint8Array,
+-    NativeReader: { postMessage: text => events.push(JSON.parse(text)) },
++    console, performance, EventTarget, setTimeout, clearTimeout, Uint8Array, CustomEvent: DetailEvent,
++    ...(!lateBridge ? { NativeReader: nativeBridge } : {}),
+     document: {
++      dispatchEvent: event => { fallbackEvents.push(event.detail); return true; },
+       getElementById: id => nodes.get(id),
+       documentElement: element(),
+       createElement: name => { assert.equal(name, 'foliate-view'); return new TestView(); },
+@@ -68,8 +72,63 @@
+     command: command => context.Reader.command({ sessionId: context.currentSession, ...command }), events, views, openGate, navigationGate,
+     begin: bookId => { context.currentSession = `${bookId}-session`; return context.Reader.command({ type: 'begin', format: 'txt', bookId, sessionId: context.currentSession, title: bookId, chapters: [{ title: 'Chapter' }] }); },
+     rawCommand: command => context.Reader.command(command),
++    injectBridge: () => { context.NativeReader = nativeBridge; },
++    fallbackEvents,
+     error: event => listeners.get('error')(event),
+   };
++}
++{
++  const host = createHost({ lateBridge: true });
++  assert.equal(host.events.length, 0, 'Module initialization cannot send through a bridge that has not been injected');
++  assert.equal(host.fallbackEvents[0].type, 'ready');
++  assert.equal(host.rawCommand({ type: 'handshake', requestId: 'late-session' }), 'bridge-pending');
++  host.injectBridge();
++  assert.equal(host.rawCommand({ type: 'handshake', requestId: 'late-session' }), 'ready');
++  assert.equal(host.events.find(event => event.type === 'ready').requestId, 'late-session');
++  host.begin('late-bridge-book');
++  host.openGate.resolve();
++  await tick();
++  assert.equal(host.events.filter(event => event.type === 'opened').length, 1, 'Delayed bridge still receives the opening acknowledgement');
++}
++const bootstrapSource = await readFile(new URL('../entry/src/main/resources/rawfile/reader/bootstrap.js', import.meta.url), 'utf8');
++for (const failureKind of ['resource', 'rejection']) {
++  const sessionId = '5c563b45-d5d0-42ac-a8d6-58d6ef7a8b6d';
++  const nextSessionId = 'd38005a3-4ba7-4f34-b212-7456de74404b';
++  const handlers = new Map();
++  const status = { hidden: true, textContent: '' };
++  const context = vm.createContext({
++    URLSearchParams, location: { search: '?session=' + sessionId },
++    document: { getElementById: id => { assert.equal(id, 'status'); return status; } },
++    addEventListener: (type, handler) => handlers.set(type, handler),
++  });
++  vm.runInContext(bootstrapSource, context, { filename: 'bootstrap.js' });
++  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'loading');
++  assert.equal(context.ReaderBoot.probe(nextSessionId).phase, 'stale-document');
++  if (failureKind === 'resource') handlers.get('error')({ target: { src: 'https://reader.local.invalid/reader/vendor/foliate/view.js' } });
++  else handlers.get('unhandledrejection')({ reason: new Error('module parse failure') });
++  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'error');
++  assert.match(context.ReaderBoot.probe(sessionId).message, failureKind === 'resource' ? /view\.js/ : /module parse failure/);
++  assert.equal(context.ReaderBoot.probe(nextSessionId).phase, 'stale-document', 'Old failure must not fail the new document before navigation commits');
++  assert.equal(status.hidden, false);
++  assert.match(status.textContent, /未能启动.*重试/);
++}
++{
++  const calls = [];
++  const sessionId = 'd38005a3-4ba7-4f34-b212-7456de74404b';
++  let connected = false;
++  const context = vm.createContext({
++    URLSearchParams, location: { search: '?session=' + sessionId },
++    document: { getElementById() { throw new Error('Healthy startup must not display an error'); } },
++    addEventListener() {},
++    Reader: { command(message) { calls.push(message); return connected ? 'ready' : 'bridge-pending'; } },
++  });
++  vm.runInContext(bootstrapSource, context, { filename: 'bootstrap.js' });
++  assert.equal(context.ReaderBoot.probe('old-session').phase, 'stale-document');
++  assert.equal(calls.length, 0, 'Stale document check happens before calling handshake');
++  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'bridge-pending');
++  connected = true;
++  assert.equal(context.ReaderBoot.probe(sessionId).phase, 'ready');
++  assert.equal(calls.at(-1).requestId, sessionId);
+ }
+ {
+   const host = createHost();
+@@ -327,4 +386,4 @@
+   assert.equal(host.reads, afterDestroy, 'RAF/fonts/ResizeObserver do not touch destroyed documents');
+   assert.equal(paginator.getContents().length, 0);
+ }
+-console.log('PASS: existing adapter/session/snapshot/ResizeObserver checks; CSS URL/import/inline/full-resource cleanup; paginator loading/replacement/destroy with queued ResizeObserver, fonts and RAF');
++console.log('PASS: delayed native bridge injection and handshake; actual bootstrap document/session/error ordering; existing adapter/session/snapshot/ResizeObserver checks; CSS URL/import/inline/full-resource cleanup; paginator loading/replacement/destroy with queued ResizeObserver, fonts and RAF');
+--- previous/tests/native-page.test.cjs
++++ current/tests/native-page.test.cjs
+@@ -36,6 +36,9 @@
+ const modelPath = path.join(sourceRoot, 'model/ReaderModels.ets');
+ const modelModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(modelPath, 'utf8'), modelPath))(modelModule, modelModule.exports);
++const assetsPath = path.join(sourceRoot, 'data/ReaderWebAssets.ets');
++const assetsModule = { exports: {} };
++new Function('module', 'exports', transpile(fs.readFileSync(assetsPath, 'utf8'), assetsPath))(assetsModule, assetsModule.exports);
+ const clone = value => JSON.parse(JSON.stringify(value));
+ const turn = () => new Promise(resolve => setImmediate(resolve));
+ function deferred() {
+@@ -65,10 +68,17 @@
+   const persistedTocs = [];
+   const toasts = [];
+   const timers = new Map();
+-  const hooks = {};
++  const hooks = { ready: false, onRefresh: null };
+   let timerNumber = 0;
+   const store = {
+     async hasBookFile() { return true; },
++    async getTxtManifest(bookId) {
++      return hooks.manifest ? hooks.manifest(bookId) : { title: '测试文本', chapters: [{ index: 0, title: '第一章', href: 'txt:0' }] };
++    },
++    async readBookBase64Chunk(...args) {
++      return hooks.chunk ? hooks.chunk(...args) : { base64: Buffer.alloc(128).toString('base64'), length: 128 };
++    },
++    async readTxtChapter(...args) { return hooks.chapter ? hooks.chapter(...args) : '第一章\n正文'; },
+     async listBooks() { calls.push(['listBooks']); return []; },
+     async replaceChapters(bookId, chapters) { persistedTocs.push({ bookId, chapters: clone(chapters) }); },
+     async addBookmark(...args) {
+@@ -89,7 +99,17 @@
+     async flush() { calls.push(['flush']); if (hooks.flush) await hooks.flush(); }
+   };
+   class HostWebviewController {
++    loadUrl(url) { calls.push(['loadUrl', url]); if (hooks.onRefresh) hooks.onRefresh(url); }
+     async runJavaScript(script) {
++      if (hooks.runJavaScript) return hooks.runJavaScript(script);
++      const boot = /window\.ReaderBoot \? window\.ReaderBoot\.probe\((.*)\) :/.exec(script);
++      if (boot) {
++        const requestId = JSON.parse(boot[1]);
++        calls.push(['probe', requestId]);
++        const state = hooks.probe ? await hooks.probe(requestId) : { phase: hooks.ready ? 'ready' : 'loading' };
++        const result = JSON.stringify(state);
++        return hooks.doubleJSON ? JSON.stringify(result) : result;
++      }
+       const result = vm.runInNewContext(script, { window: { Reader: { command(message) {
+         const recorded = clone(message);
+         commands.push(recorded);
+@@ -107,7 +127,8 @@
+     '@kit.ArkUI': { promptAction: { showToast(value) { toasts.push(clone(value)); calls.push(['toast']); } } },
+     '../model/ReaderModels': modelModule.exports,
+     '../data/ReaderStore': {},
+-    '../data/ReaderRuntime': { readerRuntime: runtime }
++    '../data/ReaderRuntime': { readerRuntime: runtime },
++    '../data/ReaderWebAssets': assetsModule.exports
+   };
+   const module = { exports: {} };
+   const localRequire = name => {
+@@ -125,13 +146,25 @@
+     assert.equal(typeof page[name], 'function', 'execute actual page method ' + name);
+   }
+   return { page, runtime, calls, commands, savedBookmarks, persistedTocs, toasts, timers, hooks,
+-    expireTimers() {
++    async openReadyBook(book) {
++      await page.openBook(book);
++      hooks.ready = true;
++      await page.probeReaderStartup(page.activeSessionId);
++      await page.handleReaderEvent(eventFor(page, 'opened'));
++      commands.length = 0;
++      calls.length = 0;
++    },
++    fireTimers(delay) {
++      let count = 0;
+       for (const [id, timer] of Array.from(timers)) {
+-        assert.equal(timer.delay, 8000, 'use the page snapshot deadline');
++        if (timer.delay !== delay) continue;
+         timers.delete(id);
+         timer.callback();
++        count++;
+       }
+-    }
++      return count;
++    },
++    expireTimers() { return this.fireTimers(8000); }
+   };
+ }
+ 
+@@ -139,7 +172,7 @@
+ // JSON/event dispatch participate in this regression, as well as TOC assembly.
+ test('20,000 TOC items cross the actual bridge in 32-item batches and paginate by 100', async () => {
+   const h = createHarness();
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   const toc = tocFixture(20000);
+   h.page.bridge.postMessage(JSON.stringify(eventFor(h.page, 'opened', { sectionCount: toc.length })));
+   assert.equal(h.page.readerLoading, false, 'small opened event clears the loading overlay before TOC transfer');
+@@ -174,7 +207,7 @@
+ 
+ test('TOC rejects out-of-order/invalid batches and ignores old book or session events', async () => {
+   const h = createHarness();
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   const toc = tocFixture(64);
+   const first = eventFor(h.page, 'toc', { offset: 0, total: 64, final: false, toc: toc.slice(0, 32) });
+   const last = eventFor(h.page, 'toc', { offset: 32, total: 64, final: true, toc: toc.slice(32) });
+@@ -192,7 +225,7 @@
+   await h.page.handleReaderEvent(last);
+   assert.deepEqual(h.page.toc, toc);
+   const oldSession = h.page.activeSessionId;
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   assert.notEqual(h.page.activeSessionId, oldSession, 'reopening the same book creates a new session');
+   await h.page.handleReaderEvent(first);
+   assert.deepEqual(h.page.pendingToc, [], 'old session cannot initialize a new directory transfer');
+@@ -202,7 +235,7 @@
+ 
+ test('snapshot callback requires matching session/request and confirms only after the native flush', async () => {
+   const h = createHarness();
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   let settled = false;
+   const pending = h.page.requestSnapshot(h.page.activeBook, h.page.activeSessionId).then(value => { settled = true; return value; });
+   const command = h.commands[0];
+@@ -231,7 +264,7 @@
+ 
+ test('adding a bookmark waits for a confirmed snapshot and reads the newly confirmed position', async () => {
+   const h = createHarness();
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   const pending = h.page.toggleBookmark();
+   const request = h.commands[0];
+   assert.equal(request.type, 'snapshot');
+@@ -253,7 +286,7 @@
+ 
+ test('closing cancels a pending bookmark and concurrent close does not start another snapshot', async () => {
+   const h = createHarness();
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   const bookmarking = h.page.toggleBookmark();
+   const closing = h.page.closeReader();
+   await h.page.closeReader();
+@@ -277,11 +310,11 @@
+ test('replacing a reader, including reopening the same book, cannot save its pending old bookmark', async () => {
+   for (const replacementId of ['book-b', 'book-a']) {
+     const h = createHarness();
+-    await h.page.openBook(bookFixture());
++    await h.openReadyBook(bookFixture());
+     const oldEvent = eventFor(h.page, 'snapshot', { location: 'old-confirmation', fraction: 0.5, label: '旧页' });
+     const bookmarking = h.page.toggleBookmark();
+     oldEvent.requestId = h.commands[0].requestId;
+-    await h.page.openBook(bookFixture(replacementId));
++    await h.openReadyBook(bookFixture(replacementId));
+     const replacementSession = h.page.activeSessionId;
+     await h.page.handleReaderEvent(oldEvent);
+     assert.equal(h.page.activeSessionId, replacementSession);
+@@ -297,7 +330,7 @@
+ 
+ test('snapshot timeout and failed Web transport return false and never create a bookmark', async () => {
+   const timeout = createHarness();
+-  await timeout.page.openBook(bookFixture());
++  await timeout.openReadyBook(bookFixture());
+   const snapshot = timeout.page.requestSnapshot(timeout.page.activeBook, timeout.page.activeSessionId);
+   timeout.expireTimers();
+   assert.equal(await snapshot, false);
+@@ -308,7 +341,7 @@
+   assert.equal(timeout.savedBookmarks.length, 0);
+   assert.match(timeout.page.noticeText, /尚未确认当前阅读位置/);
+   const unavailable = createHarness();
+-  await unavailable.page.openBook(bookFixture());
++  await unavailable.openReadyBook(bookFixture());
+   unavailable.hooks.command = () => { throw new Error('renderer unavailable'); };
+   assert.equal(await unavailable.page.requestSnapshot(unavailable.page.activeBook, unavailable.page.activeSessionId), false);
+   await unavailable.page.toggleBookmark();
+@@ -319,7 +352,7 @@
+ 
+ test('empty snapshot acknowledgement preserves the last valid position', async () => {
+   const h = createHarness();
+-  await h.page.openBook(bookFixture());
++  await h.openReadyBook(bookFixture());
+   const pending = h.page.requestSnapshot(h.page.activeBook, h.page.activeSessionId);
+   await h.page.handleReaderEvent(eventFor(h.page, 'snapshot', {
+     requestId: h.commands[0].requestId, location: '', fraction: 0, label: ''
+@@ -330,3 +363,220 @@
+   assert.equal(h.page.snapshotResolvers.size, 0);
+   assert.equal(h.timers.size, 0);
+ });
++
++test('boot probes tolerate a late controller/bridge and start a session only once', async () => {
++  for (const doubleJSON of [false, true]) {
++    const h = createHarness();
++    await h.page.openBook(bookFixture('boot', 'txt'));
++    const sessionId = h.page.activeSessionId;
++    assert.deepEqual([...h.timers.values()].map(t => t.delay).sort((a, b) => a - b), [250, 15000]);
++    h.hooks.doubleJSON = doubleJSON;
++    h.hooks.probe = () => { throw new Error('controller not attached'); };
++    assert.equal(h.fireTimers(250), 1);
++    await turn();
++    assert.equal(h.page.readerError, '');
++    assert.equal(h.commands.length, 0);
++    h.hooks.probe = () => ({ phase: 'bridge-pending' });
++    h.fireTimers(250);
++    await turn();
++    assert.equal(h.page.engineReady, false);
++    await h.page.handleReaderEvent({ type: 'ready', requestId: 'old-session' });
++    await h.page.handleReaderEvent({ type: 'ready' });
++    assert.equal(h.commands.length, 0, 'unscoped or obsolete ready event cannot start a book');
++    h.hooks.probe = requestId => {
++      void h.page.handleReaderEvent({ type: 'ready', requestId });
++      return { phase: 'ready' };
++    };
++    h.fireTimers(250);
++    await turn();
++    assert.equal(h.page.engineReady, true);
++    assert.equal(h.commands.filter(c => c.type === 'begin').length, 1, 'ready callback and probe result cannot duplicate begin');
++    assert.equal(h.commands[0].sessionId, sessionId);
++    assert.equal(h.page.readerLoading, true, 'handshake alone does not remove the opening overlay');
++    assert.deepEqual([...h.timers.values()].map(t => t.delay), [30000]);
++    await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
++    assert.equal(h.page.readerLoading, false);
++    assert.equal(h.timers.size, 0);
++  }
++});
++
++test('missing bootstrap/module or a hung JS probe reaches a bounded error and closes promptly', async () => {
++  for (const hung of [false, true]) {
++    const h = createHarness();
++    await h.page.openBook(bookFixture());
++    const sessionId = h.page.activeSessionId;
++    const blocked = deferred();
++    h.hooks.probe = () => hung ? blocked.promise : { phase: 'loading' };
++    h.fireTimers(250);
++    await turn();
++    assert.equal(h.fireTimers(15000), 1);
++    assert.equal(h.page.readerLoading, false);
++    assert.match(h.page.readerError, /阅读页面未能启动/);
++    assert.equal(h.timers.size, 0);
++    blocked.resolve({ phase: 'ready' });
++    await turn();
++    await h.page.handleReaderEvent({ type: 'ready', requestId: sessionId });
++    assert.equal(h.commands.length, 0, 'a late probe or ready cannot restart a failed session');
++    await h.page.closeReader();
++    assert.equal(h.page.route, 'shelf');
++    assert.equal(h.commands.some(c => c.type === 'snapshot'), false);
++    assert.equal(h.timers.size, 0);
++  }
++});
++
++test('bootstrap dependency failure reports an error immediately', async () => {
++  const h = createHarness();
++  await h.page.openBook(bookFixture());
++  h.hooks.probe = () => ({ phase: 'error', message: 'Module MIME rejected' });
++  await h.page.probeReaderStartup(h.page.activeSessionId);
++  assert.match(h.page.readerError, /阅读资源加载失败/);
++  assert.equal(h.page.readerLoading, false);
++  assert.equal(h.timers.size, 0);
++});
++
++test('open command rejection and stalled book/chapter loading cannot leave a spinner running', async () => {
++  for (const mode of ['rejected', 'hung-command', 'hung-manifest', 'hung-chapter', 'no-opened']) {
++    const h = createHarness();
++    await h.page.openBook(bookFixture('stalled', 'txt'));
++    h.hooks.ready = true;
++    const gate = deferred();
++    if (mode === 'rejected') h.hooks.command = () => 'error';
++    if (mode === 'hung-command') h.hooks.runJavaScript = script => script.includes('ReaderBoot')
++      ? JSON.stringify({ phase: 'ready' }) : gate.promise;
++    if (mode === 'hung-manifest') h.hooks.manifest = () => gate.promise;
++    const probing = h.page.probeReaderStartup(h.page.activeSessionId);
++    await turn();
++    if (mode === 'hung-chapter') {
++      h.hooks.chapter = () => gate.promise;
++      void h.page.handleReaderEvent(eventFor(h.page, 'chapterRequest', { index: 0, requestId: 'chapter-1' }));
++    }
++    if (mode === 'rejected') assert.match(h.page.readerError, /未接受命令/);
++    else {
++      assert.equal(h.fireTimers(30000), 1);
++      assert.match(h.page.readerError, /打开超时/);
++    }
++    assert.equal(h.page.readerLoading, false);
++    assert.equal(h.timers.size, 0);
++    const count = h.commands.length;
++    gate.resolve(mode === 'hung-manifest' ? { title: 'late', chapters: [] } : 'accepted');
++    await probing;
++    await turn();
++    await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
++    assert.equal(h.page.readerLoading, false);
++    assert.notEqual(h.page.readerError, '', 'late success cannot erase the visible failure');
++    assert.equal(h.commands.length, count, 'late chapter/manifest read cannot emit new commands');
++  }
++});
++
++test('retry creates a new session, resets failed TOC and ignores old asynchronous results', async () => {
++  const h = createHarness();
++  await h.page.openBook(bookFixture('retry', 'txt'));
++  const oldSession = h.page.activeSessionId;
++  const gate = deferred();
++  h.hooks.probe = () => gate.promise;
++  const oldProbe = h.page.probeReaderStartup(oldSession);
++  h.page.failReader('first failure');
++  h.page.pendingToc = tocFixture(32);
++  h.page.toc = tocFixture(64);
++  h.page.tocTotal = 64;
++  let refreshes = 0;
++  h.hooks.onRefresh = () => refreshes++;
++  await h.page.retryReader();
++  assert.equal(refreshes, 1);
++  assert.notEqual(h.page.activeSessionId, oldSession);
++  assert.equal(h.page.readerError, '');
++  assert.equal(h.page.readerLoading, true);
++  assert.deepEqual(h.page.toc, []);
++  assert.deepEqual(h.page.pendingToc, []);
++  assert.equal(h.page.tocTotal, -1);
++  gate.resolve({ phase: 'ready' });
++  await oldProbe;
++  await h.page.handleReaderEvent({ type: 'ready', requestId: oldSession });
++  assert.equal(h.commands.length, 0);
++  h.hooks.probe = () => ({ phase: 'ready' });
++  h.fireTimers(250);
++  await turn();
++  assert.equal(h.commands.filter(c => c.type === 'begin').length, 1);
++  assert.equal(h.commands[0].sessionId, h.page.activeSessionId);
++  await h.page.handleReaderEvent(eventFor(h.page, 'opened', { sessionId: oldSession }));
++  assert.equal(h.page.readerLoading, true);
++  await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
++  assert.equal(h.page.readerLoading, false);
++  assert.equal(h.timers.size, 0);
++});
++
++test('late EPUB chunk acknowledgement cannot replace the retry startup deadline or status', async () => {
++  const h = createHarness();
++  await h.page.openBook(bookFixture('late-epub'));
++  const oldSession = h.page.activeSessionId;
++  const gate = deferred();
++  h.hooks.runJavaScript = script => {
++    if (script.includes('ReaderBoot')) return JSON.stringify({ phase: 'ready' });
++    const message = JSON.parse(/window\.Reader\.command\((.*)\) :/.exec(script)[1]);
++    h.commands.push(message);
++    return message.type === 'chunk' ? gate.promise : JSON.stringify('accepted');
++  };
++  const oldProbe = h.page.probeReaderStartup(oldSession);
++  await turn();
++  assert.equal(h.commands.at(-1).type, 'chunk');
++  h.page.failReader('old open timed out');
++  await h.page.retryReader();
++  const newSession = h.page.activeSessionId;
++  const newStatus = h.page.statusText;
++  const deadline = h.page.readerDeadlineTimer;
++  h.hooks.runJavaScript = null;
++  gate.resolve(JSON.stringify('accepted'));
++  await oldProbe;
++  assert.equal(h.page.activeSessionId, newSession);
++  assert.equal(h.page.statusText, newStatus);
++  assert.equal(h.page.readerDeadlineTimer, deadline);
++  h.page.armReaderDeadline(oldSession, 30000, 'obsolete timeout');
++  assert.equal(h.page.readerDeadlineTimer, deadline, 'even an accidental old deadline cannot clear the new one');
++  assert.equal(h.commands.some(c => c.type === 'end'), false);
++  assert.equal(h.fireTimers(15000), 1);
++  assert.match(h.page.readerError, /阅读页面未能启动/);
++  assert.equal(h.page.readerLoading, false);
++});
++
++test('retry cannot handshake the old document before the single new navigation commits', async () => {
++  const h = createHarness();
++  await h.page.openBook(bookFixture('document-retry', 'txt'));
++  const oldUrl = h.page.readerInitialUrl;
++  h.page.failReader('old document error');
++  await h.page.retryReader();
++  const newUrl = assetsModule.exports.readerPageUrlForSession(h.page.activeSessionId);
++  assert.deepEqual(h.calls.filter(c => c[0] === 'loadUrl'), [['loadUrl', newUrl]]);
++  assert.equal(h.page.readerInitialUrl, oldUrl, 'retry never also changes Web src to cause duplicate navigation');
++  h.hooks.probe = () => ({ phase: 'stale-document' });
++  h.page.onReaderResourceError(oldUrl, true);
++  h.page.onReaderResourceError(assetsModule.exports.READER_ORIGIN + '/reader/reader.js', false);
++  h.fireTimers(250);
++  await turn();
++  assert.equal(h.page.readerError, '');
++  assert.equal(h.page.engineReady, false);
++  assert.equal(h.commands.length, 0);
++  assert.equal([...h.timers.values()].filter(t => t.delay === 15000).length, 1);
++  h.hooks.probe = () => ({ phase: 'ready' });
++  h.fireTimers(250);
++  await turn();
++  assert.equal(h.commands.filter(c => c.type === 'begin').length, 1);
++  await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
++  assert.equal(h.timers.size, 0);
++  h.page.onReaderResourceError(newUrl, true);
++  assert.match(h.page.readerError, /阅读页面加载失败/);
++});
++
++test('refresh failure remains recoverable and a dead Web process cannot block returning to shelf', async () => {
++  const h = createHarness();
++  await h.openReadyBook(bookFixture());
++  h.page.failReader('render process exited');
++  h.hooks.onRefresh = () => { throw new Error('controller unavailable'); };
++  await h.page.retryReader();
++  assert.match(h.page.readerError, /无法重新加载/);
++  assert.equal(h.timers.size, 0);
++  h.hooks.runJavaScript = () => new Promise(() => {});
++  await h.page.closeReader();
++  assert.equal(h.page.route, 'shelf');
++  assert.equal(h.page.activeSessionId, '');
++  assert.equal(h.timers.size, 0);
++});
+--- previous/tests/web-assets.test.cjs
++++ current/tests/web-assets.test.cjs
+@@ -0,0 +1,284 @@
++'use strict';
++// Runs the actual ArkTS resource adapter. Only WebResourceResponse and resource
++// manager I/O are adapted; no ArkWeb runtime, permissions, network or layout is emulated.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { test } = require('node:test');
++const ts = require(process.env.READER_TYPESCRIPT || 'D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
++const root = path.resolve(__dirname, '..');
++const rawRoot = path.join(root, 'entry/src/main/resources/rawfile');
++const readerRoot = path.join(rawRoot, 'reader');
++const adapterPath = path.join(root, 'entry/src/main/ets/data/ReaderWebAssets.ets');
++const source = fs.readFileSync(adapterPath, 'utf8');
++const compiled = ts.transpileModule(source, {
++  fileName: adapterPath.replace(/\.ets$/, '.ts'),
++  compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
++  reportDiagnostics: true
++});
++const errors = (compiled.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error);
++assert.equal(errors.length, 0, errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')).join('\n'));
++class HostWebResourceResponse {
++  constructor() { this.calls = []; }
++  record(name, value) { this.calls.push([name, value]); this[name] = value; }
++  setResponseData(value) { this.record('data', value); }
++  setResponseEncoding(value) { this.record('encoding', value); }
++  setResponseHeader(value) { this.record('headers', value); }
++  setResponseMimeType(value) { this.record('mime', value); }
++  setResponseCode(value) { this.record('code', value); }
++  setReasonMessage(value) { this.record('reason', value); }
++  setResponseIsReady(value) { this.record('ready', value); }
++}
++const loaded = { exports: {} };
++new Function('require', 'module', 'exports', 'WebResourceResponse', compiled.outputText)(
++  name => { throw new Error('Unexpected runtime dependency: ' + name); },
++  loaded, loaded.exports, HostWebResourceResponse
++);
++const { READER_ORIGIN, READER_PAGE_URL, readerPageUrlForSession, readerAssetPath, readerResourceResponse, allowReaderNavigation } = loaded.exports;
++const names = [
++  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js',
++  'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
++  'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
++  'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js'
++];
++const urlFor = name => 'https://reader.local.invalid/reader/' + name;
++function fileContext() {
++  const reads = [];
++  return { reads, resourceManager: {
++    getRawFileContentSync(relative) {
++      assert.ok(!relative.startsWith('/') && !relative.includes('..') && !relative.includes('\\'));
++      const absolute = path.resolve(rawRoot, relative);
++      assert.ok(absolute.startsWith(rawRoot + path.sep), 'all reads stay within real packaged rawfiles');
++      reads.push(relative);
++      const bytes = fs.readFileSync(absolute);
++      // Force a nonzero view offset with sentinel bytes outside the view.
++      const padded = new Uint8Array(bytes.length + 19).fill(0xA5);
++      padded.set(bytes, 7);
++      return padded.subarray(7, bytes.length + 7);
++    }
++  } };
++}
++function assertReady(response, code) {
++  assert.ok(response instanceof HostWebResourceResponse, 'return a concrete local response, never network fallback');
++  assert.equal(response.code, code);
++  assert.equal(response.ready, true);
++  assert.deepEqual(response.calls.at(-1), ['ready', true], 'mark ready only after every response field is set');
++  assert.equal(response.encoding, 'utf-8');
++  const headers = Object.fromEntries(response.headers.map(h => [h.headerKey.toLowerCase(), h.headerValue]));
++  assert.equal(headers['x-content-type-options'], 'nosniff');
++  assert.equal(headers['cache-control'], 'no-store');
++  assert.equal(headers['access-control-allow-origin'], undefined, 'no wildcard CORS needed for the fixed same origin');
++}
++
++test('fixed HTTPS origin has 16 real resources with exact bytes, MIME and local ready response', () => {
++  assert.equal(READER_ORIGIN, 'https://reader.local.invalid');
++  assert.equal(READER_PAGE_URL, urlFor('index.html'));
++  const context = fileContext();
++  for (const name of names) {
++    assert.equal(readerAssetPath(urlFor(name)), 'reader/' + name);
++    const response = readerResourceResponse(urlFor(name), 'GET', context);
++    assertReady(response, 200);
++    assert.equal(response.reason, 'OK');
++    assert.ok(response.data instanceof ArrayBuffer, 'binary API accepts ArrayBuffer, not Uint8Array');
++    assert.equal(response.mime, name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : 'text/javascript');
++    assert.deepEqual(Buffer.from(response.data), fs.readFileSync(path.join(readerRoot, name)), name);
++  }
++  assert.deepEqual(context.reads, names.map(name => 'reader/' + name));
++});
++
++test('session entry keeps exact HTML bytes and MIME while giving every document its own URL', () => {
++  const context = fileContext();
++  const sessions = [
++    '9d4b2186-47c6-4c70-9e6f-1c9f2cc3a148',
++    'A913D20B-13C7-45AA-96DF-C2B0687B9EC5'
++  ];
++  const urls = sessions.map(id => readerPageUrlForSession(id));
++  assert.notEqual(urls[0], urls[1]);
++  for (const [index, url] of urls.entries()) {
++    assert.equal(url, READER_PAGE_URL + '?session=' + sessions[index]);
++    assert.equal(readerAssetPath(url), 'reader/index.html');
++    assert.equal(allowReaderNavigation(url), true);
++    const response = readerResourceResponse(url, 'GET', context);
++    assertReady(response, 200);
++    assert.equal(response.mime, 'text/html');
++    assert.ok(response.data instanceof ArrayBuffer);
++    assert.deepEqual(Buffer.from(response.data), fs.readFileSync(path.join(readerRoot, 'index.html')));
++  }
++  assert.deepEqual(context.reads, ['reader/index.html', 'reader/index.html']);
++});
++
++test('session entry rejects malformed IDs, alternate parameter names and any extra query or fragment', () => {
++  const context = fileContext();
++  const id = '9d4b2186-47c6-4c70-9e6f-1c9f2cc3a148';
++  const base = READER_PAGE_URL + '?session=';
++  const blocked = [
++    base, base + 'undefined', base + 'null', base + id.slice(0, -1), base + id + 'a',
++    base + id.replaceAll('-', ''), base + id.replace('9d4b', 'zd4b'),
++    base + id + '&foo=bar', base + id + '&session=' + id, base + id + '&',
++    base + id + '?foo=bar', base + id + '#fragment', base + id + '#',
++    base + id + '%0A', base + id + '\n', base + id + '\r\n',
++    base + id.replace('-', '%2D'), base + encodeURIComponent(' ' + id),
++    READER_PAGE_URL + '?SESSION=' + id, READER_PAGE_URL + '?Session=' + id,
++    READER_PAGE_URL + '?%73ession=' + id, READER_PAGE_URL + '?foo=bar&session=' + id,
++    urlFor('INDEX.HTML') + '?session=' + id,
++    urlFor('reader.js') + '?session=' + id, urlFor('bootstrap.js') + '?session=' + id,
++    urlFor('vendor/foliate/view.js') + '?session=' + id
++  ];
++  for (const url of blocked) {
++    assert.equal(readerAssetPath(url), '', url);
++    assert.equal(allowReaderNavigation(url), false, url);
++    assertReady(readerResourceResponse(url, 'GET', context), 403);
++  }
++  assert.deepEqual(context.reads, [], 'rejected session entries never ask the resource manager for a file');
++});
++
++test('adapter copies only the exact Uint8Array view, including NUL and multibyte content', () => {
++  const backing = new Uint8Array([99, 98, 0, 0xE4, 0xB8, 0xAD, 0xFF, 97, 96]);
++  const view = backing.subarray(2, 7);
++  const response = readerResourceResponse(urlFor('reader.js'), 'GET', {
++    resourceManager: { getRawFileContentSync(relative) { assert.equal(relative, 'reader/reader.js'); return view; } }
++  });
++  assertReady(response, 200);
++  assert.equal(response.data.byteLength, 5);
++  assert.deepEqual([...new Uint8Array(response.data)], [0, 0xE4, 0xB8, 0xAD, 0xFF]);
++  backing.fill(0);
++  assert.deepEqual([...new Uint8Array(response.data)], [0, 0xE4, 0xB8, 0xAD, 0xFF], 'copy is independent of resource manager view lifetime');
++});
++
++test('unknown origins, encoded/traversal paths and query variants fail closed without a rawfile read', () => {
++  const context = fileContext();
++  const blocked = [
++    'http://reader.local.invalid/reader/reader.js',
++    'https://reader.local.invalid.evil/reader/reader.js',
++    'https://reader.local.invalid@evil.invalid/reader/reader.js',
++    'https://evil.invalid/reader/reader.js',
++    'https://reader.local.invalid:443/reader/reader.js',
++    'https://reader.local.invalid/reader',
++    'https://reader.local.invalid/reader/../reader/reader.js',
++    'https://reader.local.invalid/reader/../../module.json5',
++    'https://reader.local.invalid/reader/%2e%2e/reader.js',
++    'https://reader.local.invalid/reader/%72eader.js',
++    'https://reader.local.invalid/reader/vendor%2fffoliate/view.js',
++    'https://reader.local.invalid/reader/vendor\\foliate\\view.js',
++    urlFor('reader.js') + '?cache=1', urlFor('reader.js') + '#fragment',
++    urlFor('missing.js'), urlFor('vendor/provenance.json'),
++    'file:///data/storage/el2/base/files/book.epub', 'resource://rawfile/reader/reader.js',
++    'javascript:alert(1)', 'about:blank', 'blob:https://evil.invalid/book',
++    'blob:https://reader.local.invalid.evil/book', 'blob:https://reader.local.invalid@evil.invalid/book'
++  ];
++  for (const url of blocked) {
++    assert.equal(readerAssetPath(url), '', url);
++    const response = readerResourceResponse(url, 'GET', context);
++    assertReady(response, 403);
++    assert.equal(response.reason, 'Forbidden');
++    assert.equal(response.mime, 'text/plain');
++  }
++  assert.deepEqual(context.reads, []);
++});
++
++test('non-GET and unavailable context return local 403; read failure returns local 404', () => {
++  const context = fileContext();
++  for (const method of ['POST', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'get', '']) {
++    assertReady(readerResourceResponse(urlFor('index.html'), method, context), 403);
++  }
++  assert.deepEqual(context.reads, []);
++  assertReady(readerResourceResponse(urlFor('index.html'), 'GET', null), 403);
++  let attempted = '';
++  const missing = readerResourceResponse(urlFor('reader.js'), 'GET', {
++    resourceManager: { getRawFileContentSync(relative) { attempted = relative; throw new Error('rawfile missing'); } }
++  });
++  assert.equal(attempted, 'reader/reader.js');
++  assertReady(missing, 404);
++  assert.equal(missing.reason, 'Not Found');
++  assert.equal(missing.mime, 'text/plain');
++});
++
++test('only current-origin Blob and data resources use browser-owned loading', () => {
++  const context = fileContext();
++  for (const url of [
++    'blob:https://reader.local.invalid/00000000-0000-4000-8000-000000000000',
++    'data:image/png;base64,AA==', 'data:font/woff2;base64,AA=='
++  ]) assert.equal(readerResourceResponse(url, 'GET', context), null, url);
++  assert.deepEqual(context.reads, []);
++  for (const url of ['blob:null/id', 'blob:https://reader.local.invalid', 'blob:http://reader.local.invalid/id', 'https://reader.local.invalid/unknown']) {
++    assertReady(readerResourceResponse(url, 'GET', context), 403);
++  }
++});
++
++test('response objects are independent across parallel-style resource requests', () => {
++  const context = fileContext();
++  const script = readerResourceResponse(urlFor('reader.js'), 'GET', context);
++  const denied = readerResourceResponse('https://evil.invalid/script.js', 'GET', context);
++  const css = readerResourceResponse(urlFor('reader.css'), 'GET', context);
++  assert.notEqual(script, denied); assert.notEqual(script, css);
++  assertReady(script, 200); assertReady(denied, 403); assertReady(css, 200);
++  assert.equal(script.mime, 'text/javascript'); assert.equal(css.mime, 'text/css');
++});
++
++test('HTML, static ES imports and runtime renderer imports are covered by the resource allowlist', () => {
++  const html = fs.readFileSync(path.join(readerRoot, 'index.html'), 'utf8');
++  const references = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi)].map(m => m[1]);
++  assert.deepEqual(references, ['reader.css', 'bootstrap.js', 'reader.js']);
++  for (const page of [READER_PAGE_URL, readerPageUrlForSession('9d4b2186-47c6-4c70-9e6f-1c9f2cc3a148')]) {
++    for (const ref of references) {
++      const resolved = new URL(ref, page);
++      assert.equal(resolved.search, '', 'relative resource references do not inherit the document session');
++      assert.notEqual(readerAssetPath(resolved.href), '', ref);
++    }
++  }
++  assert.ok(html.indexOf('src="bootstrap.js"') < html.indexOf('type="module"'), 'classic bootstrap precedes the ES module graph');
++  let staticImports = 0, runtimeImports = 0;
++  const optional = new Set(['./vendor/zip.js', './comic-book.js', './fb2.js', './pdf.js', './mobi.js', './vendor/fflate.js', './search.js', './tts.js']);
++  const unusedOptional = new Set();
++  for (const name of names.filter(name => name.endsWith('.js'))) {
++    const text = fs.readFileSync(path.join(readerRoot, name), 'utf8');
++    const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
++    function visit(node) {
++      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
++        const resolved = new URL(node.moduleSpecifier.text, urlFor(name)).href;
++        assert.notEqual(readerAssetPath(resolved), '', name + ' imports ' + resolved);
++        staticImports++;
++      }
++      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
++        assert.equal(node.arguments.length, 1);
++        assert.ok(ts.isStringLiteral(node.arguments[0]), 'dynamic dependency must have a fixed path');
++        const specifier = node.arguments[0].text;
++        const resolved = new URL(specifier, urlFor(name)).href;
++        if (readerAssetPath(resolved) === '') {
++          assert.equal(name, 'vendor/foliate/view.js', 'unmapped runtime import outside reviewed optional upstream branches');
++          assert.ok(optional.has(specifier), 'unexpected unmapped import: ' + resolved);
++          unusedOptional.add(specifier);
++        } else runtimeImports++;
++      }
++      ts.forEachChild(node, visit);
++    }
++    visit(file);
++  }
++  assert.ok(staticImports >= 10);
++  assert.ok(runtimeImports >= 4, 'both fixed-layout and reflow renderer dynamic imports are mapped');
++  assert.deepEqual([...unusedOptional].sort(), [...optional].sort(), 'optional unshipped upstream formats/search/TTS remain explicit exclusions');
++  // The application supplies parsed books; these generic-loader/search/TTS paths
++  // are not part of its supported commands. Do not claim all upstream features ship.
++  const reader = fs.readFileSync(path.join(readerRoot, 'reader.js'), 'utf8');
++  assert.doesNotMatch(reader, /(?:\bmakeBook\s*\(|\.search\s*\(|\.initTTS\s*\()/);
++  assert.notEqual(readerAssetPath(urlFor('vendor/foliate/fixed-layout.js')), '');
++  assert.notEqual(readerAssetPath(urlFor('vendor/foliate/paginator.js')), '');
++});
++
++test('navigation helper permits only the entry, initialization blank and own Blob documents', () => {
++  for (const url of [READER_PAGE_URL, 'about:blank', 'blob:https://reader.local.invalid/chapter']) {
++    assert.equal(allowReaderNavigation(url), true, url);
++  }
++  for (const url of [
++    urlFor('reader.js'), READER_PAGE_URL + '?foo=bar', READER_PAGE_URL + '#x',
++    'https://evil.invalid/reader/index.html', 'http://reader.local.invalid/reader/index.html',
++    'blob:https://evil.invalid/chapter', 'blob:null/chapter', 'data:text/html,<script>attack()</script>',
++    'file:///data/book.html', 'resource://rawfile/reader/index.html', 'javascript:alert(1)', 'about:srcdoc'
++  ]) assert.equal(allowReaderNavigation(url), false, url);
++});
++
++test('module permission manifest keeps the local reader offline', () => {
++  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/module.json5'), 'utf8').replace(/^\uFEFF/, ''));
++  assert.ok(!(manifest.module.requestPermissions || []).some(p => p.name === 'ohos.permission.INTERNET'));
++  assert.doesNotMatch(source, /(?:\bfetch\s*\(|\bhttp\.request\s*\(|\.loadUrl\s*\()/, 'resource adapter does not start fallback network requests');
++});
+--- previous/tools/export-delivery.mjs
++++ current/tools/export-delivery.mjs
+@@ -1,7 +1,6 @@
+ // Export a new, clean project; never overwrite an existing destination.
+ import assert from 'node:assert/strict';
+-import { readFile, writeFile, readdir, mkdir, access, copyFile } from 'node:fs/promises';
+-import { constants } from 'node:fs';
++import { readFile, writeFile, readdir, mkdir, access } from 'node:fs/promises';
+ import { createHash } from 'node:crypto';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+@@ -39,14 +38,15 @@
+ for (const file of ['.gitignore', 'build.cmd', 'build-profile.json5', 'hvigorfile.ts', 'oh-package.json5', 'README.md', 'THIRD_PARTY_NOTICES.md', 'entry/build-profile.json5', 'entry/hvigorfile.ts', 'entry/oh-package.json5']) await copy(file);
+ for (const directory of ['AppScope', 'entry/src', 'hvigor', 'docs', 'tools']) await copyTree(directory);
+ for (const name of await readdir(path.join(root, 'tests'))) if (/\.(?:mjs|cjs)$/.test(name)) await copy('tests/' + name);
+-for (const name of ['results.json', 'diagnostics.json', 'fixture.epub', 'lora.woff2', 'Lora-OFL.txt', 'hap-verification.json']) await copy('tests/engine-output/' + name);
++for (const name of ['results.json', 'diagnostics.json', 'fixture.epub', 'lora.woff2', 'Lora-OFL.txt', 'hap-verification.json', 'host-regression.log', 'zip-regression.log', 'command-regression.log', 'source-manifest.json']) await copy('tests/engine-output/' + name);
+ const hap = await readFile(path.join(root, 'entry/build/default/outputs/default/entry-default-unsigned.hap'));
+ const verified = JSON.parse(await readFile(path.join(root, 'tests/engine-output/hap-verification.json'), 'utf8'));
+ assert.equal(hash(hap), verified.sha256, 'Export the exact verified HAP');
+ await emit('deliverables/entry-default-unsigned.hap', hap);
+-const rawLog = await readFile(path.join(root, 'build-final.log'));
++const rawLog = await readFile(path.join(root, 'build-startup.log'));
+ const logText = rawLog.toString(rawLog[0] === 0xff && rawLog[1] === 0xfe || rawLog[1] === 0 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, '').replace(/\x1b\[[0-9;]*m/g, '');
+-assert.ok(logText.includes('BUILD SUCCESSFUL in 15 s 683 ms'), 'Export the final successful build log');
++assert.match(logText, /BUILD SUCCESSFUL in [^\r\n]+/, 'Export a successful build log');
++assert.ok(!logText.includes('BUILD FAILED'), 'Never export a failed build as final');
+ await emit('deliverables/build-final.log', Buffer.from(logText, 'utf8'));
+ await emit('deliverables/SHA256SUMS.txt', Buffer.from(checksums.join('\n') + '\n', 'utf8'));
+ const zip = zipSync(packed, { level: 6 });
+--- previous/tools/verify-hap.mjs
++++ current/tools/verify-hap.mjs
+@@ -49,4 +49,19 @@
+   packageEntries: names.length
+ };
+ await writeFile(path.join(root, 'tests/engine-output/hap-verification.json'), JSON.stringify(report, null, 2) + '\n');
++const sourceFiles = [];
++async function recordSources(relative) {
++  for (const item of await readdir(path.join(root, relative), { withFileTypes: true })) {
++    assert.ok(!item.isSymbolicLink(), 'Runtime sources must not contain links');
++    const next = relative + '/' + item.name;
++    if (item.isDirectory()) await recordSources(next);
++    else sourceFiles.push({ path: next, sha256: sha256(await readFile(path.join(root, next))) });
++  }
++}
++await recordSources('AppScope');
++await recordSources('entry/src');
++await writeFile(path.join(root, 'tests/engine-output/source-manifest.json'), JSON.stringify({
++  recordedAt: report.verifiedAt, hapSha256: report.sha256, files: sourceFiles.sort((a, b) => a.path.localeCompare(b.path)),
++  scope: 'Hashes of runtime sources at verification; ArkTS compilation is established by the successful build log, not by a bytecode-to-source equivalence claim.'
++}, null, 2) + '\n');
+ console.log(JSON.stringify(report, null, 2));

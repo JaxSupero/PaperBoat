@@ -1,0 +1,7 @@
+START 2026-12-11T11:05:57.651Z
+NODE C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe (v24.21.0)
+ARGS ["tests/engine-zip.mjs"]
+PASS: 9 EPUB ZIP checks (deflate XML, binary image, long text, missing resource, invalid input, missing container, traversal, truncation, declared expansion limit)
+
+END 2026-12-11T11:05:57.780Z
+RESULT {"exitCode":0,"signal":null}

@@ -1,0 +1,2634 @@
+--- frozen-20261210/entry/src/main/ets/data/NoteTransfer.ets
++++ current/entry/src/main/ets/data/NoteTransfer.ets
+@@ -0,0 +1,269 @@
++import { ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
++
++export type AnxNotesMatchKind = 'exactMd5' | 'titleAuthor' | 'none';
++
++interface AnxNotesRootBook {
++  fileMd5?: string | null;
++  title?: string | null;
++  author?: string | null;
++  fileSize?: number | null;
++  fileName?: string | null;
++}
++
++interface AnxNotesRootNote {
++  cfi?: string | null;
++  chapter?: string | null;
++  type?: string | null;
++  color?: string | null;
++  content?: string | null;
++  readerNote?: string | null;
++  createTime?: string | null;
++  updateTime?: string | null;
++}
++
++interface AnxNotesRoot {
++  version?: number | null;
++  book?: AnxNotesRootBook | null;
++  notes?: AnxNotesRootNote[] | null;
++}
++
++export interface AnxNotesBookFingerprint extends AnxNotesRootBook {
++  fileMd5: string;
++  title: string;
++  author: string;
++  fileSize: number;
++  fileName: string;
++}
++
++export interface AnxNotesNote extends AnxNotesRootNote {
++  cfi: string;
++  chapter: string;
++  type: string;
++  color: string;
++  content: string;
++  readerNote: string;
++  // Empty creation time represents Anx's nullable/invalid createTime fallback.
++  createTime: string;
++  updateTime: string;
++}
++
++export interface AnxNotesPayload extends AnxNotesRoot {
++  version: number;
++  book: AnxNotesBookFingerprint;
++  notes: AnxNotesNote[];
++}
++
++interface AnxNotesSerializedBook {
++  fileMd5: string | null;
++  title: string;
++  author: string;
++  fileSize: number | null;
++  fileName: string | null;
++}
++
++interface AnxNotesSerializedNote {
++  cfi: string;
++  chapter: string;
++  type: string;
++  color: string;
++  content: string;
++  readerNote: string;
++  createTime: string | null;
++  updateTime: string;
++}
++
++interface AnxNotesSerializedPayload {
++  version: number;
++  book: AnxNotesSerializedBook;
++  notes: AnxNotesSerializedNote[];
++}
++
++const MAX_CFI_LENGTH: number = 16384;
++const MAX_TEXT_LENGTH: number = 20000;
++const MAX_NOTE_LENGTH: number = 10000;
++const MAX_NOTES: number = 10000;
++const MAX_JSON_BYTES: number = 10 * 1024 * 1024;
++
++function stringValue(value: string | null | undefined, label: string, fallback: string = ''): string {
++  if (value === null || value === undefined) return fallback;
++  if (typeof value !== 'string') throw new Error('Anx 笔记' + label + '必须是文本');
++  return value;
++}
++
++/** Count UTF-8 bytes without allocating a second copy of a possibly oversized file. */
++function validateTextBudget(raw: string): void {
++  if (typeof raw !== 'string') throw new Error('Anx 笔记 JSON 必须是文本');
++  if (raw.length > MAX_JSON_BYTES) throw new Error('Anx 笔记 JSON 不能超过 10 MB');
++  let bytes: number = 0;
++  for (let index: number = 0; index < raw.length; index++) {
++    const code: number = raw.charCodeAt(index);
++    if (code < 0x80) bytes++;
++    else if (code < 0x800) bytes += 2;
++    else if (code >= 0xD800 && code <= 0xDBFF && index + 1 < raw.length &&
++      raw.charCodeAt(index + 1) >= 0xDC00 && raw.charCodeAt(index + 1) <= 0xDFFF) {
++      bytes += 4;
++      index++;
++    } else bytes += 3;
++    if (bytes > MAX_JSON_BYTES) throw new Error('Anx 笔记 JSON 不能超过 10 MB');
++  }
++}
++
++/** Dart DateTime.tryParse accepts ISO dates, SQLite spaces, compact dates and microseconds. */
++function parseAnxDate(value: string): number {
++  const parts: RegExpExecArray | null = /^([+-]?\d{4,6})-?(\d{2})-?(\d{2})(?:[Tt ](\d{2})(?::?(\d{2}))?(?::?(\d{2}))?(?:[.,](\d+))?(?: ?([zZ])| ?([+-])(\d{2})(?::?(\d{2}))?)?)?$/.exec(value);
++  if (parts === null) return Number.NaN;
++  const year: number = Number(parts[1]);
++  const month: number = Number(parts[2]) - 1;
++  const day: number = Number(parts[3]);
++  const hour: number = Number(parts[4] || '0');
++  const minute: number = Number(parts[5] || '0');
++  const second: number = Number(parts[6] || '0');
++  const millisecond: number = Number((parts[7] || '').substring(0, 3).padEnd(3, '0'));
++  const date: Date = new Date(0);
++  if (parts[8] || parts[9]) {
++    date.setUTCFullYear(year, month, day);
++    date.setUTCHours(hour, minute, second, millisecond);
++    const offset: number = (Number(parts[10] || '0') * 60 + Number(parts[11] || '0')) * 60000;
++    return date.getTime() - (parts[9] === '-' ? -offset : offset);
++  }
++  date.setFullYear(year, month, day);
++  date.setHours(hour, minute, second, millisecond);
++  return date.getTime();
++}
++
++function normalizeTime(value: string | null | undefined, label: string, fallback: string): string {
++  const text: string = stringValue(value, label);
++  if (text.length === 0) return fallback;
++  const timestamp: number = parseAnxDate(text);
++  // Upstream uses nullable creation time / current update time for unparseable dates.
++  if (!Number.isFinite(timestamp)) return fallback;
++  if (!Number.isSafeInteger(timestamp) || timestamp < 0 || timestamp > 8640000000000000) {
++    throw new Error('Anx 笔记' + label + '超出支持范围');
++  }
++  return new Date(timestamp).toISOString();
++}
++
++function validateNote(source: AnxNotesRootNote, fallbackUpdateTime: string): AnxNotesNote {
++  if (source === null || typeof source !== 'object' || Array.isArray(source)) {
++    throw new Error('Anx 笔记列表中的每条笔记必须是对象');
++  }
++  const cfi: string = stringValue(source.cfi, '位置').trim();
++  const content: string = stringValue(source.content, '选中文本');
++  const readerNote: string = stringValue(source.readerNote, '想法');
++  const type: string = stringValue(source.type, '样式', 'highlight').trim().toLowerCase();
++  const color: string = stringValue(source.color, '颜色').trim().toLowerCase().replace(/^#/, '');
++  // Keep the same accepted location/text/type/color range as ReaderStore.normalizeAnnotation.
++  if (cfi.length < 10 || cfi.length > MAX_CFI_LENGTH || !cfi.startsWith('epubcfi(') || !cfi.endsWith(')')) {
++    throw new Error('Anx 笔记位置无效');
++  }
++  if (content.length === 0) throw new Error('Anx 笔记选中文本不能为空');
++  if (content.length > MAX_TEXT_LENGTH) throw new Error('Anx 笔记选中文本过长');
++  if (readerNote.length > MAX_NOTE_LENGTH) throw new Error('Anx 笔记想法过长');
++  if (!ANNOTATION_KINDS.includes(type)) throw new Error('Anx 笔记样式无效');
++  // v1 can carry arbitrary colors; this implementation supports the original five-color palette only.
++  if (!ANNOTATION_COLORS.includes('#' + color)) throw new Error('Anx 笔记颜色无效，仅支持原版五色');
++  return {
++    cfi: cfi,
++    chapter: stringValue(source.chapter, '章节').substring(0, 512),
++    type: type,
++    color: color,
++    content: content,
++    readerNote: readerNote,
++    createTime: normalizeTime(source.createTime, '创建时间', ''),
++    updateTime: normalizeTime(source.updateTime, '更新时间', fallbackUpdateTime)
++  };
++}
++
++function normalizePayload(root: AnxNotesRoot): AnxNotesPayload {
++  if (root === null || typeof root !== 'object' || Array.isArray(root)) {
++    throw new Error('Anx 笔记 JSON 根必须是对象');
++  }
++  // The pinned v1 schema defaults an absent/null version to 1. Explicit other values are unsupported.
++  if (root.version !== null && root.version !== undefined && root.version !== 1) {
++    throw new Error('只支持 Anx 笔记 JSON v1');
++  }
++  const sourceBook: AnxNotesRootBook | null | undefined = root.book;
++  if (sourceBook === null || sourceBook === undefined || typeof sourceBook !== 'object' || Array.isArray(sourceBook)) {
++    throw new Error('Anx 笔记 JSON 缺少有效书籍指纹对象');
++  }
++  const sourceNotes: AnxNotesRootNote[] | null | undefined = root.notes;
++  if (!Array.isArray(sourceNotes)) throw new Error('Anx 笔记 JSON 缺少有效笔记列表');
++  if (sourceNotes.length > MAX_NOTES) throw new Error('Anx 笔记不能超过 10000 条');
++  const fileSize: number | null | undefined = sourceBook.fileSize;
++  if (fileSize !== null && fileSize !== undefined && (typeof fileSize !== 'number' || !Number.isFinite(fileSize) ||
++    fileSize < 0 || !Number.isSafeInteger(Math.trunc(fileSize)))) {
++    throw new Error('Anx 笔记书籍文件大小无效');
++  }
++  const book: AnxNotesBookFingerprint = {
++    fileMd5: stringValue(sourceBook.fileMd5, '书籍 MD5').trim(),
++    title: stringValue(sourceBook.title, '书名'),
++    author: stringValue(sourceBook.author, '作者'),
++    // The upstream num.toInt() allows fractional JSON numbers and truncates them.
++    fileSize: fileSize === null || fileSize === undefined ? 0 : Math.trunc(fileSize),
++    fileName: stringValue(sourceBook.fileName, '文件名')
++  };
++  const fallbackUpdateTime: string = new Date().toISOString();
++  const notes: AnxNotesNote[] = [];
++  // Bound normalized text before JSON.stringify allocates its output; raw UTF-8 is checked separately.
++  let textLength: number = book.fileMd5.length + book.title.length + book.author.length + book.fileName.length;
++  if (textLength > MAX_JSON_BYTES) throw new Error('Anx 笔记 JSON 不能超过 10 MB');
++  for (const source of sourceNotes) {
++    const note: AnxNotesNote = validateNote(source, fallbackUpdateTime);
++    textLength += note.cfi.length + note.chapter.length + note.type.length + note.color.length + note.content.length +
++      note.readerNote.length + note.createTime.length + note.updateTime.length;
++    if (textLength > MAX_JSON_BYTES) throw new Error('Anx 笔记 JSON 不能超过 10 MB');
++    notes.push(note);
++  }
++  return { version: 1, book: book, notes: notes };
++}
++
++/**
++ * Pinned schema: Anxcye/anx-reader ba108a33dc54b276f1e1689ca7a92260d6d4b394,
++ * lib/service/notes/notes_json.dart (v1); this is not a full database backup.
++ * Invalid entries are rejected rather than silently skipped; budgets and palette are local limits.
++ */
++export function parseAnxNotesJson(raw: string): AnxNotesPayload {
++  validateTextBudget(raw);
++  let root: AnxNotesRoot;
++  try {
++    root = JSON.parse(raw) as AnxNotesRoot;
++  } catch (_) {
++    throw new Error('Anx 笔记 JSON 无法解析');
++  }
++  return normalizePayload(root);
++}
++
++/** Serializes the supported v1 subset, preserving nullable fingerprint/creation-time semantics. */
++export function serializeAnxNotesJson(payload: AnxNotesPayload): string {
++  const safe: AnxNotesPayload = normalizePayload(payload);
++  const notes: AnxNotesSerializedNote[] = safe.notes.map((note: AnxNotesNote): AnxNotesSerializedNote => ({
++    cfi: note.cfi, chapter: note.chapter, type: note.type, color: note.color, content: note.content,
++    readerNote: note.readerNote, createTime: note.createTime.length > 0 ? note.createTime : null, updateTime: note.updateTime
++  }));
++  const output: AnxNotesSerializedPayload = {
++    version: 1,
++    book: {
++      fileMd5: safe.book.fileMd5.length > 0 ? safe.book.fileMd5 : null,
++      title: safe.book.title,
++      author: safe.book.author,
++      fileSize: safe.book.fileSize > 0 ? safe.book.fileSize : null,
++      fileName: safe.book.fileName.length > 0 ? safe.book.fileName : null
++    },
++    notes: notes
++  };
++  const raw: string = JSON.stringify(output, null, 2);
++  validateTextBudget(raw);
++  return raw;
++}
++
++/** MD5 conflicts refuse import; title/author fallback is allowed only when an MD5 is unavailable. */
++export function matchAnxNotesFingerprint(fingerprint: AnxNotesBookFingerprint,
++  title: string, author: string, fileMd5: string): AnxNotesMatchKind {
++  const sourceMd5: string = fingerprint.fileMd5.trim();
++  const targetMd5: string = fileMd5.trim();
++  if (sourceMd5.length > 0 && targetMd5.length > 0) return sourceMd5 === targetMd5 ? 'exactMd5' : 'none';
++  if (fingerprint.title.trim().toLocaleLowerCase() === title.trim().toLocaleLowerCase() &&
++    fingerprint.author.trim().toLocaleLowerCase() === author.trim().toLocaleLowerCase() &&
++    fingerprint.title.trim().length > 0) return 'titleAuthor';
++  return 'none';
++}
+--- frozen-20261210/entry/src/main/ets/data/ReaderStore.ets
++++ current/entry/src/main/ets/data/ReaderStore.ets
+@@ -4,8 +4,9 @@
+ import { taskpool, util } from '@kit.ArkTS';
+ import {
+   Book, BookFormat, Chapter, Bookmark, ReaderSettings, ReadingStats, ReadingDay, ReadingActivityBatch,
+-  ShelfSettings, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
++  ShelfSettings, ShelfGroup, ShelfBookGroup, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
+ } from '../model/ReaderModels';
++import { ReaderAnnotation, ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
+ import { defaultShelfSettings, normalizeShelfSettings } from './ShelfLibrary';
+ import { boundedProgress, normalizeSettings } from './ReaderValidation';
+ import { prepareTxtImport } from '../workers/TxtImportWorker';
+@@ -51,7 +52,7 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 2) {
++    if (db.version > 4) {
+       await db.close();
+       throw new Error('阅读数据版本较新，请使用更新版本的应用');
+     }
+@@ -77,7 +78,26 @@
+       'duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0), last_read_at INTEGER NOT NULL)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_date ON reading_activity(local_date)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_session ON reading_activity(session_id)');
+-    db.version = 2;
++    await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_groups (' +
++      'id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, created_at INTEGER NOT NULL)');
++    await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_book_groups (' +
++      'book_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, ' +
++      'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE, ' +
++      'FOREIGN KEY(group_id) REFERENCES shelf_groups(id) ON DELETE CASCADE)');
++    await db.executeSql('CREATE INDEX IF NOT EXISTS shelf_book_groups_group ON shelf_book_groups(group_id)');
++    await db.executeSql('CREATE TABLE IF NOT EXISTS reading_annotations (' +
++      'id TEXT PRIMARY KEY, book_id TEXT NOT NULL, location TEXT NOT NULL, text TEXT NOT NULL, ' +
++      'chapter TEXT NOT NULL DEFAULT \'\', kind TEXT NOT NULL CHECK(kind IN (\'highlight\',\'underline\')), ' +
++      'color TEXT NOT NULL CHECK(color IN (\'#66ccff\',\'#ff0000\',\'#00ff00\',\'#eb3bff\',\'#ffd700\')), ' +
++      'note TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, ' +
++      'progress REAL NOT NULL CHECK(progress >= 0 AND progress <= 1), ' +
++      'CHECK(length(id) BETWEEN 1 AND 128), CHECK(length(book_id) BETWEEN 1 AND 80), ' +
++      'CHECK(length(location) BETWEEN 10 AND 16384 AND location LIKE \'epubcfi(%\'), ' +
++      'CHECK(length(text) BETWEEN 1 AND 20000), CHECK(length(note) <= 10000), ' +
++      'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
++    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC)');
++    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location)');
++    db.version = 4;
+     const settings: preferences.Preferences = await preferences.getPreferences(context, { name: 'reader_settings' });
+     this.db = db;
+     this.settings = settings;
+@@ -443,6 +463,8 @@
+       const db: relationalStore.RdbStore = this.database();
+       db.beginTransaction();
+       try {
++        await db.executeSql('DELETE FROM shelf_book_groups WHERE book_id = ?', [bookId]);
++        await db.executeSql('DELETE FROM reading_annotations WHERE book_id = ?', [bookId]);
+         await db.executeSql('DELETE FROM bookmarks WHERE book_id = ?', [bookId]);
+         await db.executeSql('DELETE FROM chapters WHERE book_id = ?', [bookId]);
+         await db.executeSql('DELETE FROM books WHERE id = ?', [bookId]);
+@@ -450,6 +472,317 @@
+       } catch (error) {
+         db.rollBack();
+         throw error instanceof Error ? error : new Error(String(error));
++      }
++    });
++  }
++
++  getAnnotations(bookId: string = ''): Promise<ReaderAnnotation[]> {
++    const safeBookId: string = bookId.trim();
++    if (safeBookId.length > 0 && !/^[A-Za-z0-9_-]{1,80}$/.test(safeBookId)) {
++      return Promise.reject(new Error('批注所属书籍无效'));
++    }
++    return this.enqueue(async (): Promise<ReaderAnnotation[]> => {
++      if (safeBookId.length > 0) await this.findBook(safeBookId);
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        safeBookId.length > 0 ?
++          'SELECT * FROM reading_annotations WHERE book_id = ? ORDER BY updated_at DESC, created_at DESC' :
++          'SELECT * FROM reading_annotations ORDER BY updated_at DESC, created_at DESC',
++        safeBookId.length > 0 ? [safeBookId] : []);
++      const annotations: ReaderAnnotation[] = [];
++      try {
++        while (result.goToNextRow()) annotations.push(this.annotationFromRow(result));
++      } finally {
++        result.close();
++      }
++      return annotations;
++    });
++  }
++
++  saveAnnotation(annotation: ReaderAnnotation): Promise<ReaderAnnotation> {
++    let input: ReaderAnnotation;
++    try {
++      input = this.normalizeAnnotation(annotation);
++    } catch (error) {
++      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
++    }
++    return this.enqueue(async (): Promise<ReaderAnnotation> => {
++      try {
++        await this.findBook(input.bookId);
++        const db: relationalStore.RdbStore = this.database();
++        let existing: ReaderAnnotation | undefined = undefined;
++        const found: relationalStore.ResultSet = await db.querySql(
++          'SELECT * FROM reading_annotations WHERE id = ?', [input.id]);
++        try {
++          if (found.goToNextRow()) existing = this.annotationFromRow(found);
++        } finally {
++          found.close();
++        }
++        if (existing !== undefined && existing.bookId !== input.bookId) {
++          throw new Error('批注标识已属于其他书籍');
++        }
++        if (existing === undefined) {
++          const count: relationalStore.ResultSet = await db.querySql(
++            'SELECT COUNT(*) AS total FROM reading_annotations WHERE book_id = ?', [input.bookId]);
++          try {
++            if (count.goToNextRow() && this.numberValue(count, 'total') >= 10000) {
++              throw new Error('这本书的批注已达到上限');
++            }
++          } finally {
++            count.close();
++          }
++        }
++        const now: number = Date.now();
++        const saved: ReaderAnnotation = {
++          id: existing === undefined ? input.id : existing.id,
++          bookId: input.bookId,
++          location: input.location,
++          text: input.text,
++          chapter: input.chapter,
++          kind: input.kind,
++          color: input.color,
++          note: input.note,
++          createdAt: existing === undefined ? (input.createdAt > 0 ? input.createdAt : now) : existing.createdAt,
++          updatedAt: now,
++          progress: boundedProgress(input.progress)
++        };
++        if (existing === undefined) {
++          await db.executeSql('INSERT INTO reading_annotations ' +
++            '(id,book_id,location,text,chapter,kind,color,note,created_at,updated_at,progress) ' +
++            'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
++            [saved.id, saved.bookId, saved.location, saved.text, saved.chapter, saved.kind, saved.color,
++              saved.note, saved.createdAt, saved.updatedAt, saved.progress]);
++        } else {
++          await db.executeSql('UPDATE reading_annotations SET location = ?, text = ?, chapter = ?, ' +
++            'kind = ?, color = ?, note = ?, updated_at = ?, progress = ? WHERE id = ?',
++            [saved.location, saved.text, saved.chapter, saved.kind, saved.color, saved.note,
++              saved.updatedAt, saved.progress, saved.id]);
++        }
++        return saved;
++      } catch (error) {
++        throw this.annotationError(error, '批注保存失败，请稍后重试');
++      }
++    });
++  }
++
++  /** Validate the full file before writing, preserve source times, and skip exact repeat imports. */
++  importAnnotations(bookId: string, annotations: ReaderAnnotation[]): Promise<ReaderAnnotation[]> {
++    let items: ReaderAnnotation[];
++    try {
++      if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) throw new Error('批注所属书籍无效');
++      if (annotations.length > 10000) throw new Error('这本书的批注已达到上限');
++      items = annotations.map((annotation: ReaderAnnotation): ReaderAnnotation => {
++        const input: ReaderAnnotation = this.normalizeAnnotation(annotation);
++        if (input.bookId !== bookId) throw new Error('批注所属书籍无效');
++        return input;
++      });
++    } catch (error) {
++      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
++    }
++    return this.enqueue(async (): Promise<ReaderAnnotation[]> => {
++      const db: relationalStore.RdbStore = this.database();
++      await this.findBook(bookId);
++      db.beginTransaction();
++      try {
++        const found: relationalStore.ResultSet = await db.querySql(
++          'SELECT * FROM reading_annotations WHERE book_id = ?', [bookId]);
++        const keys: Set<string> = new Set<string>();
++        let existingCount: number = 0;
++        try {
++          while (found.goToNextRow()) {
++            existingCount++;
++            keys.add(this.annotationImportKey(this.annotationFromRow(found)));
++          }
++        } finally {
++          found.close();
++        }
++        const inserted: ReaderAnnotation[] = [];
++        for (const item of items) {
++          const key: string = this.annotationImportKey(item);
++          if (keys.has(key)) continue;
++          if (existingCount + inserted.length >= 10000) throw new Error('这本书的批注已达到上限');
++          await db.executeSql('INSERT INTO reading_annotations ' +
++            '(id,book_id,location,text,chapter,kind,color,note,created_at,updated_at,progress) ' +
++            'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
++            [item.id, item.bookId, item.location, item.text, item.chapter, item.kind, item.color,
++              item.note, item.createdAt, item.updatedAt, item.progress]);
++          keys.add(key);
++          inserted.push(item);
++        }
++        db.commit();
++        return inserted;
++      } catch (error) {
++        db.rollBack();
++        throw this.annotationError(error, '笔记导入失败，未写入任何批注，请重试');
++      }
++    });
++  }
++
++  private annotationImportKey(annotation: ReaderAnnotation): string {
++    const fields: string[] = [annotation.location, annotation.text, annotation.chapter,
++      annotation.kind, annotation.color, annotation.note];
++    return JSON.stringify(fields);
++  }
++
++  removeAnnotations(ids: string[]): Promise<void> {
++    const values: string[] = ids.slice();
++    if (values.length > 10000 || values.some((id: string): boolean => !/^[A-Za-z0-9_-]{1,128}$/.test(id))) {
++      return Promise.reject(new Error('批注标识无效'));
++    }
++    if (values.length === 0) return Promise.resolve();
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        for (const id of values) await db.executeSql('DELETE FROM reading_annotations WHERE id = ?', [id]);
++        db.commit();
++      } catch (error) {
++        db.rollBack();
++        throw this.annotationError(error, '批注删除失败，请稍后重试');
++      }
++    });
++  }
++  listShelfGroups(): Promise<ShelfGroup[]> {
++    return this.enqueue(async (): Promise<ShelfGroup[]> => {
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT id, name, created_at FROM shelf_groups ORDER BY created_at ASC, name COLLATE NOCASE ASC LIMIT 100');
++      const groups: ShelfGroup[] = [];
++      try {
++        while (result.goToNextRow()) {
++          groups.push({
++            id: this.stringValue(result, 'id'), name: this.stringValue(result, 'name'),
++            createdAt: this.numberValue(result, 'created_at')
++          });
++        }
++      } finally {
++        result.close();
++      }
++      return groups;
++    });
++  }
++
++  listShelfBookGroups(): Promise<ShelfBookGroup[]> {
++    return this.enqueue(async (): Promise<ShelfBookGroup[]> => {
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT book_id, group_id FROM shelf_book_groups ORDER BY book_id ASC');
++      const assignments: ShelfBookGroup[] = [];
++      try {
++        while (result.goToNextRow()) {
++          assignments.push({ bookId: this.stringValue(result, 'book_id'), groupId: this.stringValue(result, 'group_id') });
++        }
++      } finally {
++        result.close();
++      }
++      return assignments;
++    });
++  }
++
++  private shelfGroupName(name: string): string {
++    const safeName: string = name.trim().replace(/\s+/g, ' ');
++    if (safeName.length === 0) throw new Error('分组名称不能为空');
++    if (safeName.length > 40) throw new Error('分组名称不能超过 40 个字符');
++    if (/[\u0000-\u001F\u007F]/.test(safeName)) throw new Error('分组名称包含无效字符');
++    return safeName;
++  }
++
++  private async shelfGroupExists(groupId: string): Promise<boolean> {
++    const result: relationalStore.ResultSet = await this.database().querySql(
++      'SELECT id FROM shelf_groups WHERE id = ?', [groupId]);
++    try {
++      return result.goToNextRow();
++    } finally {
++      result.close();
++    }
++  }
++
++  private async shelfGroupNameExists(name: string, excludingId: string = ''): Promise<boolean> {
++    const result: relationalStore.ResultSet = await this.database().querySql(
++      'SELECT id FROM shelf_groups WHERE name = ? COLLATE NOCASE AND id <> ?', [name, excludingId]);
++    try {
++      return result.goToNextRow();
++    } finally {
++      result.close();
++    }
++  }
++
++  /** Only known validation messages reach the UI; database details stay internal. */
++  private shelfGroupError(error: Error | string, fallback: string): Error {
++    const message: string = error instanceof Error ? error.message : String(error);
++    if (message === '分组名称已存在' || message === '最多可创建 100 个分组' ||
++      message === '所选分组已不存在' || message === '这本书已从书架移除') return new Error(message);
++    return new Error(fallback);
++  }
++
++  async createShelfGroup(name: string): Promise<ShelfGroup> {
++    const safeName: string = this.shelfGroupName(name);
++    return this.enqueue(async (): Promise<ShelfGroup> => {
++      try {
++        if (await this.shelfGroupNameExists(safeName)) throw new Error('分组名称已存在');
++        const count: relationalStore.ResultSet = await this.database().querySql('SELECT COUNT(*) AS total FROM shelf_groups');
++        try {
++          if (count.goToNextRow() && this.numberValue(count, 'total') >= 100) throw new Error('最多可创建 100 个分组');
++        } finally {
++          count.close();
++        }
++        const group: ShelfGroup = { id: util.generateRandomUUID(false), name: safeName, createdAt: Date.now() };
++        await this.database().executeSql('INSERT INTO shelf_groups (id,name,created_at) VALUES (?,?,?)',
++          [group.id, group.name, group.createdAt]);
++        return group;
++      } catch (error) {
++        throw this.shelfGroupError(error, '无法创建分组，请稍后重试');
++      }
++    });
++  }
++
++  async renameShelfGroup(groupId: string, name: string): Promise<void> {
++    const safeName: string = this.shelfGroupName(name);
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(groupId)) throw new Error('分组标识无效');
++    return this.enqueue(async (): Promise<void> => {
++      try {
++        if (!(await this.shelfGroupExists(groupId))) throw new Error('所选分组已不存在');
++        if (await this.shelfGroupNameExists(safeName, groupId)) throw new Error('分组名称已存在');
++        await this.database().executeSql('UPDATE shelf_groups SET name = ? WHERE id = ?', [safeName, groupId]);
++      } catch (error) {
++        throw this.shelfGroupError(error, '无法修改分组名称，请稍后重试');
++      }
++    });
++  }
++
++  deleteShelfGroup(groupId: string): Promise<void> {
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(groupId)) return Promise.reject(new Error('分组标识无效'));
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        if (!(await this.shelfGroupExists(groupId))) throw new Error('所选分组已不存在');
++        await db.executeSql('DELETE FROM shelf_book_groups WHERE group_id = ?', [groupId]);
++        await db.executeSql('DELETE FROM shelf_groups WHERE id = ?', [groupId]);
++        db.commit();
++      } catch (error) {
++        db.rollBack();
++        throw this.shelfGroupError(error, '无法删除分组，请稍后重试');
++      }
++    });
++  }
++
++  setBookShelfGroup(bookId: string, groupId: string): Promise<void> {
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId) ||
++      (groupId.length > 0 && !/^[A-Za-z0-9_-]{1,80}$/.test(groupId))) {
++      return Promise.reject(new Error('书籍或分组标识无效'));
++    }
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        await this.findBook(bookId);
++        await db.executeSql('DELETE FROM shelf_book_groups WHERE book_id = ?', [bookId]);
++        if (groupId.length > 0) {
++          if (!(await this.shelfGroupExists(groupId))) throw new Error('所选分组已不存在');
++          await db.executeSql('INSERT INTO shelf_book_groups (book_id,group_id) VALUES (?,?)', [bookId, groupId]);
++        }
++        db.commit();
++      } catch (error) {
++        db.rollBack();
++        throw this.shelfGroupError(error, '无法保存书籍分组，请稍后重试');
+       }
+     });
+   }
+@@ -587,6 +920,52 @@
+     });
+   }
+ 
++  private normalizeAnnotation(value: ReaderAnnotation): ReaderAnnotation {
++    const id: string = value.id.trim();
++    const bookId: string = value.bookId.trim();
++    const location: string = value.location.trim();
++    const kind: string = value.kind.trim().toLowerCase();
++    const color: string = value.color.trim().toLowerCase();
++    const chapter: string = value.chapter.substring(0, 512);
++    const note: string = value.note;
++    if (id.length > 128 || (id.length > 0 && !/^[A-Za-z0-9_-]+$/.test(id))) {
++      throw new Error('批注标识无效');
++    }
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) throw new Error('批注所属书籍无效');
++    if (location.length < 10 || location.length > 16384 ||
++      !location.startsWith('epubcfi(') || !location.endsWith(')')) {
++      throw new Error('批注阅读位置无效');
++    }
++    if (value.text.length === 0 || value.text.length > 20000) throw new Error('批注选中文本过长');
++    if (note.length > 10000) throw new Error('批注想法过长');
++    if (!ANNOTATION_KINDS.includes(kind)) throw new Error('批注样式无效');
++    if (!ANNOTATION_COLORS.includes(color)) throw new Error('批注颜色无效');
++    if (!Number.isFinite(value.createdAt) || value.createdAt < 0 || !Number.isSafeInteger(value.createdAt) ||
++      !Number.isFinite(value.updatedAt) || value.updatedAt < 0 || !Number.isSafeInteger(value.updatedAt)) {
++      throw new Error('批注时间无效');
++    }
++    return {
++      id: id.length === 0 ? util.generateRandomUUID(false) : id,
++      bookId: bookId,
++      location: location,
++      text: value.text,
++      chapter: chapter,
++      kind: kind,
++      color: color,
++      note: note,
++      createdAt: value.createdAt,
++      updatedAt: value.updatedAt,
++      progress: boundedProgress(value.progress)
++    };
++  }
++
++  private annotationError(error: Error | string, fallback: string): Error {
++    const message: string = error instanceof Error ? error.message : String(error);
++    const known: string[] = ['批注标识无效', '批注所属书籍无效', '批注标识已属于其他书籍',
++      '这本书的批注已达到上限', '这本书已从书架移除', '批注阅读位置无效', '批注选中文本过长',
++      '批注想法过长', '批注样式无效', '批注颜色无效', '批注时间无效'];
++    return known.includes(message) ? new Error(message) : new Error(fallback);
++  }
+   private bookDirectory(bookId: string): string {
+     if (this.root.length === 0 || !/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) {
+       throw new Error('无效的书籍标识');
+@@ -606,6 +985,21 @@
+     };
+   }
+ 
++  private annotationFromRow(row: relationalStore.ResultSet): ReaderAnnotation {
++    return {
++      id: this.stringValue(row, 'id'),
++      bookId: this.stringValue(row, 'book_id'),
++      location: this.stringValue(row, 'location'),
++      text: this.stringValue(row, 'text'),
++      chapter: this.stringValue(row, 'chapter'),
++      kind: this.stringValue(row, 'kind'),
++      color: this.stringValue(row, 'color').toLowerCase(),
++      note: this.stringValue(row, 'note'),
++      createdAt: this.numberValue(row, 'created_at'),
++      updatedAt: this.numberValue(row, 'updated_at'),
++      progress: boundedProgress(this.numberValue(row, 'progress'))
++    };
++  }
+   private bookmarkFromRow(row: relationalStore.ResultSet): Bookmark {
+     return {
+       id: this.stringValue(row, 'id'), bookId: this.stringValue(row, 'book_id'),
+--- frozen-20261210/entry/src/main/ets/data/ShelfLibrary.ets
++++ current/entry/src/main/ets/data/ShelfLibrary.ets
+@@ -1,14 +1,15 @@
+-import { Book, ShelfSettings } from '../model/ReaderModels';
++import { Book, ShelfBookGroup, ShelfSettings } from '../model/ReaderModels';
+ 
+ export function defaultShelfSettings(): ShelfSettings {
+-  return { sort: 'recent', format: 'all', status: 'all' };
++  return { sort: 'recent', format: 'all', status: 'all', group: 'all' };
+ }
+ 
+ export function normalizeShelfSettings(value: ShelfSettings): ShelfSettings {
+   return {
+     sort: value.sort === 'imported' || value.sort === 'title' || value.sort === 'progress' ? value.sort : 'recent',
+     format: value.format === 'txt' || value.format === 'epub' ? value.format : 'all',
+-    status: value.status === 'unread' || value.status === 'reading' || value.status === 'finished' ? value.status : 'all'
++    status: value.status === 'unread' || value.status === 'reading' || value.status === 'finished' ? value.status : 'all',
++    group: typeof value.group === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value.group) ? value.group : 'all'
+   };
+ }
+ 
+@@ -18,11 +19,17 @@
+ }
+ 
+ /** Derive the displayed library without mutating persisted book order or metadata. */
+-export function filterShelf(books: Book[], query: string, settings: ShelfSettings): Book[] {
++export function filterShelf(books: Book[], query: string, settings: ShelfSettings,
++  assignments: ShelfBookGroup[] = []): Book[] {
+   const needle: string = query.trim().toLocaleLowerCase();
+   const safe: ShelfSettings = normalizeShelfSettings(settings);
++  const groupByBook: Map<string, string> = new Map<string, string>();
++  for (const assignment of assignments) groupByBook.set(assignment.bookId, assignment.groupId);
+   const visible: Book[] = books.filter((book: Book): boolean => {
+-    return (safe.format === 'all' || safe.format === book.format) &&
++    const groupId: string | undefined = groupByBook.get(book.id);
++    const groupMatches: boolean = safe.group === 'all' ||
++      (safe.group === 'ungrouped' ? groupId === undefined : groupId === safe.group);
++    return groupMatches && (safe.format === 'all' || safe.format === book.format) &&
+       (safe.status === 'all' || safe.status === readingStatus(book)) &&
+       (needle.length === 0 || book.title.toLocaleLowerCase().includes(needle) || book.author.toLocaleLowerCase().includes(needle));
+   });
+--- frozen-20261210/entry/src/main/ets/model/AnnotationModels.ets
++++ current/entry/src/main/ets/model/AnnotationModels.ets
+@@ -0,0 +1,20 @@
++export interface ReaderAnnotation {
++  id: string;
++  bookId: string;
++  location: string;
++  text: string;
++  chapter: string;
++  kind: string;
++  color: string;
++  note: string;
++  createdAt: number;
++  updatedAt: number;
++  progress: number;
++}
++
++// Anx Reader v1.15.0-beta.3 note_annotations.dart colors, normalized to lowercase.
++export const ANNOTATION_COLORS: string[] = [
++  '#66ccff', '#ff0000', '#00ff00', '#eb3bff', '#ffd700'
++];
++
++export const ANNOTATION_KINDS: string[] = ['highlight', 'underline'];
+--- frozen-20261210/entry/src/main/ets/model/ReaderModels.ets
++++ current/entry/src/main/ets/model/ReaderModels.ets
+@@ -42,6 +42,18 @@
+   sort: string;
+   format: string;
+   status: string;
++  group: string;
++}
++
++export interface ShelfGroup {
++  id: string;
++  name: string;
++  createdAt: number;
++}
++
++export interface ShelfBookGroup {
++  bookId: string;
++  groupId: string;
+ }
+ 
+ export interface ReaderSettings {
+--- frozen-20261210/entry/src/main/ets/pages/Index.ets
++++ current/entry/src/main/ets/pages/Index.ets
+@@ -1,9 +1,10 @@
+ import { common } from '@kit.AbilityKit';
+ import { util } from '@kit.ArkTS';
+-import { picker } from '@kit.CoreFileKit';
++import { picker, fileIo } from '@kit.CoreFileKit';
+ import { webview } from '@kit.ArkWeb';
+-import { promptAction } from '@kit.ArkUI';
+-import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
++import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, ShelfGroup, ShelfBookGroup, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
++import { ReaderAnnotation, ANNOTATION_COLORS } from '../model/AnnotationModels';
++import { AnxNotesBookFingerprint, AnxNotesNote, AnxNotesPayload, matchAnxNotesFingerprint, parseAnxNotesJson, serializeAnxNotesJson } from '../data/NoteTransfer';
+ import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+ import { readerRuntime } from '../data/ReaderRuntime';
+@@ -31,6 +32,29 @@
+   label: string;
+   excerpt: string;
+   cfi: string;
++}
++
++interface ReaderSelectionBounds {
++  left: number;
++  top: number;
++  right: number;
++  bottom: number;
++}
++
++interface ReaderSelection {
++  selectionId: string;
++  location: string;
++  text: string;
++  chapter: string;
++  progress: number;
++  bounds: ReaderSelectionBounds;
++}
++
++interface PendingNotesImport {
++  payload: AnxNotesPayload;
++  book: Book;
++  sessionId: string;
++  match: 'titleAuthor';
+ }
+ 
+ interface ReaderEvent {
+@@ -41,12 +65,19 @@
+   code?: string;
+   message?: string;
+   recoverable?: boolean;
++  open?: boolean;
+   index?: number;
+   requestId?: string;
+   location?: string;
+   fraction?: number;
++  progress?: number;
+   label?: string;
+   excerpt?: string;
++  text?: string;
++  chapter?: string;
++  selectionId?: string;
++  bounds?: ReaderSelectionBounds;
++  annotationId?: string;
+   toc?: ReaderTocItem[];
+   offset?: number;
+   total?: number;
+@@ -80,6 +111,11 @@
+   target?: string | number;
+   fraction?: number;
+   query?: string;
++  items?: ReaderAnnotation[];
++  reset?: boolean;
++  final?: boolean;
++  annotation?: ReaderAnnotation;
++  annotationId?: string;
+ }
+ 
+ class NativeReaderBridge {
+@@ -105,6 +141,14 @@
+   @State private shelfBooks: Book[] = [];
+   @State private shelfQuery: string = '';
+   @State private shelfSettings: ShelfSettings = defaultShelfSettings();
++  @State private shelfGroups: ShelfGroup[] = [];
++  @State private shelfAssignments: ShelfBookGroup[] = [];
++  @State private groupPanel: boolean = false;
++  @State private groupBookTarget: Book | null = null;
++  @State private groupNameDraft: string = '';
++  @State private renamingGroupId: string = '';
++  @State private confirmDeleteGroupId: string = '';
++  @State private groupBusy: boolean = false;
+   @State private shelfPageIndex: number = 0;
+   @State private pendingRemoval: Book | null = null;
+   @State private removingBook: boolean = false;
+@@ -125,12 +169,28 @@
+   @State private activeBook: Book | null = null;
+   @State private toc: ReaderTocItem[] = [];
+   @State private bookmarks: Bookmark[] = [];
++  @State private annotations: ReaderAnnotation[] = [];
++  @State private selectedReaderSelection: ReaderSelection | null = null;
++  @State private annotationKind: string = 'highlight';
++  @State private annotationColor: string = ANNOTATION_COLORS[0];
++  @State private annotationNote: string = '';
++  @State private editingAnnotation: ReaderAnnotation | null = null;
++  @State private pendingAnnotationRemoval: ReaderAnnotation | null = null;
++  @State private annotationsLoading: boolean = false;
++  @State private annotationsInitializing: boolean = false;
++  @State private pendingNotesImport: PendingNotesImport | null = null;
++  @State private notesImporting: boolean = false;
++  private annotationOperationId: string = '';
++  private annotationLoadId: string = '';
++  private notesPickerId: string = '';
+   @State private panel: string = '';
+   @State private isLoading: boolean = true;
+   @State private importingBooks: boolean = false;
+   @State private importCancelRequested: boolean = false;
+   @State private readerLoading: boolean = false;
+   @State private readerError: string = '';
++  @State private imagePreviewOpen: boolean = false;
++  private closingImagePreview: boolean = false;
+   private engineReady: boolean = false;
+   private startedSessionId: string = '';
+   private bootProbeTimer: number = -1;
+@@ -158,6 +218,7 @@
+   }
+ 
+   aboutToDisappear(): void {
++    this.resetAnnotationState();
+     this.clearBootProbe();
+     this.clearReaderDeadline();
+     this.cancelSearch();
+@@ -184,11 +245,18 @@
+ 
+   private async reloadBooks(): Promise<void> {
+     this.books = await this.store.listBooks();
++    this.shelfGroups = await this.store.listShelfGroups();
++    this.shelfAssignments = await this.store.listShelfBookGroups();
+     this.refreshShelf();
+   }
+ 
+   private refreshShelf(): void {
+-    this.shelfBooks = filterShelf(this.books, this.shelfQuery, this.shelfSettings);
++    const selected: string = this.shelfSettings.group;
++    if (selected !== 'all' && selected !== 'ungrouped' && !this.shelfGroups.some((group: ShelfGroup): boolean => group.id === selected)) {
++      this.shelfSettings = { sort: this.shelfSettings.sort, format: this.shelfSettings.format,
++        status: this.shelfSettings.status, group: 'all' };
++    }
++    this.shelfBooks = filterShelf(this.books, this.shelfQuery, this.shelfSettings, this.shelfAssignments);
+     this.shelfPageIndex = 0;
+   }
+ 
+@@ -201,8 +269,8 @@
+     this.refreshShelf();
+   }
+ 
+-  private async updateShelf(sort: string, format: string, status: string): Promise<void> {
+-    this.shelfSettings = { sort: sort, format: format, status: status };
++  private async updateShelf(sort: string, format: string, status: string, group: string = this.shelfSettings.group): Promise<void> {
++    this.shelfSettings = { sort: sort, format: format, status: status, group: group };
+     this.refreshShelf();
+     try {
+       await this.store.saveShelfSettings(this.shelfSettings);
+@@ -237,12 +305,148 @@
+     return '全部进度';
+   }
+ 
++  private shelfGroupLabel(): string {
++    if (this.shelfSettings.group === 'ungrouped') return '未分组';
++    if (this.shelfSettings.group === 'all') return '全部分组';
++    const group: ShelfGroup | undefined = this.shelfGroups.find((item: ShelfGroup): boolean => item.id === this.shelfSettings.group);
++    return group === undefined ? '全部分组' : group.name;
++  }
++
++  private groupNameForBook(bookId: string): string {
++    const assignment: ShelfBookGroup | undefined = this.shelfAssignments.find((item: ShelfBookGroup): boolean => item.bookId === bookId);
++    if (assignment === undefined) return '未分组';
++    const group: ShelfGroup | undefined = this.shelfGroups.find((item: ShelfGroup): boolean => item.id === assignment.groupId);
++    return group === undefined ? '未分组' : group.name;
++  }
++
++  private openGroupPanel(): void {
++    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy) return;
++    this.groupBookTarget = null;
++    this.groupNameDraft = '';
++    this.renamingGroupId = '';
++    this.confirmDeleteGroupId = '';
++    this.groupPanel = true;
++  }
++
++  private openBookGroup(book: Book): void {
++    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy) return;
++    this.groupBookTarget = book;
++    this.groupNameDraft = '';
++    this.renamingGroupId = '';
++    this.confirmDeleteGroupId = '';
++    this.groupPanel = true;
++  }
++
++  private closeGroupPanel(): void {
++    if (this.groupBusy) return;
++    this.groupPanel = false;
++    this.groupBookTarget = null;
++    this.groupNameDraft = '';
++    this.renamingGroupId = '';
++    this.confirmDeleteGroupId = '';
++  }
++
++  private async chooseShelfGroup(groupId: string): Promise<void> {
++    const target: Book | null = this.groupBookTarget;
++    if (this.groupBusy) return;
++    this.groupBusy = true;
++    try {
++      if (target === null) {
++        await this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, groupId);
++      } else {
++        await this.store.setBookShelfGroup(target.id, groupId === 'ungrouped' ? '' : groupId);
++        await this.reloadBooks();
++        this.showNotice(groupId === 'ungrouped' ? '已将《' + target.title + '》移出分组' :
++          '已将《' + target.title + '》移入“' + this.groupNameForBook(target.id) + '”');
++      }
++      this.groupPanel = false;
++      this.groupBookTarget = null;
++    } catch (error) {
++      this.showNotice('书籍分组保存失败：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private async createShelfGroup(): Promise<void> {
++    if (this.groupBusy) return;
++    const target: Book | null = this.groupBookTarget;
++    this.groupBusy = true;
++    let created: ShelfGroup | null = null;
++    try {
++      created = await this.store.createShelfGroup(this.groupNameDraft);
++      this.groupNameDraft = '';
++      // 创建与归组分别提交；即使归组失败，也展示已成功创建的分组以便重试。
++      await this.reloadBooks();
++      if (target === null) {
++        await this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, created.id);
++        this.showNotice('已创建分组“' + created.name + '”');
++      } else {
++        await this.store.setBookShelfGroup(target.id, created.id);
++        await this.reloadBooks();
++        this.showNotice('已创建分组并将《' + target.title + '》移入“' + created.name + '”');
++        this.groupPanel = false;
++        this.groupBookTarget = null;
++      }
++    } catch (error) {
++      this.showNotice(created === null ? '创建分组失败：' + this.errorText(error) :
++        '分组“' + created.name + '”已创建，' + (target === null ? '书架刷新失败' : '书籍归组未完成，请在列表中重试') + '：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private async renameShelfGroup(group: ShelfGroup): Promise<void> {
++    if (this.groupBusy) return;
++    this.groupBusy = true;
++    try {
++      await this.store.renameShelfGroup(group.id, this.groupNameDraft);
++      await this.reloadBooks();
++      this.groupNameDraft = '';
++      this.renamingGroupId = '';
++      this.showNotice('分组名称已更新');
++    } catch (error) {
++      this.showNotice('修改分组失败：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private async deleteShelfGroup(group: ShelfGroup): Promise<void> {
++    if (this.groupBusy) return;
++    if (this.confirmDeleteGroupId !== group.id) {
++      this.confirmDeleteGroupId = group.id;
++      return;
++    }
++    const wasSelected: boolean = this.shelfSettings.group === group.id;
++    this.groupBusy = true;
++    try {
++      await this.store.deleteShelfGroup(group.id);
++      await this.reloadBooks();
++      if (wasSelected) {
++        await this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, 'all');
++      }
++      this.confirmDeleteGroupId = '';
++      this.showNotice('分组已删除，书籍仍保留在书架');
++    } catch (error) {
++      this.showNotice('删除分组失败：' + this.errorText(error));
++    } finally {
++      this.groupBusy = false;
++    }
++  }
++
++  private openShelf(): void {
++    if (this.pendingRemoval !== null || this.removingBook || this.isLoading || this.importingBooks || this.groupBusy || this.groupPanel) return;
++    if (this.route !== 'reader') this.route = 'shelf';
++  }
++
+   private showNotice(message: string): void {
+     this.noticeText = message.substring(0, 600);
+   }
+ 
+   private async openSettings(): Promise<void> {
+-    if (this.pendingRemoval !== null || this.removingBook || this.isLoading) return;
++    if (this.route === 'reader' || this.pendingRemoval !== null || this.removingBook || this.isLoading ||
++      this.importingBooks || this.groupBusy || this.groupPanel) return;
+     this.route = 'settings';
+     try {
+       await readerRuntime.flush();
+@@ -266,7 +470,7 @@
+   }
+ 
+   private async pickAndImport(): Promise<void> {
+-    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook) return;
++    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel) return;
+     this.isLoading = true;
+     try {
+       const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
+@@ -314,7 +518,7 @@
+   }
+ 
+   private async openBook(book: Book): Promise<void> {
+-    if (this.pendingRemoval !== null || this.removingBook) return;
++    if (this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.importingBooks) return;
+     try {
+       this.cancelSearch();
+       this.searchQuery = '';
+@@ -335,6 +539,7 @@
+       this.tocTotal = -1;
+       this.tocPage = 0;
+       this.bookmarks = [];
++      this.resetAnnotationState();
+       this.panel = '';
+       this.readerLoading = true;
+       this.statusText = '正在启动阅读页面…';
+@@ -363,10 +568,16 @@
+     this.engineReady = false;
+     this.startedSessionId = '';
+     this.readerError = '';
++    this.resetAnnotationState();
++    this.imagePreviewOpen = false;
++    this.closingImagePreview = false;
+   }
+ 
+   private failReader(message: string): void {
+     if (this.route !== 'reader') return;
++    this.resetAnnotationState();
++    this.imagePreviewOpen = false;
++    this.closingImagePreview = false;
+     readerRuntime.stopReading();
+     this.cancelSearch();
+     this.clearBootProbe();
+@@ -490,6 +701,309 @@
+     readerRuntime.remember(book.id, event.location, fraction, label);
+   }
+ 
++  private selectionFromEvent(event: ReaderEvent): ReaderSelection | null {
++    if (typeof event.selectionId !== 'string' || event.selectionId.length === 0 || event.selectionId.length > 256 ||
++      typeof event.location !== 'string' || !/^epubcfi\(.+\)$/.test(event.location) || event.location.length > 16384 ||
++      typeof event.text !== 'string' || event.text.trim().length === 0 || event.text.length > 20000 ||
++      typeof event.chapter !== 'string' || event.chapter.length > 512 || event.bounds === undefined || event.bounds === null) {
++      return null;
++    }
++    const bounds: ReaderSelectionBounds = event.bounds;
++    const boundValues: number[] = [bounds.left, bounds.top, bounds.right, bounds.bottom];
++    if (boundValues.some((value: number): boolean => !Number.isFinite(value) || value < 0 || value > 1) ||
++      bounds.left > bounds.right || bounds.top > bounds.bottom) return null;
++    const progress: number = Number.isFinite(event.progress) ? Math.max(0, Math.min(1, event.progress as number)) : 0;
++    return {
++      selectionId: event.selectionId,
++      location: event.location,
++      text: event.text,
++      chapter: event.chapter,
++      progress: progress,
++      bounds: {
++        left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom
++      }
++    };
++  }
++
++  private isReaderSession(bookId: string, sessionId: string): boolean {
++    return this.route === 'reader' && this.activeBook !== null && this.activeBook.id === bookId &&
++      this.activeSessionId === sessionId && sessionId.length > 0 && !this.closingReader && this.readerError.length === 0;
++  }
++
++  private resetAnnotationState(): void {
++    this.annotationOperationId = '';
++    this.annotationLoadId = '';
++    this.notesPickerId = '';
++    this.notesImporting = false;
++    this.annotationsLoading = false;
++    this.annotationsInitializing = false;
++    this.annotations = [];
++    this.selectedReaderSelection = null;
++    this.editingAnnotation = null;
++    this.pendingAnnotationRemoval = null;
++    this.pendingNotesImport = null;
++    this.annotationNote = '';
++  }
++
++  private async loadReaderAnnotations(book: Book, sessionId: string): Promise<void> {
++    if (!this.isReaderSession(book.id, sessionId)) return;
++    const loadId: string = util.generateRandomUUID(false);
++    this.annotationLoadId = loadId;
++    this.annotationsLoading = true;
++    try {
++      const items: ReaderAnnotation[] = await this.store.getAnnotations(book.id);
++      if (this.annotationLoadId !== loadId || !this.isReaderSession(book.id, sessionId)) return;
++      this.annotations = items;
++      for (let offset: number = 0; offset < items.length || offset === 0; offset += 100) {
++        if (this.annotationLoadId !== loadId || !this.isReaderSession(book.id, sessionId)) return;
++        const batch: ReaderAnnotation[] = items.slice(offset, offset + 100);
++        await this.sendAccepted({ type: 'annotations', bookId: book.id, sessionId: sessionId,
++          items: batch, reset: offset === 0, final: offset + batch.length >= items.length });
++      }
++    } finally {
++      if (this.annotationLoadId === loadId && this.isReaderSession(book.id, sessionId)) {
++        this.annotationsLoading = false;
++      }
++    }
++  }
++
++  private async saveCurrentSelection(): Promise<void> {
++    const book: Book | null = this.activeBook;
++    const selection: ReaderSelection | null = this.selectedReaderSelection;
++    const sessionId: string = this.activeSessionId;
++    const editing: ReaderAnnotation | null = this.editingAnnotation;
++    if (book === null || selection === null || this.notesImporting || this.annotationsLoading || this.annotationsInitializing ||
++      !this.isReaderSession(book.id, sessionId)) return;
++    const operationId: string = util.generateRandomUUID(false);
++    this.annotationOperationId = operationId;
++    this.notesImporting = true;
++    let persisted: boolean = false;
++    let savedAnnotation: ReaderAnnotation | null = null;
++    try {
++      const now: number = Date.now();
++      const annotation: ReaderAnnotation = {
++        id: editing === null ? util.generateRandomUUID(false) : editing.id, bookId: book.id,
++        location: selection.location, text: selection.text, chapter: selection.chapter,
++        kind: this.annotationKind === 'underline' ? 'underline' : 'highlight',
++        color: this.annotationColor.toLowerCase(), note: this.annotationNote.substring(0, 10000),
++        createdAt: editing === null ? now : editing.createdAt, updatedAt: now, progress: selection.progress
++      };
++      const saved: ReaderAnnotation = await this.store.saveAnnotation(annotation);
++      savedAnnotation = saved;
++      persisted = true;
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      this.annotationLoadId = '';
++      this.annotationsLoading = false;
++      this.annotations = [saved, ...this.annotations.filter((item: ReaderAnnotation): boolean => item.id !== saved.id)];
++      await this.sendAccepted({ type: 'annotationSet', bookId: book.id, sessionId: sessionId, annotation: saved });
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      this.finishSavedSelection(selection, saved);
++      this.getUIContext().getPromptAction().showToast({ message: saved.note.length > 0 ? '批注和想法已保存' : '批注已保存', duration: 1800 });
++    } catch (error) {
++      if (this.isReaderSession(book.id, sessionId)) {
++        if (savedAnnotation !== null) this.finishSavedSelection(selection, savedAnnotation);
++        this.showNotice((persisted ? '批注已保存，正文标记暂未同步，请重开本书恢复：' : '批注保存失败：') + this.errorText(error));
++      }
++    } finally {
++      if (this.annotationOperationId === operationId) {
++        this.annotationOperationId = '';
++        this.notesImporting = false;
++      }
++    }
++  }
++
++  private finishSavedSelection(selection: ReaderSelection, saved: ReaderAnnotation): void {
++    if (this.selectedReaderSelection?.selectionId !== selection.selectionId) return;
++    if (this.annotationNote === saved.note && this.annotationKind === saved.kind &&
++      this.annotationColor.toLowerCase() === saved.color) {
++      this.clearSelectionPanel();
++    } else {
++      this.editingAnnotation = saved;
++    }
++  }
++
++  private clearSelectionPanel(): void {
++    this.selectedReaderSelection = null;
++    this.editingAnnotation = null;
++    this.annotationNote = '';
++    if (this.panel === 'selection') this.panel = '';
++    void this.sendCommand({ type: 'clearSelection' }).catch((): void => {});
++  }
++
++  private editAnnotation(annotation: ReaderAnnotation): void {
++    if (!this.isReaderSession(annotation.bookId, this.activeSessionId) || this.notesImporting ||
++      this.annotationsLoading || this.annotationsInitializing) return;
++    this.editingAnnotation = annotation;
++    this.selectedReaderSelection = {
++      selectionId: 'annotation-' + annotation.id, location: annotation.location, text: annotation.text,
++      chapter: annotation.chapter, progress: annotation.progress,
++      bounds: { left: 0, top: 0, right: 0, bottom: 0 }
++    };
++    this.annotationKind = annotation.kind;
++    this.annotationColor = annotation.color;
++    this.annotationNote = annotation.note;
++    this.panel = 'selection';
++  }
++
++  private requestRemoveAnnotation(annotation: ReaderAnnotation): void {
++    if (this.isReaderSession(annotation.bookId, this.activeSessionId) && !this.notesImporting &&
++      !this.annotationsLoading && !this.annotationsInitializing) {
++      this.pendingAnnotationRemoval = annotation;
++    }
++  }
++
++  private async removeAnnotation(annotation: ReaderAnnotation): Promise<void> {
++    const sessionId: string = this.activeSessionId;
++    if (this.pendingAnnotationRemoval?.id !== annotation.id || this.notesImporting || this.annotationsLoading || this.annotationsInitializing ||
++      !this.isReaderSession(annotation.bookId, sessionId)) return;
++    const operationId: string = util.generateRandomUUID(false);
++    this.annotationOperationId = operationId;
++    this.notesImporting = true;
++    let persisted: boolean = false;
++    try {
++      await this.store.removeAnnotations([annotation.id]);
++      persisted = true;
++      if (!this.isReaderSession(annotation.bookId, sessionId)) return;
++      this.annotationLoadId = '';
++      this.annotationsLoading = false;
++      this.annotations = this.annotations.filter((item: ReaderAnnotation): boolean => item.id !== annotation.id);
++      this.pendingAnnotationRemoval = null;
++      await this.sendAccepted({ type: 'annotationRemove', bookId: annotation.bookId, sessionId: sessionId,
++        annotationId: annotation.id });
++      if (this.isReaderSession(annotation.bookId, sessionId)) {
++        this.getUIContext().getPromptAction().showToast({ message: '批注已删除', duration: 1600 });
++      }
++    } catch (error) {
++      if (this.isReaderSession(annotation.bookId, sessionId)) {
++        this.showNotice((persisted ? '批注已删除，正文标记暂未同步，请重开本书恢复：' : '删除批注失败：') + this.errorText(error));
++      }
++    } finally {
++      if (this.annotationOperationId === operationId) {
++        this.annotationOperationId = '';
++        this.notesImporting = false;
++      }
++    }
++  }
++
++  private bookFileName(book: Book): string {
++    const parts: string[] = book.path.split(/[\\/]/);
++    return parts.length > 0 && parts[parts.length - 1].length > 0 ? parts[parts.length - 1] : book.id;
++  }
++
++  private async exportAnxNotes(): Promise<void> {
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || this.context === null || this.notesImporting || this.annotationsInitializing ||
++      !this.isReaderSession(book.id, sessionId)) return;
++    try {
++      const annotations: ReaderAnnotation[] = await this.store.getAnnotations(book.id);
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      const notes: AnxNotesNote[] = annotations.map((annotation: ReaderAnnotation): AnxNotesNote => ({
++        cfi: annotation.location, chapter: annotation.chapter, type: annotation.kind, color: annotation.color,
++        content: annotation.text, readerNote: annotation.note,
++        createTime: new Date(annotation.createdAt).toISOString(), updateTime: new Date(annotation.updatedAt).toISOString()
++      }));
++      const fingerprint: AnxNotesBookFingerprint = {
++        fileMd5: '', title: book.title, author: book.author, fileSize: book.size, fileName: this.bookFileName(book)
++      };
++      const payload: AnxNotesPayload = { version: 1, book: fingerprint, notes: notes };
++      const raw: string = serializeAnxNotesJson(payload);
++      const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
++      const output: string[] = await documentPicker.save({
++        newFileNames: [book.title.substring(0, 80) + '.anx-notes.json'],
++        fileSuffixChoices: ['Anx 笔记 JSON|.json'], autoCreateEmptyFile: false
++      });
++      if (output.length === 0 || !this.isReaderSession(book.id, sessionId)) return;
++      const target: fileIo.File = await fileIo.open(output[0], fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
++      try {
++        const bytes: Uint8Array = new util.TextEncoder().encodeInto(raw);
++        let written: number = 0;
++        while (written < bytes.length) {
++          const remaining: ArrayBuffer = bytes.buffer.slice(bytes.byteOffset + written, bytes.byteOffset + bytes.length);
++          const count: number = await fileIo.write(target.fd, remaining);
++          if (!Number.isInteger(count) || count <= 0 || count > remaining.byteLength) throw new Error('笔记文件未写完整，请重新导出');
++          written += count;
++        }
++      } finally {
++        await fileIo.close(target);
++      }
++      if (this.isReaderSession(book.id, sessionId)) {
++        this.getUIContext().getPromptAction().showToast({ message: '已导出 ' + notes.length.toString() + ' 条 Anx 笔记', duration: 2000 });
++      }
++    } catch (error) {
++      if (this.isReaderSession(book.id, sessionId)) this.showNotice('导出 Anx 笔记失败：' + this.errorText(error));
++    }
++  }
++
++  private async importAnxNotes(): Promise<void> {
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || this.context === null || this.notesImporting || this.annotationsInitializing || this.notesPickerId.length > 0 ||
++      !this.isReaderSession(book.id, sessionId)) return;
++    const pickerId: string = util.generateRandomUUID(false);
++    this.notesPickerId = pickerId;
++    try {
++      const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
++      const input: string[] = await documentPicker.select({ fileSuffixFilters: ['Anx 笔记 JSON|.json'], maxSelectNumber: 1 });
++      if (input.length === 0 || !this.isReaderSession(book.id, sessionId)) return;
++      const stat: fileIo.Stat = await fileIo.stat(input[0]);
++      if (stat.size > 10 * 1024 * 1024) throw new Error('Anx 笔记文件不能超过 10 MB');
++      const payload: AnxNotesPayload = parseAnxNotesJson(await fileIo.readText(input[0]));
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      const match = matchAnxNotesFingerprint(payload.book, book.title, book.author, '');
++      if (match === 'none') throw new Error('笔记与当前书籍的书名或作者不匹配');
++      this.pendingNotesImport = { payload: payload, book: book, sessionId: sessionId, match: 'titleAuthor' };
++    } catch (error) {
++      if (this.isReaderSession(book.id, sessionId)) this.showNotice('导入 Anx 笔记失败：' + this.errorText(error));
++    } finally {
++      if (this.notesPickerId === pickerId) this.notesPickerId = '';
++    }
++  }
++
++  private async confirmNotesImport(): Promise<void> {
++    const pending: PendingNotesImport | null = this.pendingNotesImport;
++    if (pending === null || this.notesImporting || this.annotationsInitializing ||
++      !this.isReaderSession(pending.book.id, pending.sessionId)) return;
++    const operationId: string = util.generateRandomUUID(false);
++    this.annotationOperationId = operationId;
++    this.notesImporting = true;
++    let persisted: boolean = false;
++    try {
++      const now: number = Date.now();
++      const annotations: ReaderAnnotation[] = pending.payload.notes.map((note: AnxNotesNote): ReaderAnnotation => {
++        const createdAt: number = Date.parse(note.createTime);
++        const updatedAt: number = Date.parse(note.updateTime);
++        return {
++          id: util.generateRandomUUID(false), bookId: pending.book.id, location: note.cfi, text: note.content,
++          chapter: note.chapter, kind: note.type === 'underline' ? 'underline' : 'highlight', color: '#' + note.color.toLowerCase(),
++          note: note.readerNote, createdAt: Number.isFinite(createdAt) && createdAt >= 0 ? createdAt : now,
++          updatedAt: Number.isFinite(updatedAt) && updatedAt >= 0 ? updatedAt : now, progress: 0
++        };
++      });
++      const inserted: ReaderAnnotation[] = await this.store.importAnnotations(pending.book.id, annotations);
++      persisted = true;
++      if (!this.isReaderSession(pending.book.id, pending.sessionId)) return;
++      this.pendingNotesImport = null;
++      await this.loadReaderAnnotations(pending.book, pending.sessionId);
++      if (this.isReaderSession(pending.book.id, pending.sessionId)) {
++        this.getUIContext().getPromptAction().showToast({ message: '已导入 ' + inserted.length.toString() + ' 条笔记，跳过 ' +
++          (annotations.length - inserted.length).toString() + ' 条重复笔记', duration: 2000 });
++      }
++    } catch (error) {
++      if (this.isReaderSession(pending.book.id, pending.sessionId)) {
++        this.showNotice((persisted ? '笔记已导入，正文标记暂未同步，请重开本书恢复：' : '导入 Anx 笔记失败：') + this.errorText(error));
++      }
++    } finally {
++      if (this.annotationOperationId === operationId) {
++        this.annotationOperationId = '';
++        this.notesImporting = false;
++      }
++    }
++  }
++
++  private cancelNotesImport(): void {
++    if (!this.notesImporting) this.pendingNotesImport = null;
++  }
+   private async handleReaderEvent(event: ReaderEvent): Promise<void> {
+     const book: Book | null = this.activeBook;
+     if (event.type === 'ready') {
+@@ -501,6 +1015,36 @@
+     }
+     if (this.readerError.length > 0) return;
+     if (book === null || event.bookId !== book.id || event.sessionId !== this.activeSessionId) {
++      return;
++    }
++    if (event.type === 'imagePreview') {
++      if (typeof event.open === 'boolean' && this.route === 'reader' && !this.closingReader) {
++        this.imagePreviewOpen = event.open;
++      }
++      return;
++    }
++    if (event.type === 'selection') {
++      if (!this.isReaderSession(book.id, this.activeSessionId) || this.readerLoading ||
++        this.pendingNotesImport !== null || this.pendingAnnotationRemoval !== null) return;
++      if (event.selectionId === '') {
++        // Focusing a native editor can clear the Web Range. Keep the captured range until the editor closes.
++        if (this.editingAnnotation !== null || this.panel === 'selection') return;
++        this.selectedReaderSelection = null;
++        return;
++      }
++      const selection: ReaderSelection | null = this.selectionFromEvent(event);
++      if (selection !== null) {
++        this.editingAnnotation = null;
++        this.selectedReaderSelection = selection;
++        this.annotationNote = '';
++        this.panel = 'selection';
++      }
++      return;
++    }
++    if (event.type === 'annotationTapped') {
++      const annotation: ReaderAnnotation | undefined = this.annotations.find(
++        (item: ReaderAnnotation): boolean => item.id === event.annotationId && item.bookId === book.id);
++      if (annotation !== undefined) this.editAnnotation(annotation);
+       return;
+     }
+     if (event.type === 'searchResults') {
+@@ -528,22 +1072,49 @@
+     } else if (event.type === 'toc') {
+       await this.acceptTocBatch(book, event);
+     } else if (event.type === 'opened') {
+-      if (this.closingReader || this.route !== 'reader') return;
++      const sessionId: string = this.activeSessionId;
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      this.annotationsInitializing = true;
+       this.clearReaderDeadline();
+-      readerRuntime.startReading(this.activeSessionId);
++      readerRuntime.startReading(sessionId);
+       this.readerLoading = false;
+       this.statusText = '';
+-      if (event.toc !== undefined) {
+-        this.toc = event.toc;
+-        await this.persistToc(book, event.toc);
+-      }
+-      if (event.metadata !== undefined) {
+-        const title: string = event.metadata.title.trim().substring(0, 512);
+-        const author: string = event.metadata.author.trim().substring(0, 512);
+-        if (title.length > 0 || author.length > 0) {
+-          await this.store.updateMetadata(book.id, title, author);
+-          await this.reloadBooks();
++      try {
++        if (event.toc !== undefined) {
++          this.toc = event.toc;
++          await this.persistToc(book, event.toc);
+         }
++        if (!this.isReaderSession(book.id, sessionId)) return;
++        if (event.metadata !== undefined && typeof event.metadata.title === 'string' && typeof event.metadata.author === 'string') {
++          const title: string = event.metadata.title.trim().substring(0, 512);
++          const author: string = event.metadata.author.trim().substring(0, 512);
++          try {
++            if (title.length > 0 || author.length > 0) {
++              await this.store.updateMetadata(book.id, title, author);
++              if (!this.isReaderSession(book.id, sessionId)) return;
++              const latest: Book | null = this.activeBook;
++              if (latest !== null) {
++                this.activeBook = {
++                  id: latest.id, title: title.length > 0 ? title : latest.title, author: author,
++                  format: latest.format, path: latest.path, size: latest.size, createdAt: latest.createdAt,
++                  lastReadAt: latest.lastReadAt, progress: latest.progress, location: latest.location,
++                  chapterLabel: latest.chapterLabel, encoding: latest.encoding, manifestPath: latest.manifestPath
++                };
++              }
++              await this.reloadBooks();
++            }
++          } catch (error) {
++            if (this.isReaderSession(book.id, sessionId)) this.showNotice('书籍信息暂未更新：' + this.errorText(error));
++          }
++        }
++        if (!this.isReaderSession(book.id, sessionId)) return;
++        try {
++          await this.loadReaderAnnotations(book, sessionId);
++        } catch (error) {
++          if (this.isReaderSession(book.id, sessionId)) this.showNotice('批注暂未恢复：' + this.errorText(error));
++        }
++      } finally {
++        if (this.isReaderSession(book.id, sessionId)) this.annotationsInitializing = false;
+       }
+     } else if (event.type === 'error') {
+       const message: string = event.message ?? '阅读引擎发生错误';
+@@ -712,7 +1283,12 @@
+       error: command.error,
+       target: command.target,
+       fraction: command.fraction,
+-      query: command.query
++      query: command.query,
++      items: command.items,
++      reset: command.reset,
++      final: command.final,
++      annotation: command.annotation,
++      annotationId: command.annotationId
+     };
+     if (message.sessionId === undefined && this.activeSessionId.length > 0) {
+       message.sessionId = this.activeSessionId;
+@@ -792,6 +1368,7 @@
+       this.snapshotResolvers.clear();
+       this.activeSessionId = '';
+       this.activeBook = null;
++      this.resetAnnotationState();
+       this.readerLoading = false;
+       this.resetReaderStartup();
+       this.panel = '';
+@@ -930,38 +1507,53 @@
+     const nextPanel: string = this.panel === panel ? '' : panel;
+     if (nextPanel !== 'search' && this.searchRunning) this.cancelSearch();
+     this.panel = nextPanel;
+-    if (this.panel === 'bookmarks' && this.activeBook !== null) {
+-      this.bookmarks = await this.store.getBookmarks(this.activeBook.id);
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || this.notesImporting) return;
++    if (this.panel === 'bookmarks') {
++      const items: Bookmark[] = await this.store.getBookmarks(book.id);
++      if (this.isReaderSession(book.id, sessionId)) this.bookmarks = items;
++    }
++    if (this.panel === 'notes') {
++      try {
++        await this.loadReaderAnnotations(book, sessionId);
++      } catch (error) {
++        if (this.isReaderSession(book.id, sessionId)) this.showNotice('笔记暂不可用：' + this.errorText(error));
++      }
+     }
+   }
+ 
+   private async toggleBookmark(): Promise<void> {
+     const original: Book | null = this.activeBook;
+     const sessionId: string = this.activeSessionId;
+-    if (original === null || sessionId.length === 0 || this.closingReader) {
+-      return;
+-    }
++    if (original === null || !this.isReaderSession(original.id, sessionId)) return;
+     try {
+       if (!(await this.requestSnapshot(original, sessionId))) {
+-        this.showNotice('尚未确认当前阅读位置，请稍后再添加书签。');
++        if (this.isReaderSession(original.id, sessionId)) {
++          this.showNotice('尚未确认当前阅读位置，请稍后再添加书签。');
++        }
+         return;
+       }
+       const book: Book | null = this.activeBook;
+-      if (book === null || book.id !== original.id || this.activeSessionId !== sessionId || book.location.length === 0) {
+-        return;
+-      }
++      if (book === null || !this.isReaderSession(original.id, sessionId) || book.location.length === 0) return;
+       await this.store.addBookmark(book.id, book.location, book.chapterLabel, book.progress, '');
+-      this.bookmarks = await this.store.getBookmarks(book.id);
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      const items: Bookmark[] = await this.store.getBookmarks(book.id);
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      this.bookmarks = items;
+       this.panel = 'bookmarks';
+-      promptAction.showToast({ message: '书签已保存', duration: 1800 });
++      this.getUIContext().getPromptAction().showToast({ message: '书签已保存', duration: 1800 });
+     } catch (error) {
+-      this.showNotice(this.errorText(error));
++      if (this.isReaderSession(original.id, sessionId)) this.showNotice(this.errorText(error));
+     }
+   }
+ 
+   private async jumpTo(target: string): Promise<void> {
+-    await this.sendCommand({ type: 'go', target: target });
+-    this.panel = '';
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || !this.isReaderSession(book.id, sessionId)) return;
++    await this.sendCommand({ type: 'go', bookId: book.id, sessionId: sessionId, target: target });
++    if (this.isReaderSession(book.id, sessionId)) this.panel = '';
+   }
+ 
+   private async updateSettings(next: ReaderSettings): Promise<void> {
+@@ -993,14 +1585,21 @@
+   }
+ 
+   private async removeBookmark(bookmark: Bookmark): Promise<void> {
+-    await this.store.removeBookmark(bookmark.id);
+-    if (this.activeBook !== null) {
+-      this.bookmarks = await this.store.getBookmarks(this.activeBook.id);
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || bookmark.bookId !== book.id || !this.isReaderSession(book.id, sessionId)) return;
++    try {
++      await this.store.removeBookmark(bookmark.id);
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      const items: Bookmark[] = await this.store.getBookmarks(book.id);
++      if (this.isReaderSession(book.id, sessionId)) this.bookmarks = items;
++    } catch (error) {
++      if (this.isReaderSession(book.id, sessionId)) this.showNotice('删除书签失败：' + this.errorText(error));
+     }
+   }
+ 
+   private requestRemoveBook(book: Book): void {
+-    if (this.route !== 'shelf' || this.isLoading || this.removingBook) return;
++    if (this.route !== 'shelf' || this.isLoading || this.removingBook || this.importingBooks || this.groupBusy || this.groupPanel) return;
+     this.pendingRemoval = book;
+   }
+ 
+@@ -1026,6 +1625,24 @@
+     }
+   }
+ 
++  private async closeImagePreview(): Promise<void> {
++    if (!this.imagePreviewOpen || this.closingImagePreview) return;
++    const book: Book | null = this.activeBook;
++    const sessionId: string = this.activeSessionId;
++    if (book === null || this.route !== 'reader') return;
++    this.closingImagePreview = true;
++    try {
++      const response: string = await this.sendCommand({ type: 'closeImagePreview', bookId: book.id, sessionId: sessionId });
++      if (this.activeSessionId !== sessionId) return;
++      if (response === 'accepted') this.imagePreviewOpen = false;
++      else this.showNotice('图片预览暂时无法关闭，请使用图片上方的关闭按钮。');
++    } catch (_) {
++      if (this.activeSessionId === sessionId) this.showNotice('图片预览暂时无法关闭，请使用图片上方的关闭按钮。');
++    } finally {
++      if (this.activeSessionId === sessionId) this.closingImagePreview = false;
++    }
++  }
++
+   onBackPress(): boolean {
+     if (this.noticeText.length > 0) {
+       this.clearNotice();
+@@ -1035,9 +1652,26 @@
+       if (!this.removingBook) this.pendingRemoval = null;
+       return true;
+     }
++    if (this.groupPanel) {
++      this.closeGroupPanel();
++      return true;
++    }
++    if (this.pendingAnnotationRemoval !== null) {
++      if (!this.notesImporting) this.pendingAnnotationRemoval = null;
++      return true;
++    }
++    if (this.pendingNotesImport !== null) {
++      this.cancelNotesImport();
++      return true;
++    }
+     if (this.panel.length > 0 && this.route === 'reader') {
+       this.cancelSearch();
+-      this.panel = '';
++      if (this.panel === 'selection') this.clearSelectionPanel();
++      else this.panel = '';
++      return true;
++    }
++    if (this.route === 'reader' && (this.imagePreviewOpen || this.closingImagePreview)) {
++      void this.closeImagePreview();
+       return true;
+     }
+     if (this.route === 'reader') {
+@@ -1075,11 +1709,17 @@
+     Stack() {
+       if (this.route === 'reader') {
+         this.readerPage();
+-      } else if (this.route === 'settings') {
+-        this.settingsPage();
+       } else {
+-        this.shelfPage();
+-      }
++        Column() {
++          if (this.route === 'settings') {
++            this.settingsPage();
++          } else {
++            this.shelfPage();
++          }
++          this.bottomDock();
++        }.width('100%').height('100%');
++      }
++      if (this.groupPanel) this.shelfGroupPanel();
+       if (this.pendingRemoval !== null) {
+         Column() {
+           Column({ space: 14 }) {
+@@ -1098,6 +1738,12 @@
+         }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000')
+           .onClick((): void => {});
+       }
++      if (this.pendingAnnotationRemoval !== null) {
++        this.annotationRemovalPanel();
++      }
++      if (this.pendingNotesImport !== null) {
++        this.notesImportConfirmPanel();
++      }
+       if (this.noticeText.length > 0) {
+         Column() {
+           Column({ space: 12 }) {
+@@ -1113,14 +1759,178 @@
+   }
+ 
+   @Builder
++  private annotationRemovalPanel() {
++    Column() {
++      Column({ space: 12 }) {
++        Text('删除这条批注？').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32');
++        Text(this.pendingAnnotationRemoval?.text ?? '').fontSize(13).fontColor('#728078').maxLines(4).width('100%');
++        Text('同时删除附加想法，删除后无法撤销。').fontSize(12).fontColor('#8A6255').width('100%');
++        Row({ space: 12 }) {
++          Button('取消').fontColor('#315D53').backgroundColor('#E5ECE4').layoutWeight(1)
++            .enabled(!this.notesImporting).onClick((): void => { this.pendingAnnotationRemoval = null; });
++          Button(this.notesImporting ? '删除中…' : '确认删除').fontColor('#FFFFFF').backgroundColor('#946750')
++            .layoutWeight(1).enabled(!this.notesImporting).onClick((): void => {
++              if (this.pendingAnnotationRemoval !== null) void this.removeAnnotation(this.pendingAnnotationRemoval);
++            });
++        }.width('100%');
++      }.padding(20).width('86%').backgroundColor('#FFFDF7').borderRadius(22)
++        .shadow({ radius: 28, color: '#25000000', offsetY: 8 });
++    }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000');
++  }
++
++  @Builder
++  private notesImportConfirmPanel() {
++    Column() {
++      Column({ space: 12 }) {
++        Text('确认导入 Anx 笔记？').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32');
++        Text('当前未核验 MD5，仅匹配到书名和作者。确认后最多导入 ' +
++          (this.pendingNotesImport?.payload.notes.length ?? 0).toString() + ' 条批注，内容相同的笔记会跳过，不覆盖现有想法。')
++          .fontSize(13).fontColor('#728078').width('100%');
++        Row({ space: 12 }) {
++          Button('取消').fontColor('#315D53').backgroundColor('#E5ECE4').layoutWeight(1)
++            .enabled(!this.notesImporting).onClick((): void => { this.cancelNotesImport(); });
++          Button(this.notesImporting ? '导入中…' : '确认导入').fontColor('#FFFFFF').backgroundColor('#315D53')
++            .layoutWeight(1).enabled(!this.notesImporting).onClick((): void => { void this.confirmNotesImport(); });
++        }.width('100%');
++      }.padding(20).width('86%').backgroundColor('#FFFDF7').borderRadius(22)
++        .shadow({ radius: 28, color: '#25000000', offsetY: 8 });
++    }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000');
++  }
++
++  @Builder
++  private bottomDock() {
++    Row({ space: 10 }) {
++      Button(this.route === 'shelf' ? '▤  书架' : '书架')
++        .fontSize(14).fontWeight(this.route === 'shelf' ? FontWeight.Medium : FontWeight.Regular)
++        .fontColor(this.route === 'shelf' ? '#315D53' : '#7B887F')
++        .backgroundColor(this.route === 'shelf' ? '#E5ECE4' : '#00000000')
++        .borderRadius(18).layoutWeight(1).height(46)
++        .onClick((): void => { this.openShelf(); });
++      Button(this.route === 'settings' ? '⚙  设置' : '设置')
++        .fontSize(14).fontWeight(this.route === 'settings' ? FontWeight.Medium : FontWeight.Regular)
++        .fontColor(this.route === 'settings' ? '#315D53' : '#7B887F')
++        .backgroundColor(this.route === 'settings' ? '#E5ECE4' : '#00000000')
++        .borderRadius(18).layoutWeight(1).height(46)
++        .onClick((): void => { void this.openSettings(); });
++    }
++    .width('100%').height(68).padding({ left: 26, right: 26, top: 8, bottom: 10 })
++    .backgroundColor('#FFFEFA');
++  }
++
++  @Builder
++  private shelfGroupPanel() {
++    Column() {
++      Column({ space: 12 }) {
++        Row() {
++          Column({ space: 3 }) {
++            Text(this.groupBookTarget === null ? '书架分组' : '选择分组')
++              .fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32');
++            if (this.groupBookTarget !== null) {
++              Text(this.groupBookTarget.title).fontSize(12).fontColor('#78867D')
++                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++            }
++          }.alignItems(HorizontalAlign.Start).layoutWeight(1);
++          Button('×').fontSize(23).fontColor('#52645A').backgroundColor('#00000000')
++            .enabled(!this.groupBusy).onClick((): void => { this.closeGroupPanel(); });
++        }.width('100%');
++        if (this.groupBookTarget !== null) {
++          Button('未分组').fontSize(14).fontColor('#315D53').backgroundColor('#E5ECE4')
++            .borderRadius(14).width('100%').enabled(!this.groupBusy)
++            .onClick((): void => { void this.chooseShelfGroup('ungrouped'); });
++          if (this.shelfGroups.length === 0) {
++            Column({ space: 8 }) {
++              Text('还没有自定义分组').fontSize(14).fontColor('#65776D');
++              Text('可以在下方新建分组并直接归入这本书。').fontSize(12).fontColor('#8A978F');
++            }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++          } else {
++            List({ space: 7 }) {
++              ForEach(this.shelfGroups, (group: ShelfGroup) => {
++                ListItem() {
++                  Button(group.name).fontSize(14).fontColor('#315D53').backgroundColor('#F1F3ED')
++                    .borderRadius(14).width('100%').enabled(!this.groupBusy)
++                    .onClick((): void => { void this.chooseShelfGroup(group.id); });
++                }
++              }, (group: ShelfGroup): string => group.id);
++            }.width('100%').layoutWeight(1);
++          }
++        } else {
++          Row({ space: 8 }) {
++            Button(this.shelfSettings.group === 'all' ? '全部书籍 ✓' : '全部书籍').fontSize(12)
++              .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++              .onClick((): void => { void this.chooseShelfGroup('all'); });
++            Button(this.shelfSettings.group === 'ungrouped' ? '未分组 ✓' : '未分组').fontSize(12)
++              .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12).layoutWeight(1)
++              .onClick((): void => { void this.chooseShelfGroup('ungrouped'); });
++          }.width('100%');
++          if (this.shelfGroups.length === 0) {
++            Column({ space: 8 }) {
++              Text('还没有自定义分组').fontSize(14).fontColor('#65776D');
++              Text('创建分组后，可从书籍卡片中将书移入。').fontSize(12).fontColor('#8A978F');
++            }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++          } else {
++            List({ space: 7 }) {
++              ForEach(this.shelfGroups, (group: ShelfGroup) => {
++                ListItem() {
++                  if (this.renamingGroupId === group.id) {
++                    Row({ space: 6 }) {
++                      TextInput({ placeholder: '分组名称', text: this.groupNameDraft })
++                        .fontSize(13).layoutWeight(1).backgroundColor('#F1F3ED').borderRadius(12)
++                        .enabled(!this.groupBusy)
++                        .onChange((value: string): void => { this.groupNameDraft = value.substring(0, 40); });
++                      Button('保存').fontSize(11).fontColor('#FFFFFF').backgroundColor('#315D53')
++                        .enabled(!this.groupBusy).onClick((): void => { void this.renameShelfGroup(group); });
++                      Button('取消').fontSize(11).fontColor('#65776D').backgroundColor('#E5ECE4')
++                        .enabled(!this.groupBusy).onClick((): void => { this.renamingGroupId = ''; this.groupNameDraft = ''; });
++                    }.width('100%');
++                  } else {
++                    Row({ space: 6 }) {
++                      Button(group.name + (this.shelfSettings.group === group.id ? ' ✓' : ''))
++                        .fontSize(12).fontColor('#315D53').backgroundColor('#F1F3ED').borderRadius(12)
++                        .layoutWeight(1).onClick((): void => { void this.chooseShelfGroup(group.id); });
++                      Button('改名').fontSize(10).fontColor('#60746A').backgroundColor('#E5ECE4')
++                        .borderRadius(10).onClick((): void => {
++                          this.renamingGroupId = group.id;
++                          this.groupNameDraft = group.name;
++                          this.confirmDeleteGroupId = '';
++                        });
++                      Button(this.confirmDeleteGroupId === group.id ? '确认删除' : '删除').fontSize(10)
++                        .fontColor('#8A6255').backgroundColor('#F1ECE4').borderRadius(10)
++                        .enabled(!this.groupBusy).onClick((): void => { void this.deleteShelfGroup(group); });
++                    }.width('100%');
++                  }
++                }
++              }, (group: ShelfGroup): string => group.id);
++            }.width('100%').layoutWeight(1);
++          }
++        }
++        Row({ space: 7 }) {
++          TextInput({ placeholder: this.renamingGroupId.length > 0 ? '输入新名称' : '新建分组名称', text: this.groupNameDraft })
++            .fontSize(13).backgroundColor('#F1F3ED').borderRadius(12).layoutWeight(1)
++            .enabled(!this.groupBusy && this.renamingGroupId.length === 0)
++            .onChange((value: string): void => { this.groupNameDraft = value.substring(0, 40); });
++          Button(this.groupBusy ? '处理中…' : '新建').fontSize(12).fontColor('#FFFFFF')
++            .backgroundColor('#315D53').borderRadius(13).enabled(!this.groupBusy && this.renamingGroupId.length === 0)
++            .onClick((): void => { void this.createShelfGroup(); });
++        }.width('100%');
++        Text(this.groupBookTarget === null ? '删除分组不会删除书籍，成员会回到未分组。' : '每本书只属于一个分组；移入新组会替换当前分组。')
++          .fontSize(11).fontColor('#87928A').width('100%');
++      }.padding(18).width('90%').height('78%').backgroundColor('#FFFEFA').borderRadius(22)
++        .shadow({ radius: 28, color: '#30000000', offsetY: 8 });
++    }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000')
++      .onClick((): void => {});
++  }
++
++  @Builder
+   private shelfPage() {
+     Column() {
+-      Row() {
++      Row({ space: 8 }) {
+         Column({ space: 4 }) {
+           Text($r('app.string.app_name')).fontSize(13).fontColor('#769086').fontWeight(FontWeight.Medium);
+           Text('我的书架').fontSize(29).fontWeight(FontWeight.Bold).fontColor('#273A32');
+         }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+-        Button('＋ 导入书籍').fontSize(14).fontWeight(FontWeight.Medium)
++        Button('分组').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(16)
++          .onClick((): void => { this.openGroupPanel(); });
++        Button('＋ 导入书籍').fontSize(13).fontWeight(FontWeight.Medium)
+           .fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(18)
+           .onClick((): void => { this.pickAndImport(); });
+       }.width('100%').padding({ left: 22, right: 22, top: 24, bottom: 16 });
+@@ -1129,8 +1939,6 @@
+         Text('·').fontSize(14).fontColor('#A0AAA2');
+         Text('仅保存在本机').fontSize(13).fontColor('#708077');
+         Blank();
+-        Button('设置').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14)
+-          .onClick((): void => { void this.openSettings(); });
+       }.width('100%').padding({ left: 24, right: 22, bottom: 16 });
+       Row({ space: 8 }) {
+         TextInput({ placeholder: '搜索书名或作者', text: this.shelfQuery })
+@@ -1152,7 +1960,22 @@
+           .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
+           .onClick((): void => { this.updateShelf(this.shelfSettings.sort, 'epub', this.shelfSettings.status); });
+         Text(this.shelfBooks.length.toString() + ' 本').fontSize(12).fontColor('#7A887F').layoutWeight(1).textAlign(TextAlign.End);
+-      }.width('100%').padding({ left: 22, right: 22, bottom: 10 });
++      }.width('100%').padding({ left: 22, right: 22, bottom: 8 });
++      Scroll() {
++        Row({ space: 7 }) {
++          Button(this.shelfSettings.group === 'all' ? '全部 ✓' : '全部').fontSize(11)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, 'all'); });
++          Button(this.shelfSettings.group === 'ungrouped' ? '未分组 ✓' : '未分组').fontSize(11)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, 'ungrouped'); });
++          ForEach(this.shelfGroups, (group: ShelfGroup) => {
++            Button(this.shelfSettings.group === group.id ? group.name + ' ✓' : group.name).fontSize(11)
++              .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++              .onClick((): void => { this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, this.shelfSettings.status, group.id); });
++          }, (group: ShelfGroup): string => group.id);
++        }.padding({ left: 22, right: 22, bottom: 8 });
++      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').height(40);
+       if (this.isLoading) {
+         Column({ space: 12 }) {
+           LoadingProgress().color('#315D53').width(38).height(38);
+@@ -1173,7 +1996,7 @@
+           Text('没有匹配的书籍').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#35473E');
+           Text('试试清空搜索词或切换格式、进度筛选。').fontSize(13).fontColor('#819087');
+           Button('清除筛选').fontSize(13).fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(16)
+-            .onClick((): void => { this.shelfQuery = ''; void this.updateShelf(this.shelfSettings.sort, 'all', 'all'); });
++            .onClick((): void => { this.shelfQuery = ''; void this.updateShelf(this.shelfSettings.sort, 'all', 'all', 'all'); });
+         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+       } else {
+         List({ space: 12 }) {
+@@ -1191,6 +2014,12 @@
+                     .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+                   Text(book.author.length > 0 ? book.author : book.chapterLabel || '本地书籍')
+                     .fontSize(12).fontColor('#839087').maxLines(1).width('100%');
++                  Row({ space: 6 }) {
++                    Text('分组 · ' + this.groupNameForBook(book.id)).fontSize(11).fontColor('#748579')
++                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
++                    Button('调整分组').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4')
++                      .borderRadius(11).height(28).onClick((): void => { this.openBookGroup(book); });
++                  }.width('100%');
+                   Row({ space: 8 }) {
+                     Progress({ value: book.progress * 100, total: 100, type: ProgressType.Linear })
+                       .color('#6C9380').backgroundColor('#E2E8DF').layoutWeight(1).height(4);
+@@ -1233,7 +2062,7 @@
+         Text(this.statusText).fontSize(13).fontColor('#728078').padding({ left: 22, right: 22, bottom: 12 });
+       }
+     }
+-    .width('100%').height('100%').backgroundColor(this.themeBackground());
++    .width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
+   }
+ 
+   @Builder
+@@ -1253,7 +2082,9 @@
+         Button('搜索').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
+           .borderRadius(15).onClick((): void => { this.setReaderPanel('search'); });
+         Button('书签').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
+-          .borderRadius(15).onClick((): void => { this.setReaderPanel('bookmarks'); });
++           .borderRadius(15).onClick((): void => { this.setReaderPanel('bookmarks'); });
++         Button('笔记').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
++           .borderRadius(15).onClick((): void => { void this.setReaderPanel('notes'); });
+       }.width('100%').padding({ left: 8, right: 12, top: 12, bottom: 8 });
+       Stack() {
+         Web({ src: this.readerInitialUrl, controller: this.webController })
+@@ -1310,6 +2141,10 @@
+           this.readerSettingsPanel();
+         } else if (this.panel === 'search') {
+           this.searchPanel();
++        } else if (this.panel === 'selection') {
++          this.selectionPanel();
++        } else if (this.panel === 'notes') {
++          this.notesPanel();
+         }
+       }.width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
+       Row({ space: 9 }) {
+@@ -1429,6 +2264,99 @@
+       .borderRadius(22).shadow({ radius: 28, color: '#30000000', offsetY: 8 });
+   }
+ 
++  @Builder
++  private selectionPanel() {
++    if (this.selectedReaderSelection !== null) {
++      Column({ space: 8 }) {
++        Row() {
++          Text(this.editingAnnotation === null ? '选中文本' : '编辑批注和想法').fontSize(16).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++          Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
++            .onClick((): void => { this.clearSelectionPanel(); });
++        }.width('100%');
++        Text(this.selectedReaderSelection.text).fontSize(13).fontColor('#4F6258').maxLines(4)
++          .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++        Row({ space: 7 }) {
++          Button(this.annotationKind === 'highlight' ? '高亮 ✓' : '高亮').fontSize(12)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.annotationKind = 'highlight'; });
++          Button(this.annotationKind === 'underline' ? '下划线 ✓' : '下划线').fontSize(12)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(12)
++            .onClick((): void => { this.annotationKind = 'underline'; });
++          Text('颜色').fontSize(12).fontColor('#738278');
++          ForEach(ANNOTATION_COLORS, (color: string) => {
++            Button('').width(24).height(24).borderRadius(12).backgroundColor(color)
++              .border({ width: this.annotationColor === color ? 3 : 1, color: '#315D53' })
++              .onClick((): void => { this.annotationColor = color; });
++          }, (color: string): string => color);
++        }.width('100%');
++        TextInput({ placeholder: '添加想法（可选）', text: this.annotationNote })
++          .fontSize(13).backgroundColor('#F2F3ED').borderRadius(12)
++          .onChange((value: string): void => { this.annotationNote = value.substring(0, 10000); });
++        Row({ space: 10 }) {
++          Button('取消').fontSize(12).fontColor('#52645A').backgroundColor('#E8ECE5').borderRadius(13)
++            .layoutWeight(1).onClick((): void => { this.clearSelectionPanel(); });
++          Button(this.notesImporting ? '保存中…' : '保存批注').fontSize(12).fontColor('#FFFFFF')
++            .backgroundColor('#315D53').borderRadius(13).layoutWeight(1)
++            .enabled(!this.notesImporting && !this.annotationsLoading && !this.annotationsInitializing)
++            .onClick((): void => { void this.saveCurrentSelection(); });
++        }.width('100%');
++      }.width('92%').padding(16).backgroundColor('#FFFEFA').borderRadius(20)
++        .shadow({ radius: 24, color: '#30000000', offsetY: 8 })
++        .position({ x: '4%', y: '56%' });
++    }
++  }
++
++  @Builder
++  private notesPanel() {
++    Column({ space: 9 }) {
++      Row() {
++        Text('笔记').fontSize(19).fontWeight(FontWeight.Bold).fontColor('#273A32').layoutWeight(1);
++        Button('导入').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(13)
++          .onClick((): void => { void this.importAnxNotes(); });
++        Button('导出').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(13)
++          .onClick((): void => { void this.exportAnxNotes(); });
++        Button('×').fontSize(22).fontColor('#52645A').backgroundColor('#00000000')
++          .onClick((): void => { this.panel = ''; });
++      }.width('100%');
++      Text(this.annotationsLoading || this.annotationsInitializing ? '正在载入批注…' : '仅交换 Anx Notes v1 笔记（五色），非完整备份。每文件最多 10 MB；未核验 MD5 时须确认书名和作者。')
++        .fontSize(11).fontColor('#87928A').width('100%');
++      if (this.annotations.length === 0) {
++        Column({ space: 8 }) {
++          Text('还没有笔记').fontSize(16).fontColor('#65776D');
++          Text('在正文中选择文字即可创建高亮或下划线。').fontSize(12).fontColor('#8A978F');
++        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++      } else {
++        List({ space: 6 }) {
++          ForEach(this.annotations, (annotation: ReaderAnnotation) => {
++            ListItem() {
++              Column({ space: 5 }) {
++                Row() {
++                  Text(annotation.kind === 'underline' ? '下划线' : '高亮').fontSize(11).fontColor(annotation.color)
++                    .layoutWeight(1);
++                  Text((annotation.progress * 100).toFixed(0) + '%').fontSize(11).fontColor('#8A978F');
++                }.width('100%');
++                Text(annotation.text).fontSize(13).fontColor('#34483E').maxLines(3)
++                  .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++                if (annotation.note.length > 0) {
++                  Text('想法：' + annotation.note).fontSize(12).fontColor('#718078').maxLines(2)
++                    .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
++                }
++                Row({ space: 8 }) {
++                  Button('跳转').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(10)
++                    .onClick((): void => { void this.jumpTo(annotation.location); });
++                  Button('编辑').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(10)
++                    .enabled(!this.notesImporting).onClick((): void => { this.editAnnotation(annotation); });
++                  Button('删除').fontSize(11).fontColor('#8A6255').backgroundColor('#F1ECE4').borderRadius(10)
++                    .enabled(!this.notesImporting).onClick((): void => { this.requestRemoveAnnotation(annotation); });
++                }.width('100%');
++              }.width('100%').padding(11).backgroundColor('#F6F5EF').borderRadius(14);
++            }
++          }, (annotation: ReaderAnnotation): string => annotation.id);
++        }.width('100%').layoutWeight(1);
++      }
++    }.width('92%').height('78%').position({ x: '4%', y: '10%' }).padding(16)
++      .backgroundColor('#FFFEFA').borderRadius(22).shadow({ radius: 28, color: '#30000000', offsetY: 8 });
++  }
+   @Builder
+   private bookmarkPanel() {
+     Column() {
+@@ -1590,6 +2518,6 @@
+       .padding(22).width('100%').alignItems(HorizontalAlign.Start).backgroundColor('#FFFEFA').borderRadius(20);
+       }.width('100%').layoutWeight(1).align(Alignment.Top);
+     }
+-    .width('100%').height('100%').padding({ left: 18, right: 18, bottom: 18 }).backgroundColor('#F6F4ED');
++    .width('100%').layoutWeight(1).padding({ left: 18, right: 18, bottom: 18 }).backgroundColor('#F6F4ED');
+   }
+ }
+--- frozen-20261210/entry/src/main/resources/rawfile/reader/index.html
++++ current/entry/src/main/resources/rawfile/reader/index.html
+@@ -11,6 +11,11 @@
+   <main id="reader" aria-label="书籍正文"></main>
+   <div id="status" role="status">正在准备阅读…</div>
+   <dialog id="note"><div id="note-content"></div><button id="note-close" type="button">返回正文</button></dialog>
++  <dialog id="image-preview" aria-label="图片预览">
++    <div id="image-toolbar"><span id="image-title">图片预览</span><button id="image-zoom-out" type="button" aria-label="缩小图片">−</button><button id="image-zoom-reset" type="button">适应</button><button id="image-zoom-in" type="button" aria-label="放大图片">＋</button><button id="image-close" type="button">关闭</button></div>
++    <div id="image-viewport"><img id="preview-image" alt="书中图片"/></div>
++    <div id="image-status" role="status"></div>
++  </dialog>
+   <script src="bootstrap.js"></script>
+   <script type="module" src="reader.js"></script>
+ </body>
+--- frozen-20261210/entry/src/main/resources/rawfile/reader/reader.css
++++ current/entry/src/main/resources/rawfile/reader/reader.css
+@@ -8,3 +8,10 @@
+ dialog::backdrop { background: #0006; }
+ #note-content { overflow-wrap: anywhere; white-space: pre-wrap; }
+ #note-close { display: block; margin: 20px auto 0; padding: 10px 24px; border: 0; border-radius: 20px; background: #315f4b; color: white; font-size: 15px; }
++#image-preview { width: 94vw; max-width: 1100px; height: 90vh; max-height: 90vh; padding: 12px; overflow: hidden; }
++#image-toolbar { display: flex; align-items: center; gap: 6px; height: 42px; margin-bottom: 8px; }
++#image-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
++#image-toolbar button { border: 0; border-radius: 12px; background: #e5ece4; color: #315d53; min-width: 36px; min-height: 36px; padding: 6px 10px; font-size: 14px; }
++#image-viewport { display: block; overflow: auto; width: 100%; height: calc(100% - 80px); overscroll-behavior: contain; background: #0001; border-radius: 10px; }
++#preview-image { display: block; margin: auto; max-width: none; max-height: none; object-fit: contain; }
++#image-status { margin-top: 6px; font-size: 12px; line-height: 20px; text-align: center; }
+--- frozen-20261210/entry/src/main/resources/rawfile/reader/reader.js
++++ current/entry/src/main/resources/rawfile/reader/reader.js
+@@ -5,6 +5,7 @@
+ import { makeTextBook, textSourceOf, textRange } from './text-book.js';
+ import { restrictPublication, sanitizeDocument } from './security.js';
+ import { searchDocument, searchTextBoundary } from './search.js';
++import { Overlayer } from './vendor/foliate/overlayer.js';
+ 
+ // API 12 devices may ship an older ArkWeb than the SDK compiler version.
+ if (!Object.groupBy) Object.groupBy = (items, key) => {
+@@ -26,6 +27,70 @@
+ const note = document.getElementById('note');
+ const noteContent = document.getElementById('note-content');
+ document.getElementById('note-close').addEventListener('click', () => note.close());
++const imagePreview = document.getElementById('image-preview');
++const previewImage = document.getElementById('preview-image');
++const imageViewport = document.getElementById('image-viewport');
++const imageStatus = document.getElementById('image-status');
++let imageScale = 1;
++let previewURL = '';
++let previewOwner = null;
++function sizeImagePreview() {
++  if (!imagePreview.open || !previewImage.naturalWidth || !previewImage.naturalHeight) return;
++  const fit = Math.min(1, imageViewport.clientWidth / previewImage.naturalWidth,
++    imageViewport.clientHeight / previewImage.naturalHeight);
++  previewImage.style.width = `${Math.max(1, previewImage.naturalWidth * fit * imageScale)}px`;
++  previewImage.style.height = `${Math.max(1, previewImage.naturalHeight * fit * imageScale)}px`;
++  imageStatus.textContent = imageScale === 1 ? '适应窗口 · 可放大后滑动查看' : `放大 ${Math.round(imageScale * 100)}% · 滑动查看`;
++}
++function releaseImagePreview() {
++  previewImage.removeAttribute('src');
++  if (previewURL) URL.revokeObjectURL(previewURL);
++  previewURL = '';
++  imageScale = 1;
++  if (previewOwner) {
++    const owner = previewOwner;
++    previewOwner = null;
++    emit('imagePreview', { bookId: owner.bookId, sessionId: owner.sessionId, open: false });
++  }
++}
++function closeImagePreview() {
++  imagePreview.close();
++  releaseImagePreview();
++}
++const zoomImage = amount => { imageScale = Math.max(1, Math.min(4, imageScale + amount)); sizeImagePreview(); };
++document.getElementById('image-close').addEventListener('click', closeImagePreview);
++document.getElementById('image-zoom-in').addEventListener('click', () => zoomImage(.5));
++document.getElementById('image-zoom-out').addEventListener('click', () => zoomImage(-.5));
++document.getElementById('image-zoom-reset').addEventListener('click', () => { imageScale = 1; sizeImagePreview(); });
++imagePreview.addEventListener('close', () => { if (!imagePreview.open) releaseImagePreview(); });
++previewImage.addEventListener('load', sizeImagePreview);
++previewImage.addEventListener('error', () => { if (imagePreview.open) imageStatus.textContent = '这张图片暂时无法解码，请返回正文'; });
++addEventListener('resize', sizeImagePreview);
++function openImagePreview(element) {
++  if (!element) return false;
++  const tag = element.localName?.toLowerCase();
++  let src = '';
++  if (tag === 'img') {
++    if (!element.complete || !element.naturalWidth) return false;
++    src = element.currentSrc || element.getAttribute('src') || '';
++    if (!src.startsWith('blob:' + location.origin + '/') && !/^data:image\/(?:png|jpeg|gif|webp|avif)[;,]/i.test(src)) return false;
++  } else if (tag === 'svg') {
++    const doc = element.ownerDocument.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
++    doc.replaceChild(doc.importNode(element, true), doc.documentElement);
++    const text = new XMLSerializer().serializeToString(sanitizeDocument(doc));
++    src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
++  } else return false;
++  closeImagePreview();
++  if (tag === 'svg') previewURL = src;
++  previewImage.alt = (element.getAttribute('alt') || element.getAttribute('aria-label') || '书中图片').slice(0, 200);
++  imageStatus.textContent = '正在载入图片…';
++  previewImage.src = src;
++  imagePreview.showModal();
++  previewOwner = current;
++  if (previewOwner) emit('imagePreview', { open: true });
++  sizeImagePreview();
++  return true;
++}
+ // Keep a private bound method. The publication cannot script its sandbox and
+ // never receives this reference, application file paths, or a storage API.
+ let nativePost = null;
+@@ -52,6 +117,16 @@
+ let readyView = null;
+ let activeSearch = null;
+ let chapterSearch = null;
++let selectionTimer = null;
++let selectionOwner = null;
++let selectionSignature = null;
++let selectionNumber = 0;
++let annotations = new Map();
++let annotationBatch = null;
++let annotationsReady = false;
++const ANNOTATION_COLORS = new Set(['#66CCFF', '#FF0000', '#00FF00', '#EB3BFF', '#FFD700']);
++const MAX_ANNOTATIONS = 10000;
++const MAX_ANNOTATION_TEXT = 20000;
+ const SEARCH_LIMIT = 200;
+ const SEARCH_BATCH = 20;
+ const SEARCH_CHARACTERS = 50 * 1024 * 1024;
+@@ -135,6 +210,173 @@
+     excerpt: (detail.range?.toString?.() || '').replace(/\s+/g, ' ').slice(0, 120) };
+   emit('relocate', last);
+ }
++function emitEmptySelection(force = false, owner = current) {
++  if (!owner || current !== owner) return;
++  if (!force && selectionSignature === '') return;
++  selectionSignature = '';
++  emit('selection', { selectionId: '', location: '', text: '', chapter: '', progress: 0,
++    bounds: { left: 0, top: 0, right: 0, bottom: 0 } });
++}
++function clearSelectionTracking(notify = false) {
++  if (selectionTimer !== null) clearTimeout(selectionTimer);
++  selectionTimer = null;
++  selectionOwner = null;
++  if (notify) emitEmptySelection(false);
++  else selectionSignature = null;
++}
++function normalizedSelectionBounds(range, doc) {
++  const rect = range.getBoundingClientRect?.();
++  const viewport = doc.defaultView;
++  const width = Number(viewport?.innerWidth || doc.documentElement?.clientWidth || 0);
++  const height = Number(viewport?.innerHeight || doc.documentElement?.clientHeight || 0);
++  if (!rect || width <= 0 || height <= 0) return { left: 0, top: 0, right: 0, bottom: 0 };
++  const clamp = value => Math.max(0, Math.min(1, value));
++  return {
++    left: clamp(rect.left / width), top: clamp(rect.top / height),
++    right: clamp(rect.right / width), bottom: clamp(rect.bottom / height)
++  };
++}
++function selectionDetails(owner, fallbackDoc, fallbackIndex) {
++  if (current !== owner || !view || !book || readyView !== view) return null;
++  const contents = view.renderer?.getContents?.() || [];
++  const candidates = contents.length ? contents : [{ doc: fallbackDoc, index: fallbackIndex }];
++  for (const content of candidates) {
++    const doc = content.doc;
++    const index = content.index;
++    if (!doc || !Number.isInteger(index)) continue;
++    const selected = doc.getSelection?.();
++    if (!selected || selected.isCollapsed || selected.rangeCount < 1) continue;
++    const range = selected.getRangeAt(0);
++    if (range.collapsed || range.startContainer?.ownerDocument !== doc || range.endContainer?.ownerDocument !== doc) continue;
++    const text = range.toString();
++    if (!text.trim() || text.length > MAX_ANNOTATION_TEXT) return { tooLarge: text.length > MAX_ANNOTATION_TEXT };
++    const location = view.getCFI(index, range);
++    if (typeof location !== 'string' || !location.startsWith('epubcfi(') || location.length > 16384) return null;
++    const progress = index === last?.index && Number.isFinite(last.fraction) ? last.fraction :
++      (view.getSectionFractions?.()[index] ?? 0);
++    const chapter = String(view.getProgressOf?.(index, range)?.tocItem?.label || book.sections[index]?.id || owner.title || '');
++    return { location, text, chapter: chapter.slice(0, 512), progress: Math.max(0, Math.min(1, progress)),
++      bounds: normalizedSelectionBounds(range, doc) };
++  }
++  return null;
++}
++function scheduleSelection(owner, doc, index) {
++  if (current !== owner || !doc) return;
++  selectionOwner = owner;
++  if (selectionTimer !== null) clearTimeout(selectionTimer);
++  selectionTimer = setTimeout(() => {
++    selectionTimer = null;
++    if (selectionOwner !== owner || current !== owner || !view) return;
++    const details = selectionDetails(owner, doc, index);
++    if (!details || details.tooLarge) {
++      emitEmptySelection(false, owner);
++      return;
++    }
++    const signature = details.location + '\\u0000' + details.text;
++    if (signature === selectionSignature) return;
++    selectionSignature = signature;
++    emit('selection', { selectionId: 'sel-' + owner.sessionId + '-' + (++selectionNumber), ...details });
++  }, 100);
++}
++function normalizeAnnotation(value) {
++  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
++  const { id, bookId, location, text, chapter, kind, color, note, createdAt, updatedAt, progress } = value;
++  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || typeof bookId !== 'string' || !bookId ||
++      typeof location !== 'string' || !location.startsWith('epubcfi(') || !location.endsWith(')') || location.length > 16384 ||
++      typeof text !== 'string' || !text.trim() || text.length > MAX_ANNOTATION_TEXT ||
++      typeof chapter !== 'string' || chapter.length > 512 || !['highlight', 'underline'].includes(kind) ||
++      typeof color !== 'string' || !ANNOTATION_COLORS.has(color.toUpperCase()) ||
++      typeof note !== 'string' || note.length > 10000 ||
++      !Number.isSafeInteger(createdAt) || createdAt < 0 || !Number.isSafeInteger(updatedAt) || updatedAt < 0 ||
++      !Number.isFinite(progress) || progress < 0 || progress > 1) return null;
++  if (!current || bookId !== current.bookId) return null;
++  return { id, bookId, location, text, chapter, kind, color: color.toUpperCase(), note,
++    createdAt, updatedAt, progress };
++}
++function annotationDrawOptions(annotation, doc) {
++  const hex = annotation.color.slice(1);
++  const red = parseInt(hex.slice(0, 2), 16);
++  const green = parseInt(hex.slice(2, 4), 16);
++  const blue = parseInt(hex.slice(4, 6), 16);
++  const writingMode = doc.defaultView?.getComputedStyle?.(doc.documentElement)?.writingMode || 'horizontal-tb';
++  return annotation.kind === 'highlight' ? {
++    color: `rgba(${red},${green},${blue},1)`, writingMode
++  } : { color: annotation.color, width: 2, writingMode };
++}
++function drawAnnotationOnContent(annotation, content, owner = current) {
++  if (current !== owner || !view || !content?.overlayer || !content.doc) return false;
++  try {
++    const resolved = view.resolveNavigation(annotation.location);
++    if (!resolved || resolved.index !== content.index || typeof resolved.anchor !== 'function') return false;
++    const range = resolved.anchor(content.doc);
++    if (!range || range.collapsed || typeof range.getClientRects !== 'function') return false;
++    const normalizeText = text => text.replace(/\s+/gu, ' ').trim();
++    if (normalizeText(range.toString()) !== normalizeText(annotation.text)) return false;
++    if (annotation.kind === 'highlight') content.overlayer.element.style.setProperty('--overlayer-highlight-opacity', String(88 / 255));
++    content.overlayer.add(annotation.id, range,
++      annotation.kind === 'highlight' ? Overlayer.highlight : Overlayer.underline,
++      annotationDrawOptions(annotation, content.doc));
++    return true;
++  } catch {
++    // An imported CFI may no longer resolve, or its document may be detached.
++    // Keep other annotations and reading usable; retry this one on a new overlay.
++    try { content.overlayer.remove(annotation.id); } catch {}
++    return false;
++  }
++}
++function removeAnnotationOverlay(annotationId, owner = current) {
++  if (current !== owner || !view) return;
++  for (const content of view.renderer?.getContents?.() || []) content.overlayer?.remove(annotationId);
++}
++function renderAnnotations(owner = current) {
++  if (!annotationsReady || current !== owner || !view) return;
++  for (const content of view.renderer?.getContents?.() || []) {
++    for (const annotation of annotations.values()) {
++      if (annotation.bookId === owner.bookId) drawAnnotationOnContent(annotation, content, owner);
++    }
++  }
++}
++function acceptAnnotationBatch(message, owner) {
++  if (!Array.isArray(message.items) || message.items.length > 100 || typeof message.reset !== 'boolean' || typeof message.final !== 'boolean') return 'invalid';
++  const staged = message.reset ? new Map() : annotationBatch?.owner === owner ? new Map(annotationBatch.items) : new Map(annotations);
++  let stagedCount = staged.size;
++  for (const raw of message.items) {
++    const annotation = normalizeAnnotation(raw);
++    if (!annotation) return 'invalid';
++    if (!staged.has(annotation.id)) stagedCount++;
++    if (stagedCount > MAX_ANNOTATIONS) return 'invalid';
++    staged.set(annotation.id, annotation);
++  }
++  annotationBatch = { owner, count: stagedCount, items: staged };
++  if (message.final) {
++    const previous = annotations;
++    annotations = staged;
++    annotationsReady = true;
++    annotationBatch = null;
++    for (const content of view.renderer?.getContents?.() || []) {
++      for (const annotation of previous.values()) {
++        try { content.overlayer?.remove(annotation.id); } catch {}
++      }
++    }
++    renderAnnotations(owner);
++  }
++  return 'accepted';
++}
++function setAnnotation(raw) {
++  const annotation = normalizeAnnotation(raw);
++  if (!annotation) return 'invalid';
++  annotations.set(annotation.id, annotation);
++  annotationsReady = true;
++  removeAnnotationOverlay(annotation.id);
++  for (const content of view.renderer?.getContents?.() || []) drawAnnotationOnContent(annotation, content);
++  return 'accepted';
++}
++function removeAnnotation(id) {
++  if (typeof id !== 'string' || !id || id.length > 128) return 'invalid';
++  annotations.delete(id);
++  removeAnnotationOverlay(id);
++  return 'accepted';
++}
+ async function tryFootnote(event) {
+   const { a, href } = event.detail;
+   const types = a.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || a.getAttribute('epub:type') || '';
+@@ -165,15 +407,47 @@
+     if (!active()) { event.preventDefault(); return; }
+     tryFootnote(event).catch(error => { if (active()) report(error, 'FOOTNOTE_FAILED', true); });
+   });
+-  view.addEventListener('load', ({ detail: { doc } }) => {
++  view.addEventListener('create-overlay', event => {
+     if (!active()) return;
++    const index = event.detail?.index;
++    queueMicrotask(() => {
++      if (active() && Number.isInteger(index)) {
++        const content = sourceView.renderer.getContents().find(item => item.index === index);
++        if (content && annotationsReady) {
++          for (const annotation of annotations.values()) {
++            if (annotation.bookId === owner.bookId) drawAnnotationOnContent(annotation, content, owner);
++          }
++        }
++      }
++    });
++  });
++  view.addEventListener('show-annotation', event => {
++    if (!active()) return;
++    const annotationId = event.detail?.value;
++    const annotation = typeof annotationId === 'string' ? annotations.get(annotationId) : null;
++    if (annotation?.bookId === owner.bookId) emit('annotationTapped', { annotationId });
++  });
++  view.addEventListener('load', ({ detail: { doc, index } }) => {
++    if (!active()) return;
++    // Selection APIs live in the publication document; never inspect or mutate
++    // publication markup, and serialize only its exact range CFI and text.
++    doc.addEventListener('selectionchange', () => scheduleSelection(owner, doc, index));
++    scheduleSelection(owner, doc, index);
++    // The host owns this handler; the sandboxed publication cannot script it.
++    doc.addEventListener('click', event => {
++      if (!active() || doc.getSelection()?.toString()) return;
++      const image = event.target.closest?.('img, svg');
++      if (!openImagePreview(image)) return;
++      event.preventDefault();
++      event.stopImmediatePropagation();
++    }, true);
+     // Parent listeners still work in Chromium even without allow-scripts.
+     let start;
+     doc.addEventListener('pointerdown', event => start = { x: event.clientX, y: event.clientY, time: performance.now() });
+     doc.addEventListener('pointerup', event => {
+       if (!active()) return;
+       if (!start || performance.now() - start.time > 400 || Math.abs(start.x - event.clientX) + Math.abs(start.y - event.clientY) > 16) return;
+-      if (event.target.closest('a') || doc.getSelection()?.toString()) return;
++      if (event.target.closest('a, img, svg') || doc.getSelection()?.toString()) return;
+       emit('tapped');
+     });
+     doc.addEventListener('keydown', event => {
+@@ -308,7 +582,12 @@
+ }
+ function clearCurrent() {
+   cancelSearch();
++  clearSelectionTracking(true);
++  try { view?.deselect(); } catch {}
+   readyView = null;
++  annotationBatch = null;
++  annotations = new Map();
++  annotationsReady = false;
+   generation += 1;
+   for (const confirm of Array.from(pendingSnapshots)) confirm(null);
+   for (const request of pendingChapters.values()) { clearTimeout(request.timeout); request.reject(new Error('阅读已关闭')); }
+@@ -321,6 +600,7 @@
+   // must not depend on that abandoned promise completing.
+   queue = Promise.resolve();
+   note.close();
++  closeImagePreview();
+ }
+ const requestChapter = (index, owner = current) => new Promise((resolve, reject) => {
+   if (current !== owner) { reject(new Error('阅读已关闭')); return; }
+@@ -423,6 +703,9 @@
+     }
+     if (message.type === 'snapshot') return snapshot(message);
+     if (message.type !== 'begin' && (current ? !matchesSession(message) : message.sessionId !== undefined)) return 'stale';
++    // Native back handling must close the modal immediately, even while the
++    // navigation queue is awaiting a chapter or renderer operation.
++    if (message.type === 'closeImagePreview') { closeImagePreview(); return 'accepted'; }
+     if (message.type === 'search') return startSearch(message);
+     if (message.type === 'searchCancel') {
+       if (typeof message.requestId !== 'string' || !message.requestId || message.requestId.length > 128) return 'invalid';
+@@ -475,6 +758,16 @@
+       clearCurrent(); current = null; showStatus(); return 'accepted';
+     }
+     if (!view || !book) return 'not-open';
++    if (['clearSelection', 'annotations', 'annotationSet', 'annotationRemove'].includes(message.type) && readyView !== view) return 'not-open';
++    if (message.type === 'clearSelection') {
++      clearSelectionTracking(false);
++      view.deselect();
++      emitEmptySelection(true);
++      return 'accepted';
++    }
++    if (message.type === 'annotations') return acceptAnnotationBatch(message, current);
++    if (message.type === 'annotationSet') return setAnnotation(message.annotation);
++    if (message.type === 'annotationRemove') return removeAnnotation(message.annotationId);
+     if (message.type === 'next') enqueue(() => view.next());
+     else if (message.type === 'prev') enqueue(() => view.prev());
+     else if (message.type === 'fraction') {
+--- frozen-20261210/entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js
++++ current/entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js
+@@ -794,12 +794,28 @@
+         const tryLoadBlob = Promise.resolve().then(() => this.loadBlob(href))
+         return this.createURL(href, tryLoadBlob, mediaType, parent)
+     }
+-    async loadHref(href, base, parents = []) {
+-        if (isExternal(href)) return href
+-        const path = resolveURL(href, base)
++    async loadHref(href, base, parents = [], embedRaster = false) {
++        if (!href || isExternal(href) || href.startsWith('#')) return href
++        const hrefPath = href.split(/[?#]/, 1)[0]
++        const path = resolveURL(hrefPath, base)
+         const item = this.manifest.find(item => item.href === path)
+         if (!item) return href
+-        return this.loadItem(item, parents.concat(base))
++        let url
++        if (embedRaster && /^image\/(?:png|jpeg|gif|webp|avif)$/i.test(item.mediaType)) {
++            // SVG-as-image cannot fetch nested Blob URLs in Chromium/ArkWeb.
++            // Embed only manifest raster bytes, preserving the image MIME type;
++            // SVG markup and external URLs still pass through the normal loader.
++            const blob = await this.loadBlob(item.href)
++            if (!blob) return ''
++            url = await new Promise((resolve, reject) => {
++                const reader = new FileReader()
++                reader.onload = () => resolve(reader.result)
++                reader.onerror = () => reject(reader.error)
++                reader.readAsDataURL(new Blob([blob], { type: item.mediaType }))
++            })
++        } else url = await this.loadItem(item, parents.concat(base))
++        const fragment = href.includes('#') ? href.slice(href.indexOf('#')) : ''
++        return url && fragment ? url + fragment : url
+     }
+     async loadReplaced(item, parents = []) {
+         const { href, mediaType } = item
+@@ -841,15 +857,25 @@
+                 }
+             }
+             // replace hrefs (excluding anchors)
++            const isSVGImage = el => el.namespaceURI === 'http://www.w3.org/2000/svg'
++                && el.localName === 'image'
+             const replace = async (el, attr) => el.setAttribute(attr,
+-                await this.loadHref(el.getAttribute(attr), href, parents))
++                await this.loadHref(el.getAttribute(attr), href, parents, isSVGImage(el)))
+             for (const el of doc.querySelectorAll('link[href]')) await replace(el, 'href')
+             for (const el of doc.querySelectorAll('[src]')) await replace(el, 'src')
+             for (const el of doc.querySelectorAll('[poster]')) await replace(el, 'poster')
+             for (const el of doc.querySelectorAll('object[data]')) await replace(el, 'data')
+-            for (const el of doc.querySelectorAll('[*|href]:not([href])'))
+-                el.setAttributeNS(NS.XLINK, 'href', await this.loadHref(
+-                    el.getAttributeNS(NS.XLINK, 'href'), href, parents))
++            // Replace resource hrefs but leave anchors to the view's link handler.
++            for (const el of doc.querySelectorAll('[href]:not(a[href])')) {
++                const value = el.getAttribute('href')
++                if (value && !value.startsWith('#')) await replace(el, 'href')
++            }
++            for (const el of doc.querySelectorAll('[*|href]')) {
++                const value = el.getAttributeNS(NS.XLINK, 'href')
++                if (value && !value.startsWith('#')) {
++                    el.setAttributeNS(NS.XLINK, 'href', await this.loadHref(value, href, parents, isSVGImage(el)))
++                }
++            }
+             for (const el of doc.querySelectorAll('[srcset]'))
+                 el.setAttribute('srcset', await replaceSeries(el.getAttribute('srcset'),
+                     /(\s*)(.+?)\s*((?:\s[\d.]+[wx])+\s*(?:,|$)|,\s+|$)/g,
+--- frozen-20261210/entry/src/main/resources/rawfile/reader/vendor/provenance.json
++++ current/entry/src/main/resources/rawfile/reader/vendor/provenance.json
+@@ -13,7 +13,7 @@
+                                       "path":  "foliate/epub.js",
+                                       "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epub.js",
+                                       "sourceSha256":  "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298",
+-                                      "sha256":  "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
++                                      "sha256":  "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+                                   },
+                                   {
+                                       "path":  "foliate/epubcfi.js",
+@@ -80,6 +80,8 @@
+     "patches":  [
+                     "paginator/fixed-layout iframe sandbox drops allow-scripts (Chromium/ArkWeb target)",
+                     "paginator lifecycle guards cancel pending iframe loads and ignore stale or destroyed ResizeObserver, font and RAF callbacks",
+-                     "epub.js shares XHTML-to-HTML fallback between renderer and search; createSearchDocument bounds section bytes and structure before DOM parsing"
++                     "epub.js shares XHTML-to-HTML fallback between renderer and search; createSearchDocument bounds section bytes and structure before DOM parsing",
++                      "epub.js resolves manifest resource paths without query/fragment while retaining image fragments; rewrites SVG2 href resources without changing publication anchors",
++                      "epub.js embeds manifest PNG/JPEG/GIF/WebP/AVIF bytes as typed data URLs for SVG image href and xlink:href; SVG-as-image and inline SVG preview no longer paint broken-image icons for nested Blob resources"
+                 ]
+ }

@@ -59,6 +59,7 @@ interface Settings {
 { type: 'fraction', sessionId: string, fraction: number } // 0..1
 { type: 'snapshot', bookId: string, sessionId: string, requestId: string }
 // snapshot 同步返回最近位置 JSON（可为null）；requestId触发排在导航之后的异步确认。
+{ type: 'closeImagePreview', bookId: string, sessionId: string } // 同步关闭点图预览，保留正文与CFI
 { type: 'close', sessionId: string } // 重发relocate并释放book/URL/待发请求
 ```
 
@@ -83,6 +84,7 @@ interface Settings {
 { type:'tapped', bookId, sessionId } // 短按正文，原生可切换工具栏
 { type:'externalBlocked', bookId, sessionId }
 { type:'footnote', bookId, sessionId, text:string } // 已展示安全文字脚注弹层
+{ type:'imagePreview', bookId, sessionId, open:boolean } // 点图预览开闭；旧书/旧会话事件忽略
 ```
 
 带 requestId 的 snapshot 只确认一次，等先前导航完成后再取位置。无书、过期会话或排队期间已关闭仍发送匹配 requestId/bookId/sessionId 的确认，此时 `location:''`、`index:-1`，其余位置字段为空/0；原生应保留已知有效位置。close 立即确认被取消的 snapshot，避免等待旧渲染卡住。
@@ -90,6 +92,18 @@ interface Settings {
 目录上限20,000项、层级64，标题至多512字符、href至多8192字符。`opened` 不携带完整目录，`toc` 每批至多32项，批间让出事件循环并校验session；原生完成连续重组后每页显示100项，避免超过1Mi字符桥消息上限和一次创建数万行。
 
 书签保存当前 relocate.location、label、excerpt、fraction；点击书签 `go` 回传原CFI。关闭前发送带 requestId 的 snapshot，等待对应异步确认后 flush RDB 再 close；原生可设置约8秒上限并落库已知位置、提示未获最新确认。同步 snapshot 返回仅供兼容即时查询，不能替代异步确认。应用重新打开传 location，无需保存页码（页码会随字号变化）。目录层级 flatten 为 level，若书无nav则以spine fallback。
+
+## 精确选文与批注
+
+固定产品基线为[Anx v1.15.0-beta.3](https://github.com/Anxcye/anx-reader/tree/ba108a33dc54b276f1e1689ca7a92260d6d4b394)；顶部alpha版本条目保留为初始桥接研究来源。批注由现有foliate Overlayer绘制，新增协议没有改写出版物文本或给出版物脚本权限。
+
+Web在真实document selectionchange后发送`selection {bookId,sessionId,selectionId,location,text,chapter,progress,bounds}`；bounds为正文iframe内0–1坐标，不能当作ArkUI页面绝对坐标。空selectionId表示Web Range已清除；原生编辑器取得焦点时保留已捕获草稿，避免焦点清Range造成数据丢失。`annotationTapped {bookId,sessionId,annotationId}`只在实际存在的批注命中后发送。
+
+原生到Web的命令均带bookId/sessionId：`annotations {items,reset,final}`每批至多100条，首次reset、末次final，空集合也发送一次reset/final。所有记录先在暂存集合验证，final才替换可见集合；无效项不能半途清空或替换已显示集合。增改使用`annotationSet {annotation}`，删除使用`annotationRemove {annotationId}`，清除Web Range使用`clearSelection`。这些命令在本次opened前返回not-open。
+
+记录是[ReaderAnnotation](<../entry/src/main/ets/model/AnnotationModels.ets>)；支持highlight/underline及固定五色。高亮呈现透明度88/255，下划线宽2。CFI必须属于当前章节，解析出的文本归一空白后与原选文一致才绘制；失效或畸形CFI独立跳过，保留其它笔记。翻章或字体排版重建overlayer时重新绘制当前章；开始、重试和关闭清理选区定时器、分批状态与旧批注集合。
+
+[本批真实Edge证据](<../tests/annotation-browser-fixed-20261211/verification-receipt.json>)为40/40；[原生/数据回归](<../tests/annotation-final-20261211/host-runs.json>)验证分批恢复与跨会话状态；[最终归档](<../tests/annotation-final-20261211/final-verification.json>)重新绑定浏览器所用资源与已构建HAP。设备拖柄、键盘避让、ArkWeb焦点和Anx原生样本往返尚未验收。后文2026-12-10结果是历史批次，当前结论以本段和[完整验证记录](<verification.md>)为准。
 
 ## 正文搜索
 
@@ -104,6 +118,7 @@ interface Settings {
 ## EPUB 处理及安全边界
 
 - 真实 ZIP/container/OPF/spine/nav/NCX 解析；资源 URL 由 foliate 转成本地 blob，图片、CSS 和内嵌字体可用；支持 IDPF/Adobe 字体混淆（取决于ArkWeb WebCrypto）但拒绝其他DRM算法。
+- 包内资源匹配前分离查询串 / 片段并解析编码路径，加载后保留片段；同时重写 SVG2 `href` 与 `xlink:href`。SVG 用作图片时的嵌套 PNG / JPEG 等位图按清单 MIME 内嵌为 data URL，避免嵌套 Blob 导致缺图。点图打开本地预览，可放大 / 缩小 / 适应；`closeImagePreview` 同步释放预览 URL 并发送一次关闭事件，不退出书籍。复杂 SVG CSS、嵌套 SVG 和所有格式解码仍需扩大样本。
 - ZIP 文件最大100MiB，单资源最大32MiB，总展开最大512MiB，最多10,000资源；拒绝重复文件名、目录穿越、反斜杠路径和未知压缩算法。一次保存压缩字节，按章节资源解码；大 EPUB 仍占用 Web 内存，不能宣称常量内存。
 - 书籍 iframe `sandbox=allow-same-origin`，没有 allow-scripts、弹窗、表单和导航权限。父容器需要访问其DOM实现排版；禁书籍脚本是保护桥的关键边界。资源进入 Blob 前清理 script、事件属性、iframe/object/embed、表单、meta-refresh、恶意scheme和远程src，注入 `script-src 'none'; connect-src 'none'` 等出版物 CSP。脚注只使用textContent输出。
 - 顶层 CSP 禁联网，frame仅blob。原生必须**不申请 INTERNET 权限**、禁Web外部导航/弹窗、拦截非reader应用资源和外部请求。应用桥只能包含postMessage，切勿把任意文件读取/执行方法暴露给Web。
@@ -117,7 +132,7 @@ interface Settings {
 
 - [ZIP 回归](<../tests/engine-zip.mjs>)9/9 通过，覆盖 deflate XML、图片二进制、长文本、缺失资源、非 ZIP、缺少 container、路径穿越、截断和声明资源过大。
 - [命令回归](<../tests/engine-commands.mjs>)整套 PASS、退出码 0；没有单独输出用例总数。覆盖晚桥、文档 session、关闭 / 替换、导航后 snapshot、安全 CSS、分页器生命周期，以及 SEARCH_BUDGET 后继续命中两章、连续 offset 和唯一终态、全书字符预算结束。
-- [Edge 结果](<../tests/engine-output/results.json>)27/27 通过、退出码 0，Edge 158.0.4370.61，UTC `2026-12-10T05:52:41.235Z`。包含跨节点 / 块边界 / Unicode / 字面量搜索、未访问的无命名空间或畸形 XHTML、超限首章后继续命中后章并用 Range 精确核对 CFI；保留模块故障、晚桥、图片字体、脚注、设置、目录和恢复回归。正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0；预期启动失败与 CSP 阻止恶意处理器单列。
-- 页面、TXT / 存储、阅读统计、本地资源和 bootstrap 的最新联合结果、构建和包核验见[完整验证记录](<verification.md>)。执行时间、退出码和未修改引擎源码证明见[执行摘要](<../tests/engine-output/execution-summary.json>)、[回归复核](<../tests/engine-output/regression-review.json>)和[源码完整性](<../tests/engine-output/run-integrity.json>)。
+- [Edge 结果](<../tests/engine-output/results.json>)31/31 通过、退出码 0，Edge 158.0.4370.61，UTC `2026-12-10T15:31:03.810Z`。覆盖跨节点 / 块边界 / Unicode / 字面量搜索、未访问的无命名空间或畸形 XHTML、超限首章后继续命中后章并用 Range 精确核对 CFI；保留模块故障、晚桥、字体、脚注、设置、目录和恢复回归。新增 PNG / JPEG / SVG 编码路径、查询串 / 片段、SVG2 / xlink 嵌套位图的准确 RGBA 对照，以及点图预览与原生关闭的会话隔离。正常流程未捕获异常 0、外部 HTTP 请求 0、拦截错误 0；预期启动失败与 CSP 阻止恶意处理器单列。
+- 本轮浏览器[回执](<../tests/engine-output/browser-regression-receipt.json>)是已收回作业结果的显式记录，不是原始 stdout；结果与诊断各有 SHA-256。宿主、统计、命令和 ZIP 的命令、退出码、日志哈希及执行前后源码哈希见[执行证明](<../tests/engine-output/host-runs.json>)。构建与设备边界见[完整验证记录](<verification.md>)。
 
 设备虚拟HTTPS本地响应、无INTERNET权限、桥注入、Blob CSP/字体解混淆、手势、关闭落库及进程结束后恢复仍需真机验证。固定排版、复杂字体/排版与大EPUB内存压力也需设备覆盖。

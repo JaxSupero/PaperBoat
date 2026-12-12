@@ -1,0 +1,80 @@
+{
+  "verifiedAt": "2026-12-12T00:04:56.784Z",
+  "objectiveComplete": false,
+  "suites": [
+    {
+      "name": "host",
+      "exitCode": 0,
+      "tests": 240,
+      "passed": 240
+    },
+    {
+      "name": "statistics",
+      "exitCode": 0,
+      "tests": 14,
+      "passed": 14
+    },
+    {
+      "name": "commands",
+      "exitCode": 0
+    },
+    {
+      "name": "zip",
+      "exitCode": 0
+    }
+  ],
+  "regressionSourceHashesChecked": 63,
+  "build": {
+    "exitCode": 0,
+    "inputCount": 61,
+    "path": "F:\\DSH\\.paperboat-build\\paperboat-TvUcVU",
+    "log": "tests/fingerprint-final-20261212/build-confirmed.log"
+  },
+  "hap": {
+    "verifiedAt": "2026-12-12T00:04:08.667Z",
+    "file": "entry-default-unsigned.hap",
+    "bytes": 1514910,
+    "sha256": "b910af144be3831fbda13daf673693f0f9e3c5dc403f59b88ba1bc5cb7a6f2d1",
+    "bundleName": "com.example.harmonyreader",
+    "versionName": "0.1.0",
+    "appNames": {
+      "base": "纸舟",
+      "en": "PaperBoat"
+    },
+    "moduleName": "entry",
+    "deviceTypes": [
+      "phone"
+    ],
+    "targetApiVersion": 260001026,
+    "minApiVersion": 50000012,
+    "compiledArktsBytes": 805856,
+    "verifiedReaderAssets": 20,
+    "noInternetPermission": true,
+    "signing": "unsigned; no matching debug profile configured",
+    "buildMode": "verified-input-snapshot",
+    "verifiedBuildInputs": 61,
+    "packageEntries": 28,
+    "path": "deliverables/PaperBoat-fingerprint-20261212-unsigned.hap"
+  },
+  "browser": {
+    "rerun": false,
+    "readerAssetsUnchanged": 20,
+    "explanation": "All reader assets match the prior regression inputs; new native UI and system services still require device acceptance."
+  },
+  "tooling": {
+    "runner": "9207f868fd7a1cd8866d9c5de1008d7a160c666e052073d6b923b19292d3823b",
+    "verifier": "0b2d58b30c9840f23f2c07e902e06a35c7acb727572476c3f48bda4511f5abcc"
+  },
+  "limitations": [
+    "unsigned",
+    "hdc list targets returned [Empty]",
+    "native hash/codec/pasteboard/picker and ArkUI unverified on device",
+    "bookmark JSON import not implemented",
+    "duplicate book workflow not implemented",
+    "real Anx roundtrip not run"
+  ],
+  "historicalJobs": {
+    "pwsh-54c76bba7f6b40da": "not readable in inherited registry; outcome not inferred",
+    "pwsh-e1a80fac9b3240b2": "not readable in inherited registry; outcome not inferred"
+  }
+}

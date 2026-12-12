@@ -1,0 +1,48 @@
+START 2026-12-11T05:24:13.488Z
+NODE C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe v24.21.0
+ARGS ["--test","--test-isolation=none","tests/notes-library.test.cjs","tests/text-import.test.cjs"]
+✔ new notes controllers start with global CFI ascending and ten independent type/color cells (2.6112ms)
+✔ notes preference normalization keeps recognized fields and drops unsupported or corrupt values (0.3017ms)
+✔ the list reverses direction on every sort click including switching fields (0.2338ms)
+✔ one red highlighter switch never changes the red underline and turning it back restores the original view (0.5379ms)
+✔ a mixed type row flips each of five cells instead of selecting all and preserves bookmark visibility (0.3336ms)
+✔ filter cells use OR, unknown types/colors stay excluded, and bookmarks bypass every color switch (0.9803ms)
+✔ derived list items preserve original anchors and use distinct annotation and bookmark namespaces (0.426ms)
+✔ time order uses creation time rather than update time and resetting filters does not reset the separate sort (0.3387ms)
+✔ CFI chapter component 2 precedes 10 and offsets compare numerically after indirection (0.4114ms)
+✔ pinned multi-range behavior removes commas and returns on the first differing range component (0.299ms)
+✔ invalid assertion components use strict tryParse fallback zero and may stop before later differences (0.2633ms)
+✔ UTF-8 BOM, CRLF normalization and Chinese / English chapter recognition (14.89ms)
+✔ GBK bytes, including a non-UTF8 sequence after a 64 KiB ASCII prefix (15.0447ms)
+✔ UTF-16 little / big endian BOM and conservative BOM-less inference (15.4424ms)
+✔ UTF-8 sequence split across byte reads and long unbroken paragraphs keep every character (106.1766ms)
+✔ segmenter normalizes CR/LF across calls and preserves headings across decoded chunks (0.3299ms)
+✔ rejects empty, whitespace-only, binary and unsupported UTF-32 text (9.5021ms)
+✔ real SQLite stores import, bookmarks, CFI progress and settings across a simulated restart (287.3579ms)
+✔ ReaderRuntime coalesces rapid and in-flight position updates and restores the latest CFI (250.9596ms)
+✔ failed imports leave no library row and unsupported files/settings are handled (207.4669ms)
+✔ shelf preferences survive a restart independently of reading settings (200.8397ms)
+✔ shelf preference writes normalize unknown values and persist only recognized choices (259.927ms)
+✔ shelf preference reads normalize legacy or corrupt disk values on a fresh store (892.5808ms)
+✔ global notes view sort survives SQLite reopen without changing reading, shelf, book data or DB version (242.2084ms)
+✔ notes view preference disk fallbacks handle old missing, malformed and unrecognized values independently (1824.2379ms)
+✔ notes sort writes and reads share the store queue, flush waits, and caller mutations do not change pending writes (220.629ms)
+✔ shelf groups persist across restart and deleting groups or books preserves unrelated reading data (361.9247ms)
+✔ group names normalize whitespace, reject invalid or duplicate names and bound the number of groups (1505.6447ms)
+✔ real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion (310.6403ms)
+✔ annotations v4 are isolated, idempotent, bounded, transactional and deleted with books (352.3234ms)
+✔ actual v2 schema gains group and annotation tables while keeping books, progress, bookmarks, statistics and legacy preferences (405.5632ms)
+✔ Anx annotation batch import preserves source dates and skips identical content including missing-date fallbacks (248.1462ms)
+✔ Anx annotation import validates all items and SQLite rolls back an injected second-row failure (224.2247ms)
+✔ Anx batch import respects existing capacity atomically and duplicate imports do not use a slot (609.1523ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9468.4798
+
+END 2026-12-11T05:24:23.099Z
+RESULT {"exitCode":0,"signal":null}

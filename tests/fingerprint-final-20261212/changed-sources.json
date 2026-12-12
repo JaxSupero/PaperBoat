@@ -1,0 +1,62 @@
+[
+  {
+    "path": "entry/src/main/ets/data/BookFingerprint.ets",
+    "before": null,
+    "after": "ee685128b625024e19a116382df9fb7dd5a419734b79c2c29d65208b84352745"
+  },
+  {
+    "path": "entry/src/main/ets/data/NoteTransfer.ets",
+    "before": "448ca6a9e0afdf3a4ceebc09bca6ab9f4f3ebdabf07e09ed588a9362f805d82e",
+    "after": "f2d7899690ca89105c38c17f5839b89c5c6f1cdb3e028c96a10b796948d7c96f"
+  },
+  {
+    "path": "entry/src/main/ets/data/NotesExport.ets",
+    "before": "e32e37eb97093b07dfe0ccb7e231f7acba16ab388f0f437a12e82fa8a7b17053",
+    "after": "df915d3279ae05ac4660456774982e788436ce325581a439907b84b75c8ee872"
+  },
+  {
+    "path": "entry/src/main/ets/data/ReaderStore.ets",
+    "before": "6cc6251d01a923181d263171336a3e758e198f3ff7b2601e5fa8c5bf2380507c",
+    "after": "8d8a136c44ac4ec7f32a7693b03dd6874f72fc01ec8d04e6f560a10c0eb9ab9a"
+  },
+  {
+    "path": "entry/src/main/ets/model/ReaderModels.ets",
+    "before": "8b98f62c11c88f733b782b629f46c380b730cc5c6510b0a43e4354c916cd9006",
+    "after": "e2295ecb7aef90304909816bdc91e70da939d66dd6eb5187b0e527387c331e96"
+  },
+  {
+    "path": "entry/src/main/ets/pages/Index.ets",
+    "before": "ab8844ec22dbb9f0b260101fca1087bb304c98cd7721381af5de58aba711a4de",
+    "after": "cd5ba43af26a2c846cfe621b80df7a59d4328cfd64b681cb30f785cd01d43e05"
+  },
+  {
+    "path": "tests/native-page.test.cjs",
+    "before": "904bb2cfe3f0964e555aca7aa4cae1f53ab426c63c73a262d8f929db7dcd53cc",
+    "after": "164cb17e032f1e502df66e9be6750cb3fac244ff687fcbee07760d4770077cf9"
+  },
+  {
+    "path": "tests/notes-export-encoding.test.cjs",
+    "before": null,
+    "after": "8e9cf7c55d22acade1be6c2381ffa8c9cd9ed7e9e33c813e1107ae0aec60f76b"
+  },
+  {
+    "path": "tests/notes-export.test.cjs",
+    "before": "7a875b3d8e499c34d2a643ae94dc727fcaf1388500fe8af32f5062448b750c51",
+    "after": "d0b4e8b534685926cef101076f710431aa2abd75a70814fff80fb882e3dce554"
+  },
+  {
+    "path": "tests/notes-transfer.test.cjs",
+    "before": "3c4d94d3f142c048532014710ed9781e298d858576cdc0857087fae867595c66",
+    "after": "b0645d39fb28e07d5897e6fef8b5d9b410bc9b6e5a99cf6d84994221c0d68af8"
+  },
+  {
+    "path": "tests/reading-stats.test.cjs",
+    "before": "f44d41a35791c0a8f666dcec3ac4db0b52cf2820fae21b0b5ae7710483f2541f",
+    "after": "4d50894ee9fa54a1d463b1b73ba8ccdafbc552a8800ebfb922a82b113b089c04"
+  },
+  {
+    "path": "tests/text-import.test.cjs",
+    "before": "d8a0a1b537ba3ae33ec7a3b7edcb68ff2e1c8d32f5e1c1a0bf8a7c8f8d410745",
+    "after": "e8cabe88e36b2b60a017b9e339bdac16b643c6e8784d67b1bb1d5e84a3e9f8fe"
+  }
+]

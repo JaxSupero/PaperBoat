@@ -1,6 +1,6 @@
 {
-  "testedAt": "2026-12-10T05:52:41.235Z",
-  "passed": 27,
+  "testedAt": "2026-12-10T15:31:03.810Z",
+  "passed": 31,
   "checks": [
     "Missing ES module surfaces a visible bootstrap error before Reader exists",
     "Wrong ES module MIME surfaces a visible bootstrap error before Reader exists",
@@ -11,6 +11,10 @@
     "Real EPUB ZIP/OPF/spine/navigation parsed and rendered",
     "Real EPUB cross-node search returns a precise CFI which resolves and navigates to the match",
     "Packaged image and embedded WOFF2 font loaded",
+    "PNG/JPEG/SVG decode with fragments and Chinese, space and percent-encoded resource paths; SVG2 href embeds packaged raster bytes",
+    "Standalone SVG href and xlink:href paint the exact nested PNG RGBA pixels, excluding blank images and broken-image icons",
+    "Clicking raster and inline SVG opens a local preview; zoom/reset/close work without leaving the reading location",
+    "Native closeImagePreview rejects stale sessions and wrong books, closes synchronously, and emits scoped imagePreview open/close events once",
     "Publication script/event handlers removed and not executed",
     "Cross-chapter footnote opens safe text popup",
     "External link blocked without navigation",
@@ -34,12 +38,248 @@
   "origin": "https://reader.local.invalid",
   "transport": "CDP Fetch fulfills packaged bytes; no application HTTP server",
   "arkwebDeviceTested": false,
+  "images": {
+    "images": [
+      {
+        "id": "local-image",
+        "src": "blob:https://reader.local.invalid/fdd9cd86-f7c7-4807-bb6e-e9d4b0904e2c",
+        "width": 1,
+        "height": 1,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "fragment-image",
+        "src": "blob:https://reader.local.invalid/fdd9cd86-f7c7-4807-bb6e-e9d4b0904e2c#preview",
+        "width": 1,
+        "height": 1,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "encoded-image",
+        "src": "blob:https://reader.local.invalid/13a0c13b-5dc8-4020-8949-e5b5f21a95e3#view",
+        "width": 1,
+        "height": 1,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "jpeg-image",
+        "src": "blob:https://reader.local.invalid/3d875ce6-3c84-491e-a432-7b2652d90693",
+        "width": 2,
+        "height": 2,
+        "rgba": [
+          94,
+          58,
+          26,
+          255,
+          112,
+          76,
+          44,
+          255,
+          80,
+          44,
+          12,
+          255,
+          232,
+          196,
+          164,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "svg-image",
+        "src": "blob:https://reader.local.invalid/306c6bb2-b3fe-426d-9447-04dcd94c7918#view",
+        "width": 2,
+        "height": 2,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "svg-xlink-image",
+        "src": "blob:https://reader.local.invalid/2d94d762-9264-43ae-a587-10237e303343",
+        "width": 2,
+        "height": 2,
+        "rgba": [
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255,
+          0,
+          0,
+          0,
+          255
+        ],
+        "alpha": [
+          255,
+          255,
+          255,
+          255
+        ]
+      }
+    ],
+    "svg2": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  },
+  "imagePreview": {
+    "pixels": [
+      0,
+      0,
+      0,
+      255,
+      0,
+      0,
+      0,
+      255,
+      0,
+      0,
+      0,
+      255,
+      0,
+      0,
+      0,
+      255
+    ],
+    "events": [
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": true
+      },
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": false
+      },
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": true
+      },
+      {
+        "version": 1,
+        "type": "imagePreview",
+        "bookId": "epub-test",
+        "sessionId": "browser-1",
+        "open": false
+      }
+    ],
+    "locationPreserved": true
+  },
   "consoleErrors": [],
   "expectedStartupFailures": [
     {
       "name": "vendor/foliate/view.js",
       "kind": "missing",
-      "sessionId": "bbb07d04-9663-4d95-9620-71ad8c5f482e",
+      "sessionId": "7f366d49-3a7c-4808-bc7e-6b4470923d20",
       "failure": {
         "phase": "error",
         "message": "阅读资源加载失败：https://reader.local.invalid/reader/reader.js"
@@ -50,16 +290,16 @@
           "source": "network",
           "level": "error",
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "timestamp": 1796881954316.878,
+          "timestamp": 1796916657349.583,
           "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
-          "networkRequestId": "10652.5"
+          "networkRequestId": "9424.5"
         }
       ]
     },
     {
       "name": "vendor/foliate/epub.js",
       "kind": "mime",
-      "sessionId": "940ef6a5-d646-4aff-8d34-06e34ba586b0",
+      "sessionId": "838c3bbc-4fa6-4cc3-b686-1c990fe45277",
       "failure": {
         "phase": "error",
         "message": "阅读资源加载失败：https://reader.local.invalid/reader/reader.js"
@@ -70,7 +310,7 @@
           "source": "javascript",
           "level": "error",
           "text": "Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"text/plain\". Strict MIME type checking is enforced for module scripts per HTML spec.",
-          "timestamp": 1796881954438.364,
+          "timestamp": 1796916657411.545,
           "url": "https://reader.local.invalid/reader/vendor/foliate/epub.js"
         }
       ]
@@ -78,7 +318,7 @@
   ],
   "externalRequests": [],
   "localRequests": [
-    "/reader/index.html?session=bbb07d04-9663-4d95-9620-71ad8c5f482e",
+    "/reader/index.html?session=7f366d49-3a7c-4808-bc7e-6b4470923d20",
     "/reader/reader.css",
     "/reader/bootstrap.js",
     "/reader/reader.js",
@@ -88,7 +328,7 @@
     "/reader/text-book.js",
     "/reader/security.js",
     "/reader/search.js",
-    "/reader/index.html?session=940ef6a5-d646-4aff-8d34-06e34ba586b0",
+    "/reader/index.html?session=838c3bbc-4fa6-4cc3-b686-1c990fe45277",
     "/reader/reader.css",
     "/reader/bootstrap.js",
     "/reader/reader.js",
@@ -98,7 +338,7 @@
     "/reader/text-book.js",
     "/reader/security.js",
     "/reader/search.js",
-    "/reader/index.html?session=2d0c9ee7-b8be-4b92-8110-67e0a524d25c",
+    "/reader/index.html?session=2a1ae56b-2af6-4656-9e03-003c2f5ca1c7",
     "/reader/reader.css",
     "/reader/bootstrap.js",
     "/reader/reader.js",
@@ -113,7 +353,7 @@
     "/reader/vendor/foliate/overlayer.js",
     "/reader/vendor/foliate/text-walker.js",
     "/reader/vendor/fflate.js",
-    "/reader/index.html?session=2858b1b4-8e18-4e42-aa34-848e27d86e37",
+    "/reader/index.html?session=7d49be2f-c018-40e5-95d7-81f17efb241d",
     "/reader/reader.css",
     "/reader/bootstrap.js",
     "/reader/reader.js",
@@ -132,20 +372,20 @@
   ],
   "fulfilledResources": [
     {
-      "url": "https://reader.local.invalid/reader/index.html?session=bbb07d04-9663-4d95-9620-71ad8c5f482e",
+      "url": "https://reader.local.invalid/reader/index.html?session=7f366d49-3a7c-4808-bc7e-6b4470923d20",
       "name": "index.html",
       "responseCode": 200,
       "mime": "text/html",
-      "bytes": 883,
-      "sha256": "2cb72f45a1c413e3f2fd4a6de4f51bd7fbe89250ea3b8bf8c9d52925cd934ba8"
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
     },
     {
       "url": "https://reader.local.invalid/reader/reader.css",
       "name": "reader.css",
       "responseCode": 200,
       "mime": "text/css",
-      "bytes": 986,
-      "sha256": "4cfde5da5fafb6e15b515f62019195e6016115bba6d158c52ffee3196992e015"
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
     },
     {
       "url": "https://reader.local.invalid/reader/bootstrap.js",
@@ -160,8 +400,8 @@
       "name": "reader.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 26858,
-      "sha256": "4a4fabbb200c3e95c457c45a02dc4e3e363a6b08012c962d30ff39a016102e94"
+      "bytes": 30920,
+      "sha256": "ce0f5c1e1abd893ed74f8cda6048657cdc159f68f2add7a32b3471ec8c5a9110"
     },
     {
       "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
@@ -177,8 +417,8 @@
       "name": "vendor/foliate/epub.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 44323,
-      "sha256": "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
     },
     {
       "url": "https://reader.local.invalid/reader/zip-loader.js",
@@ -213,20 +453,20 @@
       "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
     },
     {
-      "url": "https://reader.local.invalid/reader/index.html?session=940ef6a5-d646-4aff-8d34-06e34ba586b0",
+      "url": "https://reader.local.invalid/reader/index.html?session=838c3bbc-4fa6-4cc3-b686-1c990fe45277",
       "name": "index.html",
       "responseCode": 200,
       "mime": "text/html",
-      "bytes": 883,
-      "sha256": "2cb72f45a1c413e3f2fd4a6de4f51bd7fbe89250ea3b8bf8c9d52925cd934ba8"
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
     },
     {
       "url": "https://reader.local.invalid/reader/reader.css",
       "name": "reader.css",
       "responseCode": 200,
       "mime": "text/css",
-      "bytes": 986,
-      "sha256": "4cfde5da5fafb6e15b515f62019195e6016115bba6d158c52ffee3196992e015"
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
     },
     {
       "url": "https://reader.local.invalid/reader/bootstrap.js",
@@ -241,8 +481,8 @@
       "name": "reader.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 26858,
-      "sha256": "4a4fabbb200c3e95c457c45a02dc4e3e363a6b08012c962d30ff39a016102e94"
+      "bytes": 30920,
+      "sha256": "ce0f5c1e1abd893ed74f8cda6048657cdc159f68f2add7a32b3471ec8c5a9110"
     },
     {
       "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
@@ -257,8 +497,8 @@
       "name": "vendor/foliate/epub.js",
       "responseCode": 200,
       "mime": "text/plain",
-      "bytes": 44323,
-      "sha256": "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6",
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc",
       "injectedFault": "mime"
     },
     {
@@ -294,20 +534,20 @@
       "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
     },
     {
-      "url": "https://reader.local.invalid/reader/index.html?session=2d0c9ee7-b8be-4b92-8110-67e0a524d25c",
+      "url": "https://reader.local.invalid/reader/index.html?session=2a1ae56b-2af6-4656-9e03-003c2f5ca1c7",
       "name": "index.html",
       "responseCode": 200,
       "mime": "text/html",
-      "bytes": 883,
-      "sha256": "2cb72f45a1c413e3f2fd4a6de4f51bd7fbe89250ea3b8bf8c9d52925cd934ba8"
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
     },
     {
       "url": "https://reader.local.invalid/reader/reader.css",
       "name": "reader.css",
       "responseCode": 200,
       "mime": "text/css",
-      "bytes": 986,
-      "sha256": "4cfde5da5fafb6e15b515f62019195e6016115bba6d158c52ffee3196992e015"
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
     },
     {
       "url": "https://reader.local.invalid/reader/bootstrap.js",
@@ -322,8 +562,8 @@
       "name": "reader.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 26858,
-      "sha256": "4a4fabbb200c3e95c457c45a02dc4e3e363a6b08012c962d30ff39a016102e94"
+      "bytes": 30920,
+      "sha256": "ce0f5c1e1abd893ed74f8cda6048657cdc159f68f2add7a32b3471ec8c5a9110"
     },
     {
       "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
@@ -338,8 +578,8 @@
       "name": "vendor/foliate/epub.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 44323,
-      "sha256": "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
     },
     {
       "url": "https://reader.local.invalid/reader/zip-loader.js",
@@ -414,20 +654,20 @@
       "sha256": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7"
     },
     {
-      "url": "https://reader.local.invalid/reader/index.html?session=2858b1b4-8e18-4e42-aa34-848e27d86e37",
+      "url": "https://reader.local.invalid/reader/index.html?session=7d49be2f-c018-40e5-95d7-81f17efb241d",
       "name": "index.html",
       "responseCode": 200,
       "mime": "text/html",
-      "bytes": 883,
-      "sha256": "2cb72f45a1c413e3f2fd4a6de4f51bd7fbe89250ea3b8bf8c9d52925cd934ba8"
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
     },
     {
       "url": "https://reader.local.invalid/reader/reader.css",
       "name": "reader.css",
       "responseCode": 200,
       "mime": "text/css",
-      "bytes": 986,
-      "sha256": "4cfde5da5fafb6e15b515f62019195e6016115bba6d158c52ffee3196992e015"
+      "bytes": 1846,
+      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
     },
     {
       "url": "https://reader.local.invalid/reader/bootstrap.js",
@@ -442,8 +682,8 @@
       "name": "reader.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 26858,
-      "sha256": "4a4fabbb200c3e95c457c45a02dc4e3e363a6b08012c962d30ff39a016102e94"
+      "bytes": 30920,
+      "sha256": "ce0f5c1e1abd893ed74f8cda6048657cdc159f68f2add7a32b3471ec8c5a9110"
     },
     {
       "url": "https://reader.local.invalid/reader/vendor/foliate/view.js",
@@ -458,8 +698,8 @@
       "name": "vendor/foliate/epub.js",
       "responseCode": 200,
       "mime": "text/javascript",
-      "bytes": 44323,
-      "sha256": "4c295e806a2a2270ca4bc0f3ea1e707a907001cb2596142a2e7d0525cf1bcce6"
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
     },
     {
       "url": "https://reader.local.invalid/reader/zip-loader.js",

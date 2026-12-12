@@ -5,6 +5,7 @@ import { makeZipLoader } from './zip-loader.js';
 import { makeTextBook, textSourceOf, textRange } from './text-book.js';
 import { restrictPublication, sanitizeDocument } from './security.js';
 import { searchDocument, searchTextBoundary } from './search.js';
+import { Overlayer } from './vendor/foliate/overlayer.js';
 
 // API 12 devices may ship an older ArkWeb than the SDK compiler version.
 if (!Object.groupBy) Object.groupBy = (items, key) => {
@@ -26,6 +27,70 @@ const status = document.getElementById('status');
 const note = document.getElementById('note');
 const noteContent = document.getElementById('note-content');
 document.getElementById('note-close').addEventListener('click', () => note.close());
+const imagePreview = document.getElementById('image-preview');
+const previewImage = document.getElementById('preview-image');
+const imageViewport = document.getElementById('image-viewport');
+const imageStatus = document.getElementById('image-status');
+let imageScale = 1;
+let previewURL = '';
+let previewOwner = null;
+function sizeImagePreview() {
+  if (!imagePreview.open || !previewImage.naturalWidth || !previewImage.naturalHeight) return;
+  const fit = Math.min(1, imageViewport.clientWidth / previewImage.naturalWidth,
+    imageViewport.clientHeight / previewImage.naturalHeight);
+  previewImage.style.width = `${Math.max(1, previewImage.naturalWidth * fit * imageScale)}px`;
+  previewImage.style.height = `${Math.max(1, previewImage.naturalHeight * fit * imageScale)}px`;
+  imageStatus.textContent = imageScale === 1 ? '适应窗口 · 可放大后滑动查看' : `放大 ${Math.round(imageScale * 100)}% · 滑动查看`;
+}
+function releaseImagePreview() {
+  previewImage.removeAttribute('src');
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL = '';
+  imageScale = 1;
+  if (previewOwner) {
+    const owner = previewOwner;
+    previewOwner = null;
+    emit('imagePreview', { bookId: owner.bookId, sessionId: owner.sessionId, open: false });
+  }
+}
+function closeImagePreview() {
+  imagePreview.close();
+  releaseImagePreview();
+}
+const zoomImage = amount => { imageScale = Math.max(1, Math.min(4, imageScale + amount)); sizeImagePreview(); };
+document.getElementById('image-close').addEventListener('click', closeImagePreview);
+document.getElementById('image-zoom-in').addEventListener('click', () => zoomImage(.5));
+document.getElementById('image-zoom-out').addEventListener('click', () => zoomImage(-.5));
+document.getElementById('image-zoom-reset').addEventListener('click', () => { imageScale = 1; sizeImagePreview(); });
+imagePreview.addEventListener('close', () => { if (!imagePreview.open) releaseImagePreview(); });
+previewImage.addEventListener('load', sizeImagePreview);
+previewImage.addEventListener('error', () => { if (imagePreview.open) imageStatus.textContent = '这张图片暂时无法解码，请返回正文'; });
+addEventListener('resize', sizeImagePreview);
+function openImagePreview(element) {
+  if (!element) return false;
+  const tag = element.localName?.toLowerCase();
+  let src = '';
+  if (tag === 'img') {
+    if (!element.complete || !element.naturalWidth) return false;
+    src = element.currentSrc || element.getAttribute('src') || '';
+    if (!src.startsWith('blob:' + location.origin + '/') && !/^data:image\/(?:png|jpeg|gif|webp|avif)[;,]/i.test(src)) return false;
+  } else if (tag === 'svg') {
+    const doc = element.ownerDocument.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');
+    doc.replaceChild(doc.importNode(element, true), doc.documentElement);
+    const text = new XMLSerializer().serializeToString(sanitizeDocument(doc));
+    src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  } else return false;
+  closeImagePreview();
+  if (tag === 'svg') previewURL = src;
+  previewImage.alt = (element.getAttribute('alt') || element.getAttribute('aria-label') || '书中图片').slice(0, 200);
+  imageStatus.textContent = '正在载入图片…';
+  previewImage.src = src;
+  imagePreview.showModal();
+  previewOwner = current;
+  if (previewOwner) emit('imagePreview', { open: true });
+  sizeImagePreview();
+  return true;
+}
 // Keep a private bound method. The publication cannot script its sandbox and
 // never receives this reference, application file paths, or a storage API.
 let nativePost = null;
@@ -52,6 +117,16 @@ const pendingSnapshots = new Set();
 let readyView = null;
 let activeSearch = null;
 let chapterSearch = null;
+let selectionTimer = null;
+let selectionOwner = null;
+let selectionSignature = null;
+let selectionNumber = 0;
+let annotations = new Map();
+let annotationBatch = null;
+let annotationsReady = false;
+const ANNOTATION_COLORS = new Set(['#66CCFF', '#FF0000', '#00FF00', '#EB3BFF', '#FFD700']);
+const MAX_ANNOTATIONS = 10000;
+const MAX_ANNOTATION_TEXT = 20000;
 const SEARCH_LIMIT = 200;
 const SEARCH_BATCH = 20;
 const SEARCH_CHARACTERS = 50 * 1024 * 1024;
@@ -135,6 +210,173 @@ function onRelocate({ detail }) {
     excerpt: (detail.range?.toString?.() || '').replace(/\s+/g, ' ').slice(0, 120) };
   emit('relocate', last);
 }
+function emitEmptySelection(force = false, owner = current) {
+  if (!owner || current !== owner) return;
+  if (!force && selectionSignature === '') return;
+  selectionSignature = '';
+  emit('selection', { selectionId: '', location: '', text: '', chapter: '', progress: 0,
+    bounds: { left: 0, top: 0, right: 0, bottom: 0 } });
+}
+function clearSelectionTracking(notify = false) {
+  if (selectionTimer !== null) clearTimeout(selectionTimer);
+  selectionTimer = null;
+  selectionOwner = null;
+  if (notify) emitEmptySelection(false);
+  else selectionSignature = null;
+}
+function normalizedSelectionBounds(range, doc) {
+  const rect = range.getBoundingClientRect?.();
+  const viewport = doc.defaultView;
+  const width = Number(viewport?.innerWidth || doc.documentElement?.clientWidth || 0);
+  const height = Number(viewport?.innerHeight || doc.documentElement?.clientHeight || 0);
+  if (!rect || width <= 0 || height <= 0) return { left: 0, top: 0, right: 0, bottom: 0 };
+  const clamp = value => Math.max(0, Math.min(1, value));
+  return {
+    left: clamp(rect.left / width), top: clamp(rect.top / height),
+    right: clamp(rect.right / width), bottom: clamp(rect.bottom / height)
+  };
+}
+function selectionDetails(owner, fallbackDoc, fallbackIndex) {
+  if (current !== owner || !view || !book || readyView !== view) return null;
+  const contents = view.renderer?.getContents?.() || [];
+  const candidates = contents.length ? contents : [{ doc: fallbackDoc, index: fallbackIndex }];
+  for (const content of candidates) {
+    const doc = content.doc;
+    const index = content.index;
+    if (!doc || !Number.isInteger(index)) continue;
+    const selected = doc.getSelection?.();
+    if (!selected || selected.isCollapsed || selected.rangeCount < 1) continue;
+    const range = selected.getRangeAt(0);
+    if (range.collapsed || range.startContainer?.ownerDocument !== doc || range.endContainer?.ownerDocument !== doc) continue;
+    const text = range.toString();
+    if (!text.trim() || text.length > MAX_ANNOTATION_TEXT) return { tooLarge: text.length > MAX_ANNOTATION_TEXT };
+    const location = view.getCFI(index, range);
+    if (typeof location !== 'string' || !location.startsWith('epubcfi(') || location.length > 16384) return null;
+    const progress = index === last?.index && Number.isFinite(last.fraction) ? last.fraction :
+      (view.getSectionFractions?.()[index] ?? 0);
+    const chapter = String(view.getProgressOf?.(index, range)?.tocItem?.label || book.sections[index]?.id || owner.title || '');
+    return { location, text, chapter: chapter.slice(0, 512), progress: Math.max(0, Math.min(1, progress)),
+      bounds: normalizedSelectionBounds(range, doc) };
+  }
+  return null;
+}
+function scheduleSelection(owner, doc, index) {
+  if (current !== owner || !doc) return;
+  selectionOwner = owner;
+  if (selectionTimer !== null) clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(() => {
+    selectionTimer = null;
+    if (selectionOwner !== owner || current !== owner || !view) return;
+    const details = selectionDetails(owner, doc, index);
+    if (!details || details.tooLarge) {
+      emitEmptySelection(false, owner);
+      return;
+    }
+    const signature = details.location + '\\u0000' + details.text;
+    if (signature === selectionSignature) return;
+    selectionSignature = signature;
+    emit('selection', { selectionId: 'sel-' + owner.sessionId + '-' + (++selectionNumber), ...details });
+  }, 100);
+}
+function normalizeAnnotation(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { id, bookId, location, text, chapter, kind, color, note, createdAt, updatedAt, progress } = value;
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || typeof bookId !== 'string' || !bookId ||
+      typeof location !== 'string' || !location.startsWith('epubcfi(') || !location.endsWith(')') || location.length > 16384 ||
+      typeof text !== 'string' || !text.trim() || text.length > MAX_ANNOTATION_TEXT ||
+      typeof chapter !== 'string' || chapter.length > 512 || !['highlight', 'underline'].includes(kind) ||
+      typeof color !== 'string' || !ANNOTATION_COLORS.has(color.toUpperCase()) ||
+      typeof note !== 'string' || note.length > 10000 ||
+      !Number.isSafeInteger(createdAt) || createdAt < 0 || !Number.isSafeInteger(updatedAt) || updatedAt < 0 ||
+      !Number.isFinite(progress) || progress < 0 || progress > 1) return null;
+  if (!current || bookId !== current.bookId) return null;
+  return { id, bookId, location, text, chapter, kind, color: color.toUpperCase(), note,
+    createdAt, updatedAt, progress };
+}
+function annotationDrawOptions(annotation, doc) {
+  const hex = annotation.color.slice(1);
+  const red = parseInt(hex.slice(0, 2), 16);
+  const green = parseInt(hex.slice(2, 4), 16);
+  const blue = parseInt(hex.slice(4, 6), 16);
+  const writingMode = doc.defaultView?.getComputedStyle?.(doc.documentElement)?.writingMode || 'horizontal-tb';
+  return annotation.kind === 'highlight' ? {
+    color: `rgba(${red},${green},${blue},1)`, writingMode
+  } : { color: annotation.color, width: 2, writingMode };
+}
+function drawAnnotationOnContent(annotation, content, owner = current) {
+  if (current !== owner || !view || !content?.overlayer || !content.doc) return false;
+  try {
+    const resolved = view.resolveNavigation(annotation.location);
+    if (!resolved || resolved.index !== content.index || typeof resolved.anchor !== 'function') return false;
+    const range = resolved.anchor(content.doc);
+    if (!range || range.collapsed || typeof range.getClientRects !== 'function') return false;
+    const normalizeText = text => text.replace(/\s+/gu, ' ').trim();
+    if (normalizeText(range.toString()) !== normalizeText(annotation.text)) return false;
+    if (annotation.kind === 'highlight') content.overlayer.element.style.setProperty('--overlayer-highlight-opacity', String(88 / 255));
+    content.overlayer.add(annotation.id, range,
+      annotation.kind === 'highlight' ? Overlayer.highlight : Overlayer.underline,
+      annotationDrawOptions(annotation, content.doc));
+    return true;
+  } catch {
+    // An imported CFI may no longer resolve, or its document may be detached.
+    // Keep other annotations and reading usable; retry this one on a new overlay.
+    try { content.overlayer.remove(annotation.id); } catch {}
+    return false;
+  }
+}
+function removeAnnotationOverlay(annotationId, owner = current) {
+  if (current !== owner || !view) return;
+  for (const content of view.renderer?.getContents?.() || []) content.overlayer?.remove(annotationId);
+}
+function renderAnnotations(owner = current) {
+  if (!annotationsReady || current !== owner || !view) return;
+  for (const content of view.renderer?.getContents?.() || []) {
+    for (const annotation of annotations.values()) {
+      if (annotation.bookId === owner.bookId) drawAnnotationOnContent(annotation, content, owner);
+    }
+  }
+}
+function acceptAnnotationBatch(message, owner) {
+  if (!Array.isArray(message.items) || message.items.length > 100 || typeof message.reset !== 'boolean' || typeof message.final !== 'boolean') return 'invalid';
+  const staged = message.reset ? new Map() : annotationBatch?.owner === owner ? new Map(annotationBatch.items) : new Map(annotations);
+  let stagedCount = staged.size;
+  for (const raw of message.items) {
+    const annotation = normalizeAnnotation(raw);
+    if (!annotation) return 'invalid';
+    if (!staged.has(annotation.id)) stagedCount++;
+    if (stagedCount > MAX_ANNOTATIONS) return 'invalid';
+    staged.set(annotation.id, annotation);
+  }
+  annotationBatch = { owner, count: stagedCount, items: staged };
+  if (message.final) {
+    const previous = annotations;
+    annotations = staged;
+    annotationsReady = true;
+    annotationBatch = null;
+    for (const content of view.renderer?.getContents?.() || []) {
+      for (const annotation of previous.values()) {
+        try { content.overlayer?.remove(annotation.id); } catch {}
+      }
+    }
+    renderAnnotations(owner);
+  }
+  return 'accepted';
+}
+function setAnnotation(raw) {
+  const annotation = normalizeAnnotation(raw);
+  if (!annotation) return 'invalid';
+  annotations.set(annotation.id, annotation);
+  annotationsReady = true;
+  removeAnnotationOverlay(annotation.id);
+  for (const content of view.renderer?.getContents?.() || []) drawAnnotationOnContent(annotation, content);
+  return 'accepted';
+}
+function removeAnnotation(id) {
+  if (typeof id !== 'string' || !id || id.length > 128) return 'invalid';
+  annotations.delete(id);
+  removeAnnotationOverlay(id);
+  return 'accepted';
+}
 async function tryFootnote(event) {
   const { a, href } = event.detail;
   const types = a.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || a.getAttribute('epub:type') || '';
@@ -165,15 +407,47 @@ function setupView() {
     if (!active()) { event.preventDefault(); return; }
     tryFootnote(event).catch(error => { if (active()) report(error, 'FOOTNOTE_FAILED', true); });
   });
-  view.addEventListener('load', ({ detail: { doc } }) => {
+  view.addEventListener('create-overlay', event => {
     if (!active()) return;
+    const index = event.detail?.index;
+    queueMicrotask(() => {
+      if (active() && Number.isInteger(index)) {
+        const content = sourceView.renderer.getContents().find(item => item.index === index);
+        if (content && annotationsReady) {
+          for (const annotation of annotations.values()) {
+            if (annotation.bookId === owner.bookId) drawAnnotationOnContent(annotation, content, owner);
+          }
+        }
+      }
+    });
+  });
+  view.addEventListener('show-annotation', event => {
+    if (!active()) return;
+    const annotationId = event.detail?.value;
+    const annotation = typeof annotationId === 'string' ? annotations.get(annotationId) : null;
+    if (annotation?.bookId === owner.bookId) emit('annotationTapped', { annotationId });
+  });
+  view.addEventListener('load', ({ detail: { doc, index } }) => {
+    if (!active()) return;
+    // Selection APIs live in the publication document; never inspect or mutate
+    // publication markup, and serialize only its exact range CFI and text.
+    doc.addEventListener('selectionchange', () => scheduleSelection(owner, doc, index));
+    scheduleSelection(owner, doc, index);
+    // The host owns this handler; the sandboxed publication cannot script it.
+    doc.addEventListener('click', event => {
+      if (!active() || doc.getSelection()?.toString()) return;
+      const image = event.target.closest?.('img, svg');
+      if (!openImagePreview(image)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
     // Parent listeners still work in Chromium even without allow-scripts.
     let start;
     doc.addEventListener('pointerdown', event => start = { x: event.clientX, y: event.clientY, time: performance.now() });
     doc.addEventListener('pointerup', event => {
       if (!active()) return;
       if (!start || performance.now() - start.time > 400 || Math.abs(start.x - event.clientX) + Math.abs(start.y - event.clientY) > 16) return;
-      if (event.target.closest('a') || doc.getSelection()?.toString()) return;
+      if (event.target.closest('a, img, svg') || doc.getSelection()?.toString()) return;
       emit('tapped');
     });
     doc.addEventListener('keydown', event => {
@@ -308,7 +582,12 @@ function startSearch(message) {
 }
 function clearCurrent() {
   cancelSearch();
+  clearSelectionTracking(true);
+  try { view?.deselect(); } catch {}
   readyView = null;
+  annotationBatch = null;
+  annotations = new Map();
+  annotationsReady = false;
   generation += 1;
   for (const confirm of Array.from(pendingSnapshots)) confirm(null);
   for (const request of pendingChapters.values()) { clearTimeout(request.timeout); request.reject(new Error('阅读已关闭')); }
@@ -321,6 +600,7 @@ function clearCurrent() {
   // must not depend on that abandoned promise completing.
   queue = Promise.resolve();
   note.close();
+  closeImagePreview();
 }
 const requestChapter = (index, owner = current) => new Promise((resolve, reject) => {
   if (current !== owner) { reject(new Error('阅读已关闭')); return; }
@@ -423,6 +703,9 @@ function command(message) {
     }
     if (message.type === 'snapshot') return snapshot(message);
     if (message.type !== 'begin' && (current ? !matchesSession(message) : message.sessionId !== undefined)) return 'stale';
+    // Native back handling must close the modal immediately, even while the
+    // navigation queue is awaiting a chapter or renderer operation.
+    if (message.type === 'closeImagePreview') { closeImagePreview(); return 'accepted'; }
     if (message.type === 'search') return startSearch(message);
     if (message.type === 'searchCancel') {
       if (typeof message.requestId !== 'string' || !message.requestId || message.requestId.length > 128) return 'invalid';
@@ -475,6 +758,16 @@ function command(message) {
       clearCurrent(); current = null; showStatus(); return 'accepted';
     }
     if (!view || !book) return 'not-open';
+    if (['clearSelection', 'annotations', 'annotationSet', 'annotationRemove'].includes(message.type) && readyView !== view) return 'not-open';
+    if (message.type === 'clearSelection') {
+      clearSelectionTracking(false);
+      view.deselect();
+      emitEmptySelection(true);
+      return 'accepted';
+    }
+    if (message.type === 'annotations') return acceptAnnotationBatch(message, current);
+    if (message.type === 'annotationSet') return setAnnotation(message.annotation);
+    if (message.type === 'annotationRemove') return removeAnnotation(message.annotationId);
     if (message.type === 'next') enqueue(() => view.next());
     else if (message.type === 'prev') enqueue(() => view.prev());
     else if (message.type === 'fraction') {

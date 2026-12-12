@@ -1,0 +1,860 @@
+--- before/entry/src/main/ets/data/BookFingerprint.ets
++++ after/entry/src/main/ets/data/BookFingerprint.ets
+@@ -0,0 +1,17 @@
++import { fileIo, hash } from '@kit.CoreFileKit';
++
++/** [API 12+] Anx 身份指纹来自完整原文件字节，不对解码后的正文或缓存计算。 */
++export async function calculateBookMd5(path: string, expectedSize: number): Promise<string> {
++  const before: fileIo.Stat = await fileIo.stat(path);
++  if (!before.isFile() || before.size <= 0 || before.size !== expectedSize) {
++    throw new Error('书籍原文件缺失或大小已变化，无法核验 MD5');
++  }
++  // 系统异步文件摘要避免把整本书读入 ArkTS 堆，也不在 UI 线程同步计算。
++  const digest: string = (await hash.hash(path, 'md5')).toLowerCase();
++  const after: fileIo.Stat = await fileIo.stat(path);
++  if (!after.isFile() || after.size !== before.size || after.mtime !== before.mtime) {
++    throw new Error('书籍原文件在核验期间发生变化，请重试');
++  }
++  if (!/^[0-9a-f]{32}$/.test(digest)) throw new Error('书籍 MD5 计算结果无效，请重试');
++  return digest;
++}
+--- before/entry/src/main/ets/data/NoteTransfer.ets
++++ after/entry/src/main/ets/data/NoteTransfer.ets
+@@ -259,8 +259,8 @@
+ /** MD5 conflicts refuse import; title/author fallback is allowed only when an MD5 is unavailable. */
+ export function matchAnxNotesFingerprint(fingerprint: AnxNotesBookFingerprint,
+   title: string, author: string, fileMd5: string): AnxNotesMatchKind {
+-  const sourceMd5: string = fingerprint.fileMd5.trim();
+-  const targetMd5: string = fileMd5.trim();
++  const sourceMd5: string = fingerprint.fileMd5.trim().toLowerCase();
++  const targetMd5: string = fileMd5.trim().toLowerCase();
+   if (sourceMd5.length > 0 && targetMd5.length > 0) return sourceMd5 === targetMd5 ? 'exactMd5' : 'none';
+   if (fingerprint.title.trim().toLocaleLowerCase() === title.trim().toLocaleLowerCase() &&
+     fingerprint.author.trim().toLocaleLowerCase() === author.trim().toLocaleLowerCase() &&
+--- before/entry/src/main/ets/data/NotesExport.ets
++++ after/entry/src/main/ets/data/NotesExport.ets
+@@ -177,7 +177,7 @@
+   const payload: NotesExportJsonPayload = {
+     version: 1,
+     book: {
+-      fileMd5: null,
++      fileMd5: /^[0-9a-f]{32}$/i.test(book.fileMd5 ?? '') ? book.fileMd5.toLowerCase() : null,
+       title: book.title,
+       author: book.author,
+       fileSize: book.size > 0 ? book.size : null,
+--- before/entry/src/main/ets/data/ReaderStore.ets
++++ after/entry/src/main/ets/data/ReaderStore.ets
+@@ -17,6 +17,7 @@
+ import { defaultShelfSettings, normalizeShelfSettings } from './ShelfLibrary';
+ import { boundedProgress, normalizeSettings } from './ReaderValidation';
+ import { prepareTxtImport } from '../workers/TxtImportWorker';
++import { calculateBookMd5 } from './BookFingerprint';
+ 
+ export interface BookBinaryChunk {
+   offset: number;
+@@ -59,7 +60,7 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 4) {
++    if (db.version > 5) {
+       await db.close();
+       throw new Error('阅读数据版本较新，请使用更新版本的应用');
+     }
+@@ -104,7 +105,26 @@
+       'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location)');
+-    db.version = 4;
++    // v5 只新增原文件身份列；旧书保持空值，在首次笔记交换时按需核验。
++    db.beginTransaction();
++    try {
++      const columns: relationalStore.ResultSet = await db.querySql('PRAGMA table_info(books)');
++      let hasMd5: boolean = false;
++      try {
++        while (columns.goToNextRow()) {
++          if (this.stringValue(columns, 'name') === 'file_md5') hasMd5 = true;
++        }
++      } finally {
++        columns.close();
++      }
++      if (!hasMd5) await db.executeSql("ALTER TABLE books ADD COLUMN file_md5 TEXT NOT NULL DEFAULT ''");
++      db.version = 5;
++      db.commit();
++    } catch (error) {
++      db.rollBack();
++      await db.close();
++      throw error instanceof Error ? error : new Error(String(error));
++    }
+     const settings: preferences.Preferences = await preferences.getPreferences(context, { name: 'reader_settings' });
+     this.db = db;
+     this.settings = settings;
+@@ -154,6 +174,24 @@
+ 
+   getBook(bookId: string): Promise<Book> {
+     return this.enqueue((): Promise<Book> => this.findBook(bookId));
++  }
++
++  /** Rehash at each JSON exchange; never silently replace a known book identity. */
++  getBookWithFingerprint(bookId: string): Promise<Book> {
++    return this.enqueue(async (): Promise<Book> => {
++      const book: Book = await this.findBook(bookId);
++      const expected: string = this.bookDirectory(bookId) + '/original.' + book.format;
++      if (book.path !== expected) throw new Error('书籍原文件路径无效，无法核验 MD5');
++      const digest: string = await calculateBookMd5(book.path, book.size);
++      if (book.fileMd5.length > 0 && book.fileMd5.toLowerCase() !== digest) {
++        throw new Error('书籍原文件与已保存的 MD5 不一致，请重新导入书籍');
++      }
++      if (book.fileMd5 !== digest) {
++        await this.database().executeSql('UPDATE books SET file_md5 = ? WHERE id = ?', [digest, bookId]);
++        book.fileMd5 = digest;
++      }
++      return book;
++    });
+   }
+ 
+   private async findBook(bookId: string): Promise<Book> {
+@@ -192,7 +230,7 @@
+     const title: string = name.substring(0, name.lastIndexOf('.')).trim().substring(0, 512) || '未命名书籍';
+     const book: Book = {
+       id: id, title: title, author: '', format: format, path: path, size: 0,
+-      createdAt: now, lastReadAt: 0, progress: 0, location: '', chapterLabel: '', encoding: '', manifestPath: ''
++      createdAt: now, lastReadAt: 0, progress: 0, location: '', chapterLabel: '', encoding: '', manifestPath: '', fileMd5: ''
+     };
+     try {
+       await fileIo.mkdir(dir, true);
+@@ -217,6 +255,7 @@
+       } finally {
+         await fileIo.close(source);
+       }
++      book.fileMd5 = await calculateBookMd5(path, book.size);
+       let chapters: Chapter[] = [];
+       if (format === 'txt') {
+         const task: taskpool.Task = new taskpool.Task(prepareTxtImport, path, dir + '/text', id, title);
+@@ -233,10 +272,10 @@
+         db.beginTransaction();
+         try {
+           await db.executeSql('INSERT INTO books ' +
+-            '(id,title,author,format,path,size,created_at,last_read_at,progress,location,chapter_label,encoding,manifest_path) ' +
+-            'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
++            '(id,title,author,format,path,size,created_at,last_read_at,progress,location,chapter_label,encoding,manifest_path,file_md5) ' +
++            'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+             [book.id, book.title, book.author, book.format, book.path, book.size, book.createdAt,
+-              book.lastReadAt, book.progress, book.location, book.chapterLabel, book.encoding, book.manifestPath]);
++              book.lastReadAt, book.progress, book.location, book.chapterLabel, book.encoding, book.manifestPath, book.fileMd5]);
+           await this.insertChapters(id, chapters);
+           db.commit();
+         } catch (error) {
+@@ -1182,7 +1221,7 @@
+       createdAt: this.numberValue(row, 'created_at'), lastReadAt: this.numberValue(row, 'last_read_at'),
+       progress: boundedProgress(this.numberValue(row, 'progress')), location: this.stringValue(row, 'location'),
+       chapterLabel: this.stringValue(row, 'chapter_label'), encoding: this.stringValue(row, 'encoding'),
+-      manifestPath: this.stringValue(row, 'manifest_path')
++      manifestPath: this.stringValue(row, 'manifest_path'), fileMd5: this.stringValue(row, 'file_md5')
+     };
+   }
+ 
+--- before/entry/src/main/ets/model/ReaderModels.ets
++++ after/entry/src/main/ets/model/ReaderModels.ets
+@@ -16,6 +16,7 @@
+   chapterLabel: string;
+   encoding: string;
+   manifestPath: string;
++  fileMd5: string;
+ }
+ 
+ export interface Chapter {
+--- before/entry/src/main/ets/pages/Index.ets
++++ after/entry/src/main/ets/pages/Index.ets
+@@ -66,7 +66,7 @@
+   payload: AnxNotesPayload;
+   book: Book;
+   sessionId: string;
+-  match: 'titleAuthor';
++  match: 'titleAuthor' | 'exactMd5';
+ }
+ 
+ interface ReaderEvent {
+@@ -219,6 +219,9 @@
+   @State private notesExportPreferences: NotesExportPreferences = defaultNotesExportPreferences();
+   private libraryExportSnapshot: NotesExportRecord[] = [];
+   private notesExportSaveId: string = '';
++  private confirmedNotesExportPreferences: NotesExportPreferences = defaultNotesExportPreferences();
++  private notesExportSaveSequence: number = 0;
++  private confirmedNotesExportSequence: number = 0;
+   private libraryNotesOperationId: string = '';
+   @State private libraryEditingAnnotation: ReaderAnnotation | null = null;
+   @State private libraryAnnotationKind: string = 'highlight';
+@@ -313,6 +316,7 @@
+       }
+       try {
+         this.notesExportPreferences = await this.store.loadNotesExportPreferences();
++        this.confirmedNotesExportPreferences = this.notesExportPreferences;
+       } catch (error) {
+         this.showNotice('笔记导出偏好暂未载入：' + this.errorText(error));
+       }
+@@ -542,6 +546,8 @@
+     this.globalNotesLoadId = '';
+     this.libraryNotesLoadId = '';
+     this.libraryNotesSessionId = '';
++    this.notesExportSaveId = '';
++    this.notesExportPreferences = this.confirmedNotesExportPreferences;
+     this.libraryNotesOperationId = '';
+     this.libraryNotesFilterOpen = false;
+     this.libraryEditingAnnotation = null;
+@@ -707,6 +713,7 @@
+       }
+     }
+     if (records.length === 0) return;
++    this.notesExportPreferences = this.confirmedNotesExportPreferences;
+     this.libraryExportSnapshot = records;
+     this.libraryExportCount = records.length;
+     this.libraryExportSelectedOnly = selectedOnly;
+@@ -717,6 +724,8 @@
+ 
+   private closeLibraryNotesExport(): void {
+     if (this.libraryNotesExporting) return;
++    this.notesExportSaveId = '';
++    this.notesExportPreferences = this.confirmedNotesExportPreferences;
+     this.libraryExportOpen = false;
+     this.libraryExportSnapshot = [];
+     this.libraryExportCount = 0;
+@@ -728,13 +737,23 @@
+     const next: NotesExportPreferences = field.length > 0 ? toggleNotesExportSort(previous, field) :
+       { sortField: previous.sortField, sortDirection: previous.sortDirection, mergeChapters: mergeChapters };
+     const saveId: string = util.generateRandomUUID(false);
++    const bookId: string = this.libraryNotesBookId;
++    const sessionId: string = this.libraryNotesSessionId;
++    const sequence: number = ++this.notesExportSaveSequence;
+     this.notesExportSaveId = saveId;
+     this.notesExportPreferences = next;
+     try {
+       await this.store.saveNotesExportPreferences(next);
++      if (sequence > this.confirmedNotesExportSequence) {
++        this.confirmedNotesExportSequence = sequence;
++        this.confirmedNotesExportPreferences = next;
++        if (sequence === this.notesExportSaveSequence && this.notesExportSaveId.length === 0 && this.libraryExportOpen) {
++          this.notesExportPreferences = next;
++        }
++      }
+     } catch (error) {
+-      if (this.notesExportSaveId === saveId) {
+-        this.notesExportPreferences = previous;
++      if (this.notesExportSaveId === saveId && this.libraryExportOpen && this.isLibraryNotesSession(bookId, sessionId)) {
++        this.notesExportPreferences = this.confirmedNotesExportPreferences;
+         this.showNotice('导出偏好保存失败：' + this.errorText(error));
+       }
+     }
+@@ -755,7 +774,9 @@
+     this.libraryNotesExporting = true;
+     let opened: boolean = false;
+     try {
+-      const raw: string = formatNotesExport(format, book, records, merge);
++      const exportBook: Book = format === 'json' ? await this.store.getBookWithFingerprint(bookId) : book;
++      if (this.libraryNotesOperationId !== operationId || !this.isLibraryNotesSession(bookId, sessionId)) return;
++      const raw: string = formatNotesExport(format, exportBook, records, merge);
+       if (format === 'copy') {
+         const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, raw);
+         const property: pasteboard.PasteDataProperty = data.getProperty();
+@@ -768,7 +789,7 @@
+         const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context!);
+         const output: string[] = await documentPicker.save({
+           newFileNames: [notesExportFileName(book, format)],
+-          fileSuffixChoices: [notesExportLabel(format) + '|' + notesExportSuffix(format)]
++          fileSuffixChoices: [notesExportLabel(format) + '|' + notesExportSuffix(format)], autoCreateEmptyFile: false
+         });
+         if (output.length === 0 || this.libraryNotesOperationId !== operationId || !this.isLibraryNotesSession(bookId, sessionId)) return;
+         const target: fileIo.File = await fileIo.open(output[0], fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+@@ -1292,7 +1313,7 @@
+       id: book.id, title: book.title, author: book.author, format: book.format, path: book.path,
+       size: book.size, createdAt: book.createdAt, lastReadAt: book.lastReadAt,
+       progress: fraction, location: event.location, chapterLabel: label,
+-      encoding: book.encoding, manifestPath: book.manifestPath
++      encoding: book.encoding, manifestPath: book.manifestPath, fileMd5: book.fileMd5
+     };
+     readerRuntime.remember(book.id, event.location, fraction, label);
+   }
+@@ -1640,9 +1661,13 @@
+   private async exportAnxNotes(): Promise<void> {
+     const book: Book | null = this.activeBook;
+     const sessionId: string = this.activeSessionId;
+-    if (book === null || this.context === null || this.notesImporting || this.annotationsInitializing ||
++    if (book === null || this.context === null || this.notesImporting || this.annotationsInitializing || this.notesPickerId.length > 0 ||
+       !this.isReaderSession(book.id, sessionId)) return;
++    const pickerId: string = util.generateRandomUUID(false);
++    this.notesPickerId = pickerId;
+     try {
++      const verifiedBook: Book = await this.store.getBookWithFingerprint(book.id);
++      if (!this.isReaderSession(book.id, sessionId)) return;
+       const annotations: ReaderAnnotation[] = await this.store.getAnnotations(book.id);
+       if (!this.isReaderSession(book.id, sessionId)) return;
+       const notes: AnxNotesNote[] = annotations.map((annotation: ReaderAnnotation): AnxNotesNote => ({
+@@ -1651,7 +1676,7 @@
+         createTime: new Date(annotation.createdAt).toISOString(), updateTime: new Date(annotation.updatedAt).toISOString()
+       }));
+       const fingerprint: AnxNotesBookFingerprint = {
+-        fileMd5: '', title: book.title, author: book.author, fileSize: book.size, fileName: this.bookFileName(book)
++        fileMd5: verifiedBook.fileMd5, title: book.title, author: book.author, fileSize: verifiedBook.size, fileName: this.bookFileName(verifiedBook)
+       };
+       const payload: AnxNotesPayload = { version: 1, book: fingerprint, notes: notes };
+       const raw: string = serializeAnxNotesJson(payload);
+@@ -1679,6 +1704,8 @@
+       }
+     } catch (error) {
+       if (this.isReaderSession(book.id, sessionId)) this.showNotice('导出 Anx 笔记失败：' + this.errorText(error));
++    } finally {
++      if (this.notesPickerId === pickerId) this.notesPickerId = '';
+     }
+   }
+ 
+@@ -1697,9 +1724,11 @@
+       if (stat.size > 10 * 1024 * 1024) throw new Error('Anx 笔记文件不能超过 10 MB');
+       const payload: AnxNotesPayload = parseAnxNotesJson(await fileIo.readText(input[0]));
+       if (!this.isReaderSession(book.id, sessionId)) return;
+-      const match = matchAnxNotesFingerprint(payload.book, book.title, book.author, '');
+-      if (match === 'none') throw new Error('笔记与当前书籍的书名或作者不匹配');
+-      this.pendingNotesImport = { payload: payload, book: book, sessionId: sessionId, match: 'titleAuthor' };
++      const verifiedBook: Book = await this.store.getBookWithFingerprint(book.id);
++      if (this.notesPickerId !== pickerId || !this.isReaderSession(book.id, sessionId)) return;
++      const match = matchAnxNotesFingerprint(payload.book, book.title, book.author, verifiedBook.fileMd5);
++      if (match === 'none') throw new Error('笔记与当前书籍的 MD5 或书名、作者不匹配');
++      this.pendingNotesImport = { payload: payload, book: verifiedBook, sessionId: sessionId, match: match };
+     } catch (error) {
+       if (this.isReaderSession(book.id, sessionId)) this.showNotice('导入 Anx 笔记失败：' + this.errorText(error));
+     } finally {
+@@ -1716,6 +1745,11 @@
+     this.notesImporting = true;
+     let persisted: boolean = false;
+     try {
++      const verifiedBook: Book = await this.store.getBookWithFingerprint(pending.book.id);
++      if (this.annotationOperationId !== operationId || !this.isReaderSession(pending.book.id, pending.sessionId)) return;
++      if (matchAnxNotesFingerprint(pending.payload.book, verifiedBook.title, verifiedBook.author, verifiedBook.fileMd5) === 'none') {
++        throw new Error('书籍身份已变化，无法导入这份笔记');
++      }
+       const now: number = Date.now();
+       const annotations: ReaderAnnotation[] = pending.payload.notes.map((note: AnxNotesNote): ReaderAnnotation => {
+         const createdAt: number = Date.parse(note.createTime);
+@@ -1853,7 +1887,7 @@
+                   id: latest.id, title: title.length > 0 ? title : latest.title, author: author,
+                   format: latest.format, path: latest.path, size: latest.size, createdAt: latest.createdAt,
+                   lastReadAt: latest.lastReadAt, progress: latest.progress, location: latest.location,
+-                  chapterLabel: latest.chapterLabel, encoding: latest.encoding, manifestPath: latest.manifestPath
++                  chapterLabel: latest.chapterLabel, encoding: latest.encoding, manifestPath: latest.manifestPath, fileMd5: latest.fileMd5
+                 };
+               }
+               await this.reloadBooks();
+@@ -2715,7 +2749,8 @@
+     Column() {
+       Column({ space: 12 }) {
+         Text('确认导入 Anx 笔记？').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32');
+-        Text('当前未核验 MD5，仅匹配到书名和作者。确认后最多导入 ' +
++        Text((this.pendingNotesImport?.match === 'exactMd5' ? '原文件 MD5 匹配。确认后最多导入 ' :
++          '笔记未提供 MD5，仅匹配到书名和作者。确认后最多导入 ') +
+           (this.pendingNotesImport?.payload.notes.length ?? 0).toString() + ' 条批注，内容相同的笔记会跳过，不覆盖现有想法。')
+           .fontSize(13).fontColor('#728078').width('100%');
+         Row({ space: 12 }) {
+@@ -2934,7 +2969,7 @@
+         }.width('100%');
+         Text(this.libraryNotesExporting ? '正在处理，请勿重复操作…' : '导出包含书签和被筛选隐藏的所选项；CSV/JSON 不合并章节。')
+           .fontSize(12).fontColor('#728078').width('100%');
+-        Text('JSON 使用 Anx v1 字段；MD5 与包含书签的本机导入往返仍待接入。CSV 无法无损编码的字符会在保存前报错。')
++        Text('JSON 包含原文件 MD5；包含书签的本机导入往返仍待接入。CSV 无法无损编码的字符会在保存前报错。')
+           .fontSize(11).fontColor('#946750').width('100%');
+       }.padding(18).width('94%').backgroundColor('#FFFEFA').borderRadius(22)
+         .shadow({ radius: 28, color: '#30000000', offsetY: 8 });
+--- before/tests/native-page.test.cjs
++++ after/tests/native-page.test.cjs
+@@ -107,7 +107,7 @@
+ function bookFixture(id = 'book-a', format = 'epub') {
+   return { id, title: '测试书 ' + id, author: '', format, path: '/private/' + id,
+     size: 128, createdAt: 1, lastReadAt: 0, progress: 0.1,
+-    location: 'epubcfi(/6/2!/4/2/1:1)', chapterLabel: '原位置', encoding: '', manifestPath: '' };
++    location: 'epubcfi(/6/2!/4/2/1:1)', chapterLabel: '原位置', encoding: '', manifestPath: '', fileMd5: '0123456789abcdef0123456789abcdef' };
+ }
+ function tocFixture(count) {
+   return Array.from({ length: count }, (_, index) => ({
+@@ -247,6 +247,11 @@
+       calls.push(['removeBook', bookId]);
+       if (hooks.removeBook) await hooks.removeBook(bookId);
+       hooks.books = hooks.books.filter(book => book.id !== bookId);
++    },
++    async getBookWithFingerprint(bookId) {
++      calls.push(['getBookWithFingerprint', bookId]);
++      if (hooks.getBookWithFingerprint) return hooks.getBookWithFingerprint(bookId);
++      return clone(hooks.books.find(book => book.id === bookId) ?? page.activeBook ?? bookFixture(bookId));
+     },
+     async hasBookFile() { return true; },
+     async getTxtManifest(bookId) {
+@@ -819,6 +824,7 @@
+   assert.ok(h.calls.some(call => call[0] === 'pickerSave'), JSON.stringify(h.calls));
+   const bytes = Buffer.concat(h.calls.filter(call => call[0] === 'fileWrite').map(call => call[2]));
+   const output = JSON.parse(bytes.toString('utf8'));
++  assert.equal(output.book.fileMd5, book.fileMd5);
+   assert.equal(output.notes.length, 2);
+   assert.deepEqual(output.notes.map(note => note.content), ['selected JSON', '书签摘录']);
+   assert.equal(output.notes[1].type, 'bookmark');
+@@ -1081,7 +1087,7 @@
+   const note = annotationFixture(); h.savedAnnotations.push(note); h.page.annotations = [annotationFixture('other-book', 'wrong')];
+   h.hooks.pickerSave = async () => ['output.json']; await h.page.exportAnxNotes();
+   const output = JSON.parse(h.calls.find(c => c[0] === 'fileWrite')[2]);
+-  assert.equal(output.book.title, '真实书名'); assert.equal(output.book.author, '真实作者'); assert.equal(output.book.fileMd5, null);
++  assert.equal(output.book.title, '真实书名'); assert.equal(output.book.author, '真实作者'); assert.equal(output.book.fileMd5, book.fileMd5);
+   assert.equal(output.notes.length, 1); assert.equal(output.notes[0].content, note.text);
+   assert.equal(output.notes[0].updateTime, new Date(note.updatedAt).toISOString());
+   assert.equal(h.calls.filter(c => c[0] === 'fileClose').length, 1);
+@@ -2781,3 +2787,129 @@
+   assert.equal(h.page.activeSessionId, '');
+   assert.equal(h.timers.size, 0);
+ });
++
++
++
++test('note import uses verified MD5 over metadata, refuses same-title conflict, and asks confirmation for an exact match', async () => {
++  for (const exact of [false, true]) {
++    const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
++    const payload = notesFixture(book);
++    payload.book.fileMd5 = exact ? book.fileMd5.toUpperCase() : 'f'.repeat(32);
++    if (exact) { payload.book.title = '不同书名'; payload.book.author = '不同作者'; }
++    h.hooks.select = async () => ['notes.json']; h.hooks.noteFiles = { 'notes.json': JSON.stringify(payload) };
++    await h.page.importAnxNotes();
++    if (exact) {
++      assert.equal(h.page.pendingNotesImport.match, 'exactMd5'); assert.equal(h.savedAnnotations.length, 0);
++      await h.page.confirmNotesImport(); assert.equal(h.savedAnnotations.length, 1);
++    } else {
++      assert.equal(h.page.pendingNotesImport, null); assert.match(h.page.noticeText, /MD5.*不匹配/);
++      assert.equal(h.savedAnnotations.length, 0);
++    }
++    assert.equal(h.page.notesPickerId, '');
++  }
++});
++
++test('hash failure blocks note import and JSON export before confirmation or file picker', async () => {
++  const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
++  h.hooks.select = async () => ['notes.json']; h.hooks.noteFiles = { 'notes.json': JSON.stringify(notesFixture(book)) };
++  h.hooks.getBookWithFingerprint = async () => { throw new Error('原文件无法核验'); };
++  await h.page.importAnxNotes(); assert.equal(h.page.pendingNotesImport, null);
++  await h.page.exportAnxNotes();
++  assert.equal(h.calls.some(c => c[0] === 'pickerSave' || c[0] === 'fileOpen'), false);
++  assert.equal(h.page.notesPickerId, ''); assert.match(h.page.noticeText, /原文件无法核验/);
++});
++
++test('late fingerprint work cannot open an old picker or attach confirmation to a new reader', async () => {
++  for (const mode of ['import', 'export', 'confirm']) {
++    const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
++    h.hooks.select = async () => ['notes.json']; h.hooks.noteFiles = { 'notes.json': JSON.stringify(notesFixture(book)) };
++    if (mode === 'confirm') await h.page.importAnxNotes();
++    const gate = deferred(); h.hooks.getBookWithFingerprint = () => gate.promise;
++    const pending = mode === 'import' ? h.page.importAnxNotes() : mode === 'export' ? h.page.exportAnxNotes() : h.page.confirmNotesImport();
++    await turn(); await h.openReadyBook(bookFixture('book-b'));
++    gate.resolve(book); await pending;
++    assert.equal(h.page.activeBook.id, 'book-b'); assert.equal(h.page.pendingNotesImport, null);
++    assert.equal(h.savedAnnotations.length, 0); assert.equal(h.page.noticeText, '');
++    assert.equal(h.calls.some(c => c[0] === 'pickerSave' || c[0] === 'fileOpen'), false);
++  }
++});
++
++test('import confirmation rechecks identity instead of committing after the source changes', async () => {
++  const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
++  const payload = notesFixture(book); payload.book.fileMd5 = book.fileMd5;
++  h.hooks.select = async () => ['notes.json']; h.hooks.noteFiles = { 'notes.json': JSON.stringify(payload) };
++  await h.page.importAnxNotes();
++  h.hooks.getBookWithFingerprint = async () => ({ ...book, fileMd5: 'f'.repeat(32) });
++  await h.page.confirmNotesImport();
++  assert.equal(h.savedAnnotations.length, 0); assert.ok(h.page.pendingNotesImport);
++  assert.equal(h.page.notesImporting, false); assert.match(h.page.noticeText, /身份已变化/);
++});
++
++async function exportPanelHarness() {
++  const h = createHarness(); const book = bookFixture(); h.hooks.books = [book];
++  h.page.isLoading = false; h.page.context = {}; h.savedAnnotations.push(annotationFixture(book.id));
++  await h.page.openGlobalNotes(); await h.page.openLibraryNotes(book.id); h.page.openLibraryNotesExport();
++  return h;
++}
++
++test('library file export closes descriptors on short/zero writes and preflights GBK failure before picker', async () => {
++  for (const mode of ['short', 'zero', 'encoding']) {
++    const h = await exportPanelHarness(); h.hooks.pickerSave = async () => ['notes.txt'];
++    if (mode === 'encoding') h.hooks.encodeNotesExport = () => { throw new Error('GBK 无法无损表示'); };
++    else h.hooks.fileWrite = async (_fd, bytes) => mode === 'zero' ? 0 : Math.min(bytes.length, 5);
++    await h.page.exportLibraryNotes(mode === 'encoding' ? 'csv' : 'text');
++    assert.equal(h.page.libraryNotesExporting, false);
++    if (mode === 'encoding') assert.equal(h.calls.some(c => c[0] === 'pickerSave' || c[0] === 'fileOpen'), false);
++    else {
++      assert.equal(h.calls.filter(c => c[0] === 'fileClose').length, 1);
++      assert.equal(h.calls.find(c => c[0] === 'pickerSave')[1].autoCreateEmptyFile, false);
++    }
++    if (mode === 'short') assert.match(Buffer.concat(h.calls.filter(c => c[0] === 'fileWrite').map(c => c[2])).toString(), /选中文本/);
++    else { assert.ok(h.page.libraryExportOpen); assert.equal(h.toasts.some(t => /已导出/.test(t.message)), false); }
++  }
++});
++
++test('library export cancellation and stale hash/picker results never open a destination', async () => {
++  for (const mode of ['cancel', 'hash', 'picker']) {
++    const h = await exportPanelHarness(); const gate = deferred();
++    if (mode === 'hash') h.hooks.getBookWithFingerprint = () => gate.promise;
++    h.hooks.pickerSave = () => mode === 'picker' ? gate.promise : [];
++    const book = h.page.libraryNotesBook;
++    const pending = h.page.exportLibraryNotes(mode === 'hash' ? 'json' : 'markdown'); await turn();
++    if (mode !== 'cancel') { h.page.invalidateNotesNavigation(); h.page.route = 'notes'; }
++    gate.resolve(mode === 'hash' ? book : ['old.md']); await pending;
++    assert.equal(h.calls.some(c => c[0] === 'fileOpen'), false);
++    assert.equal(h.page.libraryNotesExporting, false); assert.equal(h.page.noticeText, '');
++  }
++});
++
++test('export preference failures roll back to the last successful value without touching a later book', async () => {
++  const h = await exportPanelHarness(); const first = deferred(); const second = deferred(); let calls = 0;
++  h.hooks.saveNotesExportPreferences = () => ++calls === 1 ? first.promise : second.promise;
++  const one = h.page.changeNotesExportPreferences('createdTime'); const two = h.page.changeNotesExportPreferences('createdTime');
++  first.reject(new Error('first save failed')); await one; second.reject(new Error('second save failed')); await two;
++  assert.deepEqual(h.page.notesExportPreferences, notesExportModule.exports.defaultNotesExportPreferences());
++  h.page.clearNotice(); const late = deferred(); h.hooks.saveNotesExportPreferences = () => late.promise;
++  const saving = h.page.changeNotesExportPreferences('createdTime'); h.page.closeLibraryNotesExport();
++  h.hooks.books.push(bookFixture('book-b')); h.savedAnnotations.push(annotationFixture('book-b', 'b-note'));
++  await h.page.openGlobalNotes(); await h.page.openLibraryNotes('book-b'); h.page.openLibraryNotesExport();
++  const current = clone(h.page.notesExportPreferences); late.reject(new Error('old book save failed')); await saving;
++  assert.deepEqual(h.page.notesExportPreferences, current); assert.equal(h.page.noticeText, '');
++});
++
++test('late successful preference save updates a reopened panel only if no newer user change exists', async () => {
++  for (const newChange of [false, true]) {
++    const h = await exportPanelHarness(); const oldSave = deferred(); const newSave = deferred(); let count = 0;
++    h.hooks.saveNotesExportPreferences = () => ++count === 1 ? oldSave.promise : newSave.promise;
++    const oldPending = h.page.changeNotesExportPreferences('createdTime');
++    h.page.closeLibraryNotesExport(); h.page.openLibraryNotesExport();
++    assert.equal(h.page.notesExportPreferences.sortField, 'cfi');
++    let newPending;
++    if (newChange) newPending = h.page.changeNotesExportPreferences('cfi');
++    oldSave.resolve(); await oldPending;
++    assert.equal(h.page.notesExportPreferences.sortField, newChange ? 'cfi' : 'createdTime');
++    if (newChange) { assert.equal(h.page.notesExportPreferences.sortDirection, 'desc'); newSave.resolve(); await newPending; }
++    assert.equal(h.page.noticeText, '');
++  }
++});
++
+--- before/tests/notes-export-encoding.test.cjs
++++ after/tests/notes-export-encoding.test.cjs
+@@ -0,0 +1,70 @@
++'use strict';
++// Exercises the actual codec-selection/round-trip guard with fixed GBK vectors.
++// This host Kit adapter is not evidence for Harmony's native codec service.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { test } = require('node:test');
++const ts = require(process.env.READER_TYPESCRIPT || 'D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
++const filename = path.resolve(__dirname, '../entry/src/main/ets/data/NotesExportEncoding.ets');
++function harness() {
++  const calls = [];
++  const hooks = {};
++  const util = {
++    TextEncoder: { create(encoding) {
++      calls.push(['encoder', encoding]);
++      return { encodeInto(text) {
++        if (hooks.error) throw hooks.error;
++        if (hooks.bytes) return new Uint8Array(hooks.bytes);
++        if (encoding === 'utf-8') return new TextEncoder().encode(text);
++        assert.equal(encoding, 'gbk');
++        // Independent known vectors, including lossy '?' for an unsupported emoji.
++        const vectors = { '中文,\r\n': 'd6d0cec42c0d0a', 'A😀B': '413f42', ASCII: '4153434949' };
++        assert.ok(Object.hasOwn(vectors, text), 'declare a fixed test vector');
++        return new Uint8Array(Buffer.from(vectors[text], 'hex'));
++      } };
++    } },
++    TextDecoder: { create(encoding, options) {
++      calls.push(['decoder', encoding, options]);
++      const decoder = new TextDecoder(encoding, options);
++      return { decodeToString(bytes) { return decoder.decode(bytes); } };
++    } }
++  };
++  const output = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
++    fileName: filename.replace(/\.ets$/, '.ts'),
++    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS }, reportDiagnostics: true
++  });
++  assert.deepEqual((output.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error), []);
++  const module = { exports: {} };
++  new Function('require', 'module', 'exports', output.outputText)(name => {
++    assert.equal(name, '@kit.ArkTS'); return { util };
++  }, module, module.exports);
++  return { encode: module.exports.encodeNotesExport, calls, hooks };
++}
++
++test('real export encoder chooses GBK and retains fixed Chinese bytes with CRLF', () => {
++  const h = harness();
++  assert.equal(Buffer.from(h.encode('中文,\r\n', true)).toString('hex'), 'd6d0cec42c0d0a');
++  assert.deepEqual(h.calls, [['encoder', 'gbk'], ['decoder', 'gbk', { fatal: true }]]);
++});
++
++test('lossy GBK replacement and malformed GBK reject rather than returning corrupt output', () => {
++  const h = harness();
++  assert.throws(() => h.encode('A😀B', true), /GBK 无法无损表示/);
++  h.hooks.bytes = [0x81]; // Unfinished two-byte sequence.
++  assert.throws(() => h.encode('ASCII', true));
++});
++
++test('UTF8 accepts Unicode without applying the GBK restriction; empty strings skip codecs', () => {
++  const h = harness();
++  assert.equal(Buffer.from(h.encode('A😀B', false)).toString('utf8'), 'A😀B');
++  assert.deepEqual(h.calls, [['encoder', 'utf-8']]);
++  h.calls.length = 0;
++  assert.equal(h.encode('', true).length, 0); assert.equal(h.encode('', false).length, 0);
++  assert.deepEqual(h.calls, []);
++});
++
++test('native codec failure propagates to the caller before any successful export', () => {
++  const h = harness(); const failure = new Error('codec unavailable'); h.hooks.error = failure;
++  assert.throws(() => h.encode('ASCII', true), error => error === failure);
++});
+--- before/tests/notes-export.test.cjs
++++ after/tests/notes-export.test.cjs
+@@ -81,6 +81,12 @@
+   assert.equal(api.formatNotesJson(book(), [bookmark]).endsWith('\n'), false);
+ });
+ 
++test('JSON export includes the original MD5 normalized to lowercase while keeping absent identities nullable', () => {
++  const identified = { ...book(), fileMd5: '0123456789ABCDEF0123456789ABCDEF' };
++  assert.equal(JSON.parse(api.formatNotesJson(identified, [])).book.fileMd5, '0123456789abcdef0123456789abcdef');
++  assert.equal(JSON.parse(api.formatNotesJson({ ...book(), fileMd5: '' }, [])).book.fileMd5, null);
++});
++
+ test('export sort is independent, uses CFI/date keys, and does not mutate source order', () => {
+   const later = record('B', 'later', '', 'epubcfi(/6/4!/4/2/1:10)', '2026-02-01T00:00:00.000Z');
+   const earlier = record('A', 'earlier', '', 'epubcfi(/6/2!/4/2/1:1)', '2026-01-01T00:00:00.000Z');
+--- before/tests/notes-transfer.test.cjs
++++ after/tests/notes-transfer.test.cjs
+@@ -144,6 +144,8 @@
+   assert.equal(transfer.matchAnxNotesFingerprint({ ...fingerprint, fileMd5: ' same ' }, 'paperboat', 'author', 'different'), 'none');
+   assert.equal(transfer.matchAnxNotesFingerprint({ ...fingerprint, fileMd5: 'same' }, 'paperboat', 'author', ''), 'titleAuthor');
+   assert.equal(transfer.matchAnxNotesFingerprint(fingerprint, 'other', 'author', ''), 'none');
++  assert.equal(transfer.matchAnxNotesFingerprint({ ...fingerprint, fileMd5: ' ABCDEF0123456789ABCDEF0123456789 ' },
++    'other', 'other', 'abcdef0123456789abcdef0123456789'), 'exactMd5');
+   assert.equal(transfer.matchAnxNotesFingerprint({ ...fingerprint, title: '' }, '', 'author', ''), 'none');
+ });
+ 
+--- before/tests/reading-stats.test.cjs
++++ after/tests/reading-stats.test.cjs
+@@ -177,7 +177,7 @@
+   const reading = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
+   fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ reading: JSON.stringify(reading) }));
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 4);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 5);
+   assert.equal((await h.store.listBooks())[0].title, '旧书');
+   assert.equal((await h.store.getBookmarks('old-book'))[0].excerpt, '原文');
+   await h.store.saveProgress('old-book', 'new-cfi', 0.7, '第三章');
+--- before/tests/text-import.test.cjs
++++ after/tests/text-import.test.cjs
+@@ -37,8 +37,9 @@
+   connections.add(db);
+   return {
+     get version() { return Number(db.prepare('PRAGMA user_version').get().user_version); },
+-    set version(value) { db.exec('PRAGMA user_version = ' + Number(value)); },
++    set version(value) { if (context.beforeVersion) context.beforeVersion(value); db.exec('PRAGMA user_version = ' + Number(value)); },
+     async executeSql(sql, args = []) {
++      if (context.beforeSql) await context.beforeSql(sql, args);
+       if (trace) trace.push({ type: 'executeSql', sql, args: args.slice() });
+       db.prepare(sql).run(...args);
+     },
+@@ -89,7 +90,10 @@
+       while (written < length) written += fs.writeSync(targetFd, bytes, written, length - written);
+     }
+   },
+-  async stat(value) { return typeof value === 'number' ? fs.fstatSync(value) : fs.statSync(value); },
++  async stat(value) {
++    const stat = typeof value === 'number' ? fs.fstatSync(value) : fs.statSync(value);
++    return { size: stat.size, mtime: stat.mtimeMs, isFile: () => stat.isFile() };
++  },
+   async lstat(value) { return fs.lstatSync(safePrivatePath(value)); },
+   async access(value) { return fs.existsSync(value); },
+   async mkdir(value, recursion) { this.mkdirSync(value, recursion); },
+@@ -107,8 +111,18 @@
+   Base64Helper: class { async encodeToString(value) { return Buffer.from(value).toString('base64'); } },
+   generateRandomUUID() { return crypto.randomUUID(); }
+ };
++const fileHashHooks = {};
++const hashKit = { async hash(filename, algorithm) {
++  assert.equal(algorithm, 'md5'); safePrivatePath(filename);
++  if (fileHashHooks.before) await fileHashHooks.before(filename);
++  const digest = crypto.createHash(algorithm);
++  for await (const bytes of fs.createReadStream(filename, { highWaterMark: 65536 })) digest.update(bytes);
++  const value = digest.digest('hex').toUpperCase(); // Harmony's FileHash returns uppercase.
++  if (fileHashHooks.after) await fileHashHooks.after(filename);
++  return fileHashHooks.result ?? value;
++} };
+ const kits = {
+-  '@kit.CoreFileKit': { fileIo, fileUri: { FileUri: class { constructor(uri) { this.name = path.basename(uri); } } } },
++  '@kit.CoreFileKit': { fileIo, hash: hashKit, fileUri: { FileUri: class { constructor(uri) { this.name = path.basename(uri); } } } },
+   '@kit.ArkTS': { util, taskpool: {
+     Task: class { constructor(fn, ...args) { this.fn = fn; this.args = args; } },
+     async execute(task) { return task.fn(...task.args); }
+@@ -159,6 +173,7 @@
+   return module.exports;
+ }
+ const sourceRoot = path.join(project, 'entry/src/main/ets');
++const { calculateBookMd5 } = loadArkts(path.join(sourceRoot, 'data/BookFingerprint.ets'));
+ const { prepareTxtImport } = loadArkts(path.join(sourceRoot, 'workers/TxtImportWorker.ets'));
+ const { TxtSegmenter, isChapterHeading } = loadArkts(path.join(sourceRoot, 'data/TxtText.ets'));
+ const { ReaderStore } = loadArkts(path.join(sourceRoot, 'data/ReaderStore.ets'));
+@@ -422,7 +437,7 @@
+   assert.deepEqual(await store.loadSettings(), reading); assert.deepEqual(await store.loadShelfSettings(), shelf);
+   assert.deepEqual(await store.getBook(book.id), original);
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5); }
+   finally { raw.close(); }
+ });
+ 
+@@ -633,7 +648,7 @@
+   store = new ReaderStore(); await store.init({ filesDir });
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 4);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 5);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM reading_annotations').get().n, 0);
+   } finally { check.close(); }
+@@ -667,7 +682,7 @@
+   await store.setBookShelfGroup(book.id, group.id);
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 4);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 5);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { check.close(); }
+   assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
+@@ -813,7 +828,7 @@
+   assert.deepEqual(await store.getBookmarks(book.id), before.bookmarks); assert.deepEqual(await store.getAnnotations(book.id), before.annotations);
+   assert.deepEqual(fs.readFileSync(book.path), originalBytes, 'changing defaults never modifies the book file');
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5); }
+   finally { raw.close(); }
+ });
+ 
+@@ -965,7 +980,7 @@
+   assert.equal(loaded.annotations.length, 1); assert.equal(loaded.annotations[0].id, annotation.id);
+   assert.ok(trace.findIndex(item => item.type === 'executeSql' && item.sql.includes('INSERT INTO reading_annotations')) < trace.findIndex(item => item.type === 'querySql' && item.sql.includes('UNION ALL')));
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 4); }
++  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 5); }
+   finally { check.close(); }
+ });
+ 
+@@ -1105,9 +1120,116 @@
+     const first = await h.store.searchLibrary('QueueToken'); first.noteGroups[0].book.title = 'caller mutation'; first.noteGroups[0].notes[0].text = 'caller mutation';
+     const second = await h.store.searchLibrary('QueueToken');
+     assert.equal(second.noteGroups[0].book.title, book.title); assert.equal(second.noteGroups[0].notes[0].text, annotation.text);
+-    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4);
++    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5);
+     assert.deepEqual(fs.readFileSync(book.path), fileBytes); assert.ok(h.trace.every(item => item.type === 'querySql'));
+   } finally { raw.close(); }
++});
++
++
++test('new book fingerprint uses every original byte before TXT decoding and survives reopen', async () => {
++  const filesDir = path.join(temp, 'full-byte-md5-app'); fs.mkdirSync(filesDir);
++  const source = path.join(temp, 'full-byte-md5.txt');
++  const original = Buffer.from('\uFEFF第一章\r\n' + 'x'.repeat(70000) + '中文😀');
++  fs.writeFileSync(source, original);
++  let store = new ReaderStore(); await store.init({ filesDir });
++  const book = await store.importUri(source);
++  const expected = crypto.createHash('md5').update(original).digest('hex');
++  assert.equal(book.fileMd5, expected);
++  assert.notEqual(book.fileMd5, crypto.createHash('md5').update(original.subarray(0, 65536)).digest('hex'));
++  assert.equal((await store.getBookWithFingerprint(book.id)).fileMd5, expected);
++  await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir });
++  assert.equal((await store.getBook(book.id)).fileMd5, expected);
++  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
++  try { assert.equal(raw.prepare('SELECT file_md5 FROM books WHERE id=?').get(book.id).file_md5, expected); }
++  finally { raw.close(); }
++});
++
++test('hash failure or invalid native digest leaves no imported row or private copy', async () => {
++  for (const mode of ['error', 'invalid']) {
++    const filesDir = path.join(temp, 'hash-failure-' + mode); fs.mkdirSync(filesDir);
++    const source = path.join(temp, 'hash-failure-' + mode + '.txt'); fs.writeFileSync(source, '第一章\n正文');
++    const store = new ReaderStore(); await store.init({ filesDir });
++    try {
++      if (mode === 'error') fileHashHooks.before = () => { throw new Error('native hash unavailable'); };
++      else fileHashHooks.result = 'not-a-digest';
++      await assert.rejects(store.importUri(source), /native hash unavailable|MD5 计算结果无效/);
++    } finally { delete fileHashHooks.before; delete fileHashHooks.result; }
++    assert.deepEqual(await store.listBooks(), []);
++    assert.deepEqual(fs.readdirSync(path.join(filesDir, 'books')), []);
++    assert.equal(fs.readFileSync(source, 'utf8'), '第一章\n正文', 'picker source is untouched');
++  }
++});
++
++test('missing, resized, same-length changed, and mid-hash changed originals cannot replace an established identity', async () => {
++  const filesDir = path.join(temp, 'hash-change-app'); fs.mkdirSync(filesDir);
++  const source = path.join(temp, 'hash-change.txt'); fs.writeFileSync(source, '第一章\noriginal');
++  const store = new ReaderStore(); await store.init({ filesDir }); const book = await store.importUri(source);
++  const original = fs.readFileSync(book.path);
++  fs.writeFileSync(safePrivatePath(book.path), Buffer.from(original).fill(0x78));
++  await assert.rejects(store.getBookWithFingerprint(book.id), /已保存的 MD5 不一致/);
++  assert.equal((await store.getBook(book.id)).fileMd5, book.fileMd5);
++  fs.writeFileSync(safePrivatePath(book.path), original.subarray(1));
++  await assert.rejects(store.getBookWithFingerprint(book.id), /大小已变化/);
++  fs.writeFileSync(safePrivatePath(book.path), original);
++  fileHashHooks.after = filename => fs.appendFileSync(safePrivatePath(filename), 'x');
++  try { await assert.rejects(store.getBookWithFingerprint(book.id), /核验期间发生变化/); }
++  finally { delete fileHashHooks.after; }
++  fs.unlinkSync(safePrivatePath(book.path));
++  await assert.rejects(store.getBookWithFingerprint(book.id));
++  assert.equal((await store.getBook(book.id)).fileMd5, book.fileMd5);
++});
++
++async function v4IdentityFixture(label) {
++  const filesDir = path.join(temp, label); fs.mkdirSync(filesDir);
++  const source = path.join(temp, label + '.txt'); fs.writeFileSync(source, '第一章\n迁移原文');
++  const store = new ReaderStore(); await store.init({ filesDir }); const book = await store.importUri(source);
++  await store.saveProgress(book.id, 'epubcfi(/6/2!/4/2/1:2)', 0.7, '第一章');
++  const mark = await store.addBookmark(book.id, book.location || 'epubcfi(/6/2!/4/2/1:1)', '旧书签', 0.4, '旧摘录');
++  const annotation = await store.saveAnnotation({ id: 'old-identity-note', bookId: book.id, location: mark.location,
++    text: '旧原文', chapter: '第一章', kind: 'highlight', color: '#66ccff', note: '旧想法', createdAt: 100, updatedAt: 100, progress: 0.4 });
++  const group = await store.createShelfGroup('保留组'); await store.setBookShelfGroup(book.id, group.id);
++  await store.saveReadingActivity({ batchId: 'identity-batch', sessionId: 'identity-session', date: '2026-12-11', durationMs: 1234, lastReadAt: 1796918400000 });
++  await store.saveSettings({ fontSize: 25, lineHeight: 2, theme: 'dark', flow: 'scrolled' });
++  const saved = await store.getBook(book.id); await store.flush(); closeConnections();
++  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
++  raw.exec('ALTER TABLE books DROP COLUMN file_md5; PRAGMA user_version = 4'); raw.close();
++  return { filesDir, book, saved, mark, annotation, group };
++}
++
++test('v4 additive migration preserves every existing relation and backfills identity only on demand', async () => {
++  const f = await v4IdentityFixture('identity-migration-v4');
++  let store = new ReaderStore(); await store.init({ filesDir: f.filesDir });
++  assert.deepEqual(await store.getBook(f.book.id), { ...f.saved, fileMd5: '' });
++  assert.deepEqual(await store.getBookmarks(f.book.id), [f.mark]);
++  assert.deepEqual(await store.getAnnotations(f.book.id), [f.annotation]);
++  assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: f.book.id, groupId: f.group.id }]);
++  assert.deepEqual(await store.loadSettings(), { fontSize: 25, lineHeight: 2, theme: 'dark', flow: 'scrolled' });
++  const before = await store.getBook(f.book.id);
++  const verified = await store.getBookWithFingerprint(f.book.id);
++  assert.deepEqual(verified, { ...before, fileMd5: f.book.fileMd5 });
++  closeConnections(); store = new ReaderStore(); await store.init({ filesDir: f.filesDir });
++  assert.equal((await store.getBook(f.book.id)).fileMd5, f.book.fileMd5);
++  const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
++  try {
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5);
++    assert.equal(raw.prepare('SELECT duration_ms FROM reading_activity').get().duration_ms, 1234);
++    assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
++  } finally { raw.close(); }
++});
++
++test('failed v5 version update rolls back the new column and can retry without losing the v4 book', async () => {
++  const f = await v4IdentityFixture('identity-migration-rollback');
++  const store = new ReaderStore();
++  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 5) throw new Error('injected migration failure'); } }), /injected migration failure/);
++  const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
++  try {
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4);
++    assert.equal(raw.prepare('PRAGMA table_info(books)').all().some(row => row.name === 'file_md5'), false);
++    assert.equal(raw.prepare('SELECT note FROM reading_annotations').get().note, '旧想法');
++    assert.equal(raw.prepare('SELECT location FROM books').get().location, f.saved.location);
++  } finally { raw.close(); }
++  await store.init({ filesDir: f.filesDir });
++  assert.deepEqual(await store.getBook(f.book.id), { ...f.saved, fileMd5: '' });
+ });
+ 
+ after(() => {

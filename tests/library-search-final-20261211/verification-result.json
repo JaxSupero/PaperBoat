@@ -1,0 +1,97 @@
+{
+  "verifiedAt": "2026-12-11T11:06:25.300Z",
+  "sourceRoot": "F:\\DSH\\鸿蒙阅读工作区\\anx-harmony-reader",
+  "runtime": "C:\\Users\\WINGS\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\bin\\node.exe",
+  "node": "v24.21.0",
+  "handoffHashesMatch": true,
+  "regressionExitCode": 0,
+  "tests": [
+    {
+      "name": "host",
+      "log": "host-regression.log",
+      "argv": [
+        "--test",
+        "--test-isolation=none",
+        "tests/native-page.test.cjs",
+        "tests/text-import.test.cjs",
+        "tests/notes-transfer.test.cjs",
+        "tests/notes-library.test.cjs",
+        "tests/annotation-defaults.test.cjs",
+        "tests/web-assets.test.cjs",
+        "tests/bootstrap.test.cjs"
+      ],
+      "startedAt": "2026-12-11T11:05:31.085Z",
+      "finishedAt": "2026-12-11T11:05:49.762Z",
+      "exitCode": 0,
+      "signal": null,
+      "tests": 210,
+      "passed": 210,
+      "logSha256": "7037ef49b744af89eec9d424886885c5ad6db2067a76ea962c1dcf3e26eba0e2"
+    },
+    {
+      "name": "statistics",
+      "log": "reading-stats-regression.log",
+      "argv": [
+        "--test",
+        "--test-isolation=none",
+        "tests/reading-stats.test.cjs"
+      ],
+      "startedAt": "2026-12-11T11:05:49.782Z",
+      "finishedAt": "2026-12-11T11:05:56.782Z",
+      "exitCode": 0,
+      "signal": null,
+      "tests": 14,
+      "passed": 14,
+      "logSha256": "5b53111b3f0ea5698620dc6755ee819dae58e51f80c95a7776606a3e2fc2f67b"
+    },
+    {
+      "name": "commands",
+      "log": "command-regression.log",
+      "argv": [
+        "tests/engine-commands.mjs"
+      ],
+      "startedAt": "2026-12-11T11:05:56.800Z",
+      "finishedAt": "2026-12-11T11:05:57.637Z",
+      "exitCode": 0,
+      "signal": null,
+      "logSha256": "870e9ab0d9e2d699f7e04659b83a6fdce5a6ad7e196f2d3bc45acc48df6f6e64"
+    },
+    {
+      "name": "zip",
+      "log": "zip-regression.log",
+      "argv": [
+        "tests/engine-zip.mjs"
+      ],
+      "startedAt": "2026-12-11T11:05:57.651Z",
+      "finishedAt": "2026-12-11T11:05:57.780Z",
+      "exitCode": 0,
+      "signal": null,
+      "logSha256": "89d763d64668f8b5bdf5582e3e98e8e0c5dfb36aa39745569840aa82aa4a6881"
+    }
+  ],
+  "sourcesUnchanged": true,
+  "buildExitCode": 0,
+  "inputsUnchanged": true,
+  "buildRoot": "F:\\DSH\\.paperboat-build\\note06-verification-hbGfpD",
+  "hapActuallyGenerated": true,
+  "hap": {
+    "path": "deliverables/PaperBoat-library-search-20261211-unsigned.hap",
+    "bytes": 1403260,
+    "sha256": "432dfeed83507e19c5e673359d4f6658678d55c59bb93016131f747e90f09dc3"
+  },
+  "buildLog": {
+    "path": "deliverables/build-library-search-20261211.log",
+    "sha256": "d4b6e0e7c37d765170da16844995127316be08d79ad4e866a5f4b0e04cf2ee64"
+  },
+  "workspaceReceipt": {
+    "path": "tests/library-search-final-20261211/build-workspace.json",
+    "sha256": "8675d764d7ae12303f848592b8ad40cb8bc74d105f74e731464dc438b0eb2640"
+  },
+  "historicalEngineOutputUnchanged": true,
+  "priorDeliverablesUnchanged": true,
+  "gitDiffAvailable": false,
+  "limitations": [
+    "No device UI acceptance or signing performed",
+    "No production source or test file edits made"
+  ]
+}

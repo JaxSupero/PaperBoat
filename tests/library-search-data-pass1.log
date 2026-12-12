@@ -1,0 +1,46 @@
+﻿✔ UTF-8 BOM, CRLF normalization and Chinese / English chapter recognition (16.6582ms)
+✔ GBK bytes, including a non-UTF8 sequence after a 64 KiB ASCII prefix (14.3139ms)
+✔ UTF-16 little / big endian BOM and conservative BOM-less inference (10.9507ms)
+✔ UTF-8 sequence split across byte reads and long unbroken paragraphs keep every character (119.3132ms)
+✔ segmenter normalizes CR/LF across calls and preserves headings across decoded chunks (0.4008ms)
+✔ rejects empty, whitespace-only, binary and unsupported UTF-32 text (12.1825ms)
+✔ real SQLite stores import, bookmarks, CFI progress and settings across a simulated restart (305.091ms)
+✔ ReaderRuntime coalesces rapid and in-flight position updates and restores the latest CFI (233.3468ms)
+✔ failed imports leave no library row and unsupported files/settings are handled (193.3444ms)
+✔ shelf preferences survive a restart independently of reading settings (215.5285ms)
+✔ shelf preference writes normalize unknown values and persist only recognized choices (266.4254ms)
+✔ shelf preference reads normalize legacy or corrupt disk values on a fresh store (954.1007ms)
+✔ global notes view sort survives SQLite reopen without changing reading, shelf, book data or DB version (218.4189ms)
+✔ canonical notes view keys fall back independently for missing, malformed and unrecognized values (1841.157ms)
+✔ notes sort writes and reads share the store queue, flush waits, and caller mutations do not change pending writes (174.5104ms)
+✔ shelf groups persist across restart and deleting groups or books preserves unrelated reading data (331.8014ms)
+✔ group names normalize whitespace, reject invalid or duplicate names and bound the number of groups (1557.676ms)
+✔ real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion (289.2765ms)
+✔ annotations v4 are isolated, idempotent, bounded, transactional and deleted with books (326.574ms)
+✔ actual v2 schema gains group and annotation tables while keeping books, progress, bookmarks, statistics and legacy preferences (434.7364ms)
+✔ Anx annotation batch import preserves source dates and skips identical content including missing-date fallbacks (245.3697ms)
+✔ Anx annotation import validates all items and SQLite rolls back an injected second-row failure (253.5554ms)
+✔ Anx batch import respects existing capacity atomically and duplicate imports do not use a slot (634.0547ms)
+✔ global annotation defaults survive real reopen and preserve old preferences, DB v4 and existing book records (269.8077ms)
+✔ canonical annotation preference fields fall back independently without parsing truthy or malformed disk values (2551.2922ms)
+✔ annotation preference writes capture all fields before queueing and three puts plus flush cannot be interleaved (190.8025ms)
+✔ global notes groups books by SQL count across annotations and bookmarks while excluding empty and removed books (432.9111ms)
+✔ loadNotesBook returns one book snapshot with annotations and bookmarks, without changing any stored data (227.3202ms)
+✔ global notes reads serialize behind writes and return committed records without changing database version (217.8732ms)
+✔ library search trims empty queries without scanning and caps trimmed query text at 256 units (235.4131ms)
+✔ library search books match only title or author with the documented local time ordering (378.9041ms)
+✔ library search annotation text, thought and chapter match independently and retain original fields (256.7233ms)
+✔ library search includes bookmarks by label and excerpt with explicit v4 projection (211.2096ms)
+✔ library search preserves descending hit-time group order and group-internal order across books (359.9402ms)
+✔ library search excludes hard-deleted books and orphaned note rows without changing deletion behavior (316.9342ms)
+✔ library search binds quotes and preserves SQL LIKE percent and underscore wildcard semantics (252.1266ms)
+✔ library search is read-only, preserves DB v4 and queued writes are visible before a subsequent search (233.6153ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15694.1878
+TEST_PROCESS_EXIT_CODE=0

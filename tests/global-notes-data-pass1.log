@@ -1,0 +1,83 @@
+﻿✔ UTF-8 BOM, CRLF normalization and Chinese / English chapter recognition (16.1119ms)
+✔ GBK bytes, including a non-UTF8 sequence after a 64 KiB ASCII prefix (15.5524ms)
+✔ UTF-16 little / big endian BOM and conservative BOM-less inference (11.729ms)
+✔ UTF-8 sequence split across byte reads and long unbroken paragraphs keep every character (100.0653ms)
+✔ segmenter normalizes CR/LF across calls and preserves headings across decoded chunks (0.3548ms)
+✔ rejects empty, whitespace-only, binary and unsupported UTF-32 text (8.5264ms)
+✔ real SQLite stores import, bookmarks, CFI progress and settings across a simulated restart (333.2802ms)
+✔ ReaderRuntime coalesces rapid and in-flight position updates and restores the latest CFI (257.3733ms)
+✔ failed imports leave no library row and unsupported files/settings are handled (222.563ms)
+✔ shelf preferences survive a restart independently of reading settings (219.8306ms)
+✔ shelf preference writes normalize unknown values and persist only recognized choices (289.9995ms)
+✔ shelf preference reads normalize legacy or corrupt disk values on a fresh store (1026.4184ms)
+✔ global notes view sort survives SQLite reopen without changing reading, shelf, book data or DB version (263.1377ms)
+✔ canonical notes view keys fall back independently for missing, malformed and unrecognized values (2003.9571ms)
+✔ notes sort writes and reads share the store queue, flush waits, and caller mutations do not change pending writes (208.8176ms)
+✔ shelf groups persist across restart and deleting groups or books preserves unrelated reading data (381.4159ms)
+✔ group names normalize whitespace, reject invalid or duplicate names and bound the number of groups (1660.9077ms)
+✔ real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion (345.0916ms)
+✔ annotations v4 are isolated, idempotent, bounded, transactional and deleted with books (387.0038ms)
+✔ actual v2 schema gains group and annotation tables while keeping books, progress, bookmarks, statistics and legacy preferences (454.1315ms)
+✔ Anx annotation batch import preserves source dates and skips identical content including missing-date fallbacks (269.9022ms)
+✔ Anx annotation import validates all items and SQLite rolls back an injected second-row failure (257.6559ms)
+✔ Anx batch import respects existing capacity atomically and duplicate imports do not use a slot (653.4105ms)
+✔ global annotation defaults survive real reopen and preserve old preferences, DB v4 and existing book records (261.162ms)
+✔ canonical annotation preference fields fall back independently without parsing truthy or malformed disk values (2859.0771ms)
+✔ annotation preference writes capture all fields before queueing and three puts plus flush cannot be interleaved (218.6409ms)
+✖ global notes groups books by SQL count across annotations and bookmarks while excluding empty and removed books (387.6278ms)
+✔ loadNotesBook returns one book snapshot with annotations and bookmarks, without changing any stored data (262.5782ms)
+✔ global notes reads serialize behind writes and return committed records without changing database version (227.8515ms)
+✖ F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\text-import.test.cjs (188.6296ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 28
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14525.3988
+
+✖ failing tests:
+
+test at tests\text-import.test.cjs:911:1
+✖ global notes groups books by SQL count across annotations and bookmarks while excluding empty and removed books (387.6278ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'global-notes-41',
+  +   'global-notes-43',
+  +   'global-notes-44'
+  -   '同名',
+  -   '单条',
+  -   '仅书签'
+    ]
+  
+      at TestContext.<anonymous> (F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\text-import.test.cjs:928:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [Array],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\text-import.test.cjs:967:1
+✖ F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\text-import.test.cjs (188.6296ms)
+  Error: EPERM, Permission denied: \\?\C:\Users\WINGS\AppData\Local\Temp\harmony-reader-text-fK2D54 '\\?\C:\Users\WINGS\AppData\Local\Temp\harmony-reader-text-fK2D54'
+      at Object.rmSync (node:fs:1282:18)
+      at TestContext.<anonymous> (F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\text-import.test.cjs:973:6)
+      at TestHook.runInAsyncScope (node:async_hooks:227:14)
+      at TestHook.run (node:internal/test_runner/test:1402:25)
+      at TestHook.run (node:internal/test_runner/test:1757:18)
+      at TestHook.run (node:internal/util:581:20)
+      at Test.runHook (node:internal/test_runner/test:1289:20)
+      at after (node:internal/test_runner/test:1342:20)
+      at Test.run (node:internal/test_runner/test:1428:13) {
+    errno: 1,
+    code: 'EPERM',
+    path: '\\\\?\\C:\\Users\\WINGS\\AppData\\Local\\Temp\\harmony-reader-text-fK2D54',
+    syscall: 'rm'
+  }

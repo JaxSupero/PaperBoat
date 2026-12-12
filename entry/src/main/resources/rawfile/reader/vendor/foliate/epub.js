@@ -794,12 +794,28 @@ class Loader {
         const tryLoadBlob = Promise.resolve().then(() => this.loadBlob(href))
         return this.createURL(href, tryLoadBlob, mediaType, parent)
     }
-    async loadHref(href, base, parents = []) {
-        if (isExternal(href)) return href
-        const path = resolveURL(href, base)
+    async loadHref(href, base, parents = [], embedRaster = false) {
+        if (!href || isExternal(href) || href.startsWith('#')) return href
+        const hrefPath = href.split(/[?#]/, 1)[0]
+        const path = resolveURL(hrefPath, base)
         const item = this.manifest.find(item => item.href === path)
         if (!item) return href
-        return this.loadItem(item, parents.concat(base))
+        let url
+        if (embedRaster && /^image\/(?:png|jpeg|gif|webp|avif)$/i.test(item.mediaType)) {
+            // SVG-as-image cannot fetch nested Blob URLs in Chromium/ArkWeb.
+            // Embed only manifest raster bytes, preserving the image MIME type;
+            // SVG markup and external URLs still pass through the normal loader.
+            const blob = await this.loadBlob(item.href)
+            if (!blob) return ''
+            url = await new Promise((resolve, reject) => {
+                const reader = new FileReader()
+                reader.onload = () => resolve(reader.result)
+                reader.onerror = () => reject(reader.error)
+                reader.readAsDataURL(new Blob([blob], { type: item.mediaType }))
+            })
+        } else url = await this.loadItem(item, parents.concat(base))
+        const fragment = href.includes('#') ? href.slice(href.indexOf('#')) : ''
+        return url && fragment ? url + fragment : url
     }
     async loadReplaced(item, parents = []) {
         const { href, mediaType } = item
@@ -841,15 +857,25 @@ class Loader {
                 }
             }
             // replace hrefs (excluding anchors)
+            const isSVGImage = el => el.namespaceURI === 'http://www.w3.org/2000/svg'
+                && el.localName === 'image'
             const replace = async (el, attr) => el.setAttribute(attr,
-                await this.loadHref(el.getAttribute(attr), href, parents))
+                await this.loadHref(el.getAttribute(attr), href, parents, isSVGImage(el)))
             for (const el of doc.querySelectorAll('link[href]')) await replace(el, 'href')
             for (const el of doc.querySelectorAll('[src]')) await replace(el, 'src')
             for (const el of doc.querySelectorAll('[poster]')) await replace(el, 'poster')
             for (const el of doc.querySelectorAll('object[data]')) await replace(el, 'data')
-            for (const el of doc.querySelectorAll('[*|href]:not([href])'))
-                el.setAttributeNS(NS.XLINK, 'href', await this.loadHref(
-                    el.getAttributeNS(NS.XLINK, 'href'), href, parents))
+            // Replace resource hrefs but leave anchors to the view's link handler.
+            for (const el of doc.querySelectorAll('[href]:not(a[href])')) {
+                const value = el.getAttribute('href')
+                if (value && !value.startsWith('#')) await replace(el, 'href')
+            }
+            for (const el of doc.querySelectorAll('[*|href]')) {
+                const value = el.getAttributeNS(NS.XLINK, 'href')
+                if (value && !value.startsWith('#')) {
+                    el.setAttributeNS(NS.XLINK, 'href', await this.loadHref(value, href, parents, isSVGImage(el)))
+                }
+            }
             for (const el of doc.querySelectorAll('[srcset]'))
                 el.setAttribute('srcset', await replaceSeries(el.getAttribute('srcset'),
                     /(\s*)(.+?)\s*((?:\s[\d.]+[wx])+\s*(?:,|$)|,\s+|$)/g,

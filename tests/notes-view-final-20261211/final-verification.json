@@ -1,0 +1,101 @@
+{
+  "verifiedAt": "2026-12-11T05:46:01.705Z",
+  "baseline": "Anx v1.15.0-beta.3 / ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "implementedScope": "NOTE-05 single-book list sort, independent type/color filters, bookmark visibility and lazy list source",
+  "hostTests": 165,
+  "hostPassed": 165,
+  "statisticsTests": 14,
+  "statisticsPassed": 14,
+  "commands": "PASS",
+  "zipChecks": 9,
+  "browserChecks": 40,
+  "browserReceipt": "tests/annotation-browser-fixed-20261211/verification-receipt.json",
+  "browserEvidenceReused": true,
+  "unchangedReaderAssetCount": 20,
+  "browserScope": "Unchanged reader engine only; no native filter UI claim",
+  "testedSourcesMatchCurrent": true,
+  "buildInputsMatchCurrent": true,
+  "buildExitCode": 0,
+  "buildPath": "F:\\DSH\\.paperboat-build\\paperboat-nqy8k9",
+  "buildCompletedAt": "2026-12-11T05:37:31.730Z",
+  "buildTasksExecuted": 34,
+  "buildDuration": "20 s 387 ms",
+  "hap": {
+    "path": "deliverables/PaperBoat-notes-view-20261211-unsigned.hap",
+    "bytes": 1135514,
+    "sha256": "59ba694a737526e65eb5d93fedfe5231ccaf3ce164dabb618bd2e7a0354ea1b8",
+    "signed": false,
+    "verifiedReaderAssets": 20,
+    "verifiedBuildInputs": 52
+  },
+  "arkuiArkwebDeviceAcceptance": "not executed",
+  "originalAnxRoundtrip": "not executed",
+  "githubPublished": false,
+  "limitations": [
+    "Simplified pinned CFI ordering retained; malformed CFI is not a full-spec ordering guarantee",
+    "Nonstandard CFI integer components above Number safe precision are not yet guaranteed to match Dart native int64"
+  ],
+  "fullParityComplete": false,
+  "evidence": [
+    {
+      "path": "tests/notes-view-final-20261211/host-runs.json",
+      "sha256": "9e865d2ce83f67074560e682c3581f0bd1a1c2a0905703724e512e0e519e3c4a",
+      "bytes": 14449
+    },
+    {
+      "path": "tests/notes-view-final-20261211/host-regression.log",
+      "sha256": "72fa22b87761406f0c2464b6eb02d7636a9123b16511d5c5cf29d21a148a5336",
+      "bytes": 17264
+    },
+    {
+      "path": "tests/notes-view-final-20261211/reading-stats-regression.log",
+      "sha256": "79f8bb320d666c01fe2c59d64dc3a90f109de59dca6af7089dd5383167d408a6",
+      "bytes": 1920
+    },
+    {
+      "path": "tests/notes-view-final-20261211/command-regression.log",
+      "sha256": "fce56f147f4a6bb5b2bcbcf446d0fa5d7de81e5192c0c2e09d6d2a1fcee839f3",
+      "bytes": 947
+    },
+    {
+      "path": "tests/notes-view-final-20261211/zip-regression.log",
+      "sha256": "7649b90fbc0269dc3aa12dbdf559dbae7fbd869072285a676ac3bdfd430d2abe",
+      "bytes": 391
+    },
+    {
+      "path": "tests/notes-view-final-20261211/build-final.log",
+      "sha256": "fb54bc502b8c8773e73b2df58f8103c59060f02e37823efe4e88e5b28ba65c50",
+      "bytes": 16818
+    },
+    {
+      "path": "tests/notes-view-final-20261211/build-workspace.json",
+      "sha256": "0eeaea13f0ca15e621da5af3d6926981074e5651146fb9f895aa18180d8e9237",
+      "bytes": 8636
+    },
+    {
+      "path": "tests/notes-view-final-20261211/hap-verification.json",
+      "sha256": "1f10b72e60b91a5e92a696ba85ae2a7033b2fa87b11de0907e9bfcc477a4d08d",
+      "bytes": 698
+    },
+    {
+      "path": "tests/notes-view-final-20261211/source-manifest.json",
+      "sha256": "a35cc9da2ce99e56c31e27de8251ada593da67ae4217d79d13a5e996756841de",
+      "bytes": 7652
+    },
+    {
+      "path": "tests/notes-view-final-20261211/brand-resources.json",
+      "sha256": "e29c570444325e31f97c8d04dbb1dd935d2b8b0f477687987453bc7a3b3f997b",
+      "bytes": 2030
+    },
+    {
+      "path": "tests/notes-view-final-20261211/source-review.diff",
+      "sha256": "9bf0cc396c97f161617036d73f46f6c11e2fd54a8d8f3a4a8ceed8052a81ad9f",
+      "bytes": 36321
+    },
+    {
+      "path": "tests/notes-view-final-20261211/source-review.json",
+      "sha256": "a565718c08fbd04b9032f0e34988e99237d4abbdb0fbc6b20439d81827ab9dd8",
+      "bytes": 2122
+    }
+  ]
+}

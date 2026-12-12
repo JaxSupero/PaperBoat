@@ -1,0 +1,38 @@
+{
+  "kind": "collected-job-receipt-and-results",
+  "rawStdoutCapturedToFile": false,
+  "note": "This is an explicit receipt transcribed from the collected tool job outcome and the actual results.json, not a raw browser stdout log.",
+  "jobId": "pwsh-d3553fb13666424d",
+  "command": "& 'D:\\DevEcoStudio\\tools\\node\\node.exe' tests/engine-browser.mjs",
+  "nodeVersion": "v24.14.1",
+  "status": "completed",
+  "exitCode": 0,
+  "jobOutputCollected": true,
+  "testedAt": "2026-12-10T15:31:03.810Z",
+  "browser": "Edg/158.0.4370.61",
+  "passed": 31,
+  "results": {
+    "path": "tests/engine-output/results.json",
+    "sha256": "75d3101f7774b5c81d61701f7e1b53029e4f6498347bf7f719f0e2f3f3bdd4d9"
+  },
+  "diagnostics": {
+    "path": "tests/engine-output/diagnostics.json",
+    "sha256": "7a366ed66303d9e1671a28f96a6e3f56f1282872c9eaadab1ec796a54695a157"
+  },
+  "assertedPixels": {
+    "svg-image": [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255],
+    "svg-xlink-image": [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255],
+    "inline-svg-preview": [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255]
+  },
+  "imagePreviewEvents": [true, false, true, false],
+  "imagePreviewOwner": { "bookId": "epub-test", "sessionId": "browser-1" },
+  "externalRequests": [],
+  "consoleErrors": [],
+  "arkwebDeviceTested": false,
+  "epubSha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc",
+  "adapterSha256": "ce0f5c1e1abd893ed74f8cda6048657cdc159f68f2add7a32b3471ec8c5a9110",
+  "earlierJobs": [
+    { "jobId": "pwsh-ce2ef9be1dfe40b3", "status": "completed", "exitCode": 0, "jobOutputCollected": true, "purpose": "baseline alpha-only assertion; 29 checks passed" },
+    { "jobId": "pwsh-e1783293942e4224", "status": "completed", "exitCode": 1, "jobOutputCollected": true, "purpose": "expected red test: exact RGBA rejected broken-image icon before the SVG fix" }
+  ]
+}

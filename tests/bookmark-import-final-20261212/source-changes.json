@@ -1,0 +1,62 @@
+[
+  {
+    "path": "entry/src/main/ets/data/NoteTransfer.ets",
+    "beforeSha256": "f2d7899690ca89105c38c17f5839b89c5c6f1cdb3e028c96a10b796948d7c96f",
+    "afterSha256": "5dc706607962b08abb0d9abfe01b60ec8416254ba015dc7996fad13182fc5223"
+  },
+  {
+    "path": "entry/src/main/ets/data/NotesExport.ets",
+    "beforeSha256": "df915d3279ae05ac4660456774982e788436ce325581a439907b84b75c8ee872",
+    "afterSha256": "e9a888f3ed2d371237bf2d78f37d4ba6a7ddd274318682241cdad1836e96a546"
+  },
+  {
+    "path": "entry/src/main/ets/data/NotesImport.ets",
+    "beforeSha256": null,
+    "afterSha256": "755370f1c1837ef2e5d986f88c95a3316f2880200ca2057923d49b30d3d36e4a"
+  },
+  {
+    "path": "entry/src/main/ets/data/NotesLibrary.ets",
+    "beforeSha256": "63ecee5350856b774c76f200897be535265222f59d5fa0ab2bc4322cfbfe5911",
+    "afterSha256": "cd4e3d29784f92821230e63434f426c024908f98fee8033e945bfaf0c9256a37"
+  },
+  {
+    "path": "entry/src/main/ets/data/ReaderStore.ets",
+    "beforeSha256": "8d8a136c44ac4ec7f32a7693b03dd6874f72fc01ec8d04e6f560a10c0eb9ab9a",
+    "afterSha256": "b8e6142a68314e0bce3d4add66428769319893b6381da61e5259d9cb237d4385"
+  },
+  {
+    "path": "entry/src/main/ets/data/ReaderWebAssets.ets",
+    "beforeSha256": "c3a055e6dc3982635566ad40395d01b7438730c788080fae8ac0a6b04543b407",
+    "afterSha256": "06a3778f4c1116791c36ab2a98f5b314fd0cc0b97d2f1c9a302a010872b0c01e"
+  },
+  {
+    "path": "entry/src/main/ets/model/BookImportModels.ets",
+    "beforeSha256": null,
+    "afterSha256": "60ed8c54dc4a38bed13926952280e6365c5f8dcb7fd4b3ac17df4e5450378f52"
+  },
+  {
+    "path": "entry/src/main/ets/model/NotesImportModels.ets",
+    "beforeSha256": null,
+    "afterSha256": "2251dc915bb6bcb3990c4a8a6ab46dd55f083f379adcc6130fb32f20c139bafe"
+  },
+  {
+    "path": "entry/src/main/ets/model/ReaderModels.ets",
+    "beforeSha256": "e2295ecb7aef90304909816bdc91e70da939d66dd6eb5187b0e527387c331e96",
+    "afterSha256": "b31335b73e64fbdecb861cfdcf38af2387a62186b058572f56bf58203b151554"
+  },
+  {
+    "path": "entry/src/main/ets/pages/Index.ets",
+    "beforeSha256": "cd5ba43af26a2c846cfe621b80df7a59d4328cfd64b681cb30f785cd01d43e05",
+    "afterSha256": "e88093819b3e13b83182e0f9a6f608c07c2b8a4ad19742c5abda551abd2a4445"
+  },
+  {
+    "path": "entry/src/main/resources/rawfile/reader/reader.js",
+    "beforeSha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e",
+    "afterSha256": "fd63f5d538fb02434581fbf2108b1cbfc59c3b75580d19c07b3033c5b7972fd6"
+  },
+  {
+    "path": "entry/src/main/resources/rawfile/reader/tap-policy.mjs",
+    "beforeSha256": null,
+    "afterSha256": "108c2dcedd357974c0a3278f92bd68251148d5a6734c2e863418d36b4d6e62f5"
+  }
+]

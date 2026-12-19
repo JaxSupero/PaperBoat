@@ -1,0 +1,1015 @@
+--- before/tests/native-page.test.cjs
++++ tests/native-page.test.cjs
+@@ -59,6 +59,9 @@
+ const shelfPath = path.join(sourceRoot, 'data/ShelfLibrary.ets');
+ const shelfModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(shelfPath, 'utf8'), shelfPath))(shelfModule, shelfModule.exports);
++const bookTagsPath = path.join(sourceRoot, 'data/BookTags.ets');
++const bookTagsModule = { exports: {} };
++new Function('module', 'exports', transpile(fs.readFileSync(bookTagsPath, 'utf8'), bookTagsPath))(bookTagsModule, bookTagsModule.exports);
+ const annotationPath = path.join(sourceRoot, 'model/AnnotationModels.ets');
+ const annotationModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(annotationPath, 'utf8'), annotationPath))(annotationModule, annotationModule.exports);
+@@ -170,10 +173,51 @@
+   const savedShelfSettings = [];
+   const importedUris = [];
+   const removedBooks = [];
+-  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [] };
++  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [], bookTags: [], bookTagLinks: [] };
+   let timerNumber = 0;
+   let now = 0;
+   const store = {
++    async listBookTags() {
++      calls.push(['listBookTags']); if (hooks.listBookTags) return clone(await hooks.listBookTags());
++      return clone(hooks.bookTags.map(tag => ({ ...tag, bookCount: hooks.bookTagLinks.filter(link => link.tagId === tag.id).length })));
++    },
++    async listBookTagLinks() { calls.push(['listBookTagLinks']); return clone(hooks.listBookTagLinks ? await hooks.listBookTagLinks() : hooks.bookTagLinks); },
++    async createBookTag(name, color) {
++      calls.push(['createBookTag', name, color]);
++      if (hooks.createBookTag) return clone(await hooks.createBookTag(name, color));
++      const safe = bookTagsModule.exports.normalizedTagName(name); const safeColor = bookTagsModule.exports.normalizedTagColor(color);
++      const old = hooks.bookTags.find(tag => tag.name.toLowerCase() === safe.toLowerCase());
++      if (old) return clone(old);
++      const tag = { id: 'tag-' + (hooks.bookTags.length + 1), name: safe, color: safeColor, bookCount: 0 };
++      hooks.bookTags.push(tag); return clone(tag);
++    },
++    async updateBookTag(id, name, color) {
++      calls.push(['updateBookTag', id, name, color]); if (hooks.updateBookTag) await hooks.updateBookTag(id, name, color);
++      const tag = hooks.bookTags.find(tag => tag.id === id); if (!tag) throw new Error('所选标签已不存在');
++      tag.name = bookTagsModule.exports.normalizedTagName(name); tag.color = bookTagsModule.exports.normalizedTagColor(color);
++    },
++    async renameBookTag(id, name) {
++      calls.push(['renameBookTag', id, name]); if (hooks.renameBookTag) await hooks.renameBookTag(id, name);
++      const tag = hooks.bookTags.find(tag => tag.id === id); if (!tag) throw new Error('所选标签已不存在');
++      tag.name = bookTagsModule.exports.normalizedTagName(name);
++    },
++    async recolorBookTag(id, color) {
++      calls.push(['recolorBookTag', id, color]); if (hooks.recolorBookTag) await hooks.recolorBookTag(id, color);
++      const tag = hooks.bookTags.find(tag => tag.id === id); if (!tag) throw new Error('所选标签已不存在');
++      tag.color = bookTagsModule.exports.normalizedTagColor(color);
++    },
++    async deleteBookTag(id) {
++      calls.push(['deleteBookTag', id]); if (hooks.deleteBookTag) await hooks.deleteBookTag(id);
++      hooks.bookTags = hooks.bookTags.filter(tag => tag.id !== id); hooks.bookTagLinks = hooks.bookTagLinks.filter(link => link.tagId !== id);
++    },
++    async addBookTag(bookId, tagId) {
++      calls.push(['addBookTag', bookId, tagId]); if (hooks.addBookTag) await hooks.addBookTag(bookId, tagId);
++      if (!hooks.bookTagLinks.some(link => link.bookId === bookId && link.tagId === tagId)) hooks.bookTagLinks.push({ bookId, tagId });
++    },
++    async removeBookTag(bookId, tagId) {
++      calls.push(['removeBookTag', bookId, tagId]); if (hooks.removeBookTag) await hooks.removeBookTag(bookId, tagId);
++      hooks.bookTagLinks = hooks.bookTagLinks.filter(link => link.bookId !== bookId || link.tagId !== tagId);
++    },
+     async loadSettings() { return clone(modelModule.exports.defaultReaderSettings()); },
+     async loadDashboardTiles() { return clone(hooks.dashboardTiles ?? dashboardLayoutModule.exports.DEFAULT_DASHBOARD_TILES); },
+     async saveDashboardTiles(value) {
+@@ -479,6 +523,7 @@
+     '../model/AnnotationPreferences': annotationPreferencesModule.exports,
+     '../data/AnnotationDefaults': annotationDefaultsModule.exports,
+      '../data/ShelfLibrary': shelfModule.exports,
++     '../data/BookTags': bookTagsModule.exports,
+      '../data/NoteTransfer': noteTransferModule.exports,
+      '../data/NotesImport': notesImportModule.exports,
+     '../data/ReaderStore': {},
+@@ -3365,3 +3410,120 @@
+   assert.deepEqual(h.page.dashboardTiles, saved); h.page.discardDashboard();
+   assert.deepEqual(h.page.startDashboardDrag('totalTime'), {}); assert.equal(h.page.dashboardDraggedId, '');
+ });
++
++function tagsPageHarness() {
++  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true;
++  const a = bookFixture('tag-book-a'); const b = bookFixture('tag-book-b'); const c = bookFixture('tag-book-c');
++  h.hooks.books = [a, b, c]; h.page.books = clone(h.hooks.books);
++  h.hooks.bookTags = [{ id: 'tag-a', name: '文学', color: '#315d53', bookCount: 2 }, { id: 'tag-b', name: '长篇', color: '#bbccdd', bookCount: 1 }];
++  h.hooks.bookTagLinks = [{ bookId: a.id, tagId: 'tag-a' }, { bookId: a.id, tagId: 'tag-b' }, { bookId: b.id, tagId: 'tag-a' }];
++  h.page.bookTags = clone(h.hooks.bookTags); h.page.bookTagLinks = clone(h.hooks.bookTagLinks); h.page.refreshShelf();
++  return h;
++}
++
++test('shelf tag filters use AND, mutually exclusive untagged, combine group/query and stay out of preferences', async () => {
++  const h = tagsPageHarness(); h.page.chooseTagFilter('tag-a'); assert.equal(h.page.shelfBooks.length, 2);
++  h.page.chooseTagFilter('tag-b'); assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['tag-book-a']);
++  h.page.chooseTagFilter(bookTagsModule.exports.NO_TAG_FILTER); assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['tag-book-c']);
++  h.page.chooseTagFilter('tag-a'); assert.deepEqual(h.page.shelfTagFilter, ['tag-a']);
++  h.page.shelfGroups = [{ id: 'group-a', name: '分组' }]; h.page.shelfAssignments = [{ bookId: 'tag-book-b', groupId: 'group-a' }];
++  await h.page.updateShelf('title', 'epub', 'reading', 'group-a'); assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['tag-book-b']);
++  h.page.changeShelfQuery('tag-book-a'); assert.equal(h.page.shelfBooks.length, 0);
++  assert.ok(h.savedShelfSettings.every(value => !Object.hasOwn(value, 'tags'))); h.page.chooseTagFilter('unknown'); assert.deepEqual(h.page.shelfTagFilter, ['tag-a']);
++  h.hooks.bookTags = []; h.hooks.bookTagLinks = []; await h.page.reloadBooks(); assert.deepEqual(h.page.shelfTagFilter, []);
++});
++
++test('tag modal guards home navigation, import, grouping, removal and reader opening; Back discards only drafts', async () => {
++  const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[0]); assert.equal(h.page.tagPanel, true);
++  h.page.tagNameDraft = '未保存'; h.page.openShelf(); await h.page.openStatistics(); h.page.openGroupPanel(); h.page.openBookGroup(h.page.books[1]);
++  h.page.requestRemoveBook(h.page.books[0]); await h.page.openBook(h.page.books[0]);
++  assert.equal(h.page.route, 'shelf'); assert.equal(h.page.groupPanel, false); assert.equal(h.page.pendingRemoval, null);
++  assert.equal(h.page.onBackPress(), true); assert.equal(h.page.tagPanel, false); assert.equal(h.page.tagNameDraft, '');
++  assert.equal(h.calls.some(call => call[0] === 'createBookTag'), false);
++  h.page.openTagPanel(bookFixture('removed-book')); assert.equal(h.page.tagPanel, false);
++});
++
++test('tag creation and assignment commit independently and retry reuses an existing name without recoloring it', async () => {
++  const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[0]); h.page.tagNameDraft = '新标签'; h.page.tagColorDraft = '#abcdef';
++  h.hooks.addBookTag = async () => { throw new Error('cannot attach'); };
++  await h.page.savePanelTag(); const created = h.hooks.bookTags.find(tag => tag.name === '新标签');
++  assert.ok(created); assert.match(h.page.noticeText, /标签已准备好，添加到书籍失败/); assert.equal(h.page.tagNameDraft, '新标签');
++  h.page.clearNotice(); h.hooks.addBookTag = async () => {}; h.page.tagColorDraft = '#112233'; await h.page.savePanelTag();
++  assert.equal(h.hooks.bookTags.filter(tag => tag.name === '新标签').length, 1); assert.equal(created.color, '#abcdef');
++  assert.ok(h.page.bookTagLinks.some(link => link.bookId === 'tag-book-a' && link.tagId === created.id)); assert.equal(h.page.tagNameDraft, '');
++});
++
++test('tag assignments persist immediately, reject duplicate clicks and retain the previous view on write failure', async () => {
++  const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[1]); const tag = h.page.bookTags[1];
++  const gate = deferred(); h.hooks.addBookTag = () => gate.promise; const pending = h.page.togglePanelBookTag(tag);
++  await h.page.togglePanelBookTag(tag); h.page.closeTagPanel(); assert.equal(h.page.tagPanel, true); assert.equal(h.page.tagBusy, true);
++  assert.equal(h.calls.filter(call => call[0] === 'addBookTag').length, 1); gate.resolve(); await pending;
++  assert.equal(h.page.tagAttached(tag.id), true); h.hooks.removeBookTag = async () => { throw new Error('write failed'); };
++  await h.page.togglePanelBookTag(tag); assert.equal(h.page.tagAttached(tag.id), true); assert.match(h.page.noticeText, /书籍标签未保存/);
++  h.hooks.removeBookTag = async () => {}; await h.page.togglePanelBookTag(tag); assert.equal(h.page.tagAttached(tag.id), false);
++});
++
++test('tag color saves immediately while unsaved rename survives, and stale edit callbacks resolve current tag data', async () => {
++  const h = tagsPageHarness(); h.page.openTagPanel(); const old = clone(h.page.bookTags[0]); h.page.editPanelTag(old);
++  h.page.tagNameDraft = '新书名标签'; await h.page.choosePanelTagColor('#123456');
++  assert.equal(h.hooks.bookTags[0].name, '文学'); assert.equal(h.hooks.bookTags[0].color, '#123456'); assert.equal(h.page.tagNameDraft, '新书名标签');
++  await h.page.savePanelTag(); assert.equal(h.hooks.bookTags[0].name, '新书名标签');
++  h.page.editPanelTag(old); assert.equal(h.page.tagNameDraft, '新书名标签'); assert.equal(h.page.tagColorDraft, '#123456');
++  h.hooks.recolorBookTag = async () => { throw new Error('read only'); }; await h.page.choosePanelTagColor('#112233');
++  assert.equal(h.page.tagColorDraft, '#123456'); assert.equal(h.hooks.bookTags[0].color, '#123456'); assert.match(h.page.noticeText, /颜色未保存/);
++});
++
++test('global tag deletion requires confirmation, removes selected filter and relations while retaining books', async () => {
++  const h = tagsPageHarness(); h.page.chooseTagFilter('tag-a'); h.page.openTagPanel(); const tag = h.page.bookTags[0];
++  await h.page.deletePanelTag(tag); assert.equal(h.calls.some(call => call[0] === 'deleteBookTag'), false);
++  assert.equal(h.page.confirmDeleteTagId, tag.id); await h.page.deletePanelTag(tag);
++  assert.equal(h.page.bookTags.some(item => item.id === tag.id), false); assert.equal(h.page.bookTagLinks.some(link => link.tagId === tag.id), false);
++  assert.deepEqual(h.page.shelfTagFilter, []); assert.equal(h.page.books.length, 3); assert.equal(h.page.confirmDeleteTagId, '');
++});
++
++test('committed tag writes report refresh failure truthfully and explicit refresh recovers current data', async () => {
++  for (const operation of ['add', 'color', 'delete', 'create']) {
++    const h = tagsPageHarness(); h.page.openTagPanel(operation === 'add' ? h.page.books[1] : null); const tag = h.page.bookTags[1];
++    h.hooks.listBookTags = async () => { throw new Error('database busy'); };
++    if (operation === 'add') await h.page.togglePanelBookTag(tag);
++    if (operation === 'color') { h.page.editPanelTag(tag); await h.page.choosePanelTagColor('#123456'); }
++    if (operation === 'delete') { await h.page.deletePanelTag(tag); await h.page.deletePanelTag(tag); }
++    if (operation === 'create') { h.page.tagNameDraft = 'committed'; await h.page.savePanelTag(); }
++    assert.match(h.page.noticeText, /已保存.*刷新失败|已删除.*刷新失败/, operation);
++    h.hooks.listBookTags = null; await h.page.reloadPanelTags(); assert.equal(h.page.noticeText, '');
++    if (operation === 'add') assert.equal(h.page.tagAttached(tag.id), true);
++    if (operation === 'color') assert.equal(h.page.bookTags.find(item => item.id === tag.id).color, '#123456');
++    if (operation === 'delete') assert.equal(h.page.bookTags.some(item => item.id === tag.id), false);
++    if (operation === 'create') assert.equal(h.page.bookTags.some(item => item.name === 'committed'), true);
++  }
++});
++
++test('tag field edits never undo a committed color or name when the canonical list refresh fails', async () => {
++  for (const first of ['color', 'name']) {
++    const h = tagsPageHarness(); h.page.openTagPanel(); const tag = h.page.bookTags[0]; h.page.editPanelTag(tag);
++    h.hooks.listBookTags = async () => { throw new Error('refresh unavailable'); };
++    if (first === 'color') {
++      await h.page.choosePanelTagColor('#112233'); assert.equal(h.hooks.bookTags[0].color, '#112233');
++      assert.equal(h.page.bookTags[0].color, '#315d53', 'stale UI snapshot is deliberately retained on refresh failure');
++      h.page.tagNameDraft = '新名称'; await h.page.savePanelTag();
++    } else {
++      h.page.tagNameDraft = '新名称'; await h.page.savePanelTag(); assert.equal(h.hooks.bookTags[0].name, '新名称');
++      assert.equal(h.page.bookTags[0].name, '文学'); await h.page.choosePanelTagColor('#112233');
++    }
++    assert.equal(h.hooks.bookTags[0].name, '新名称'); assert.equal(h.hooks.bookTags[0].color, '#112233');
++    assert.equal(h.calls.some(call => call[0] === 'updateBookTag'), false, 'independent field edits never send a full stale tag');
++    h.hooks.listBookTags = null; await h.page.reloadPanelTags();
++    assert.equal(h.page.bookTags[0].name, '新名称'); assert.equal(h.page.bookTags[0].color, '#112233');
++  }
++});
++
++test('tag write and refresh results after page release persist but cannot revive modal, drafts or notices', async () => {
++  for (const stage of ['write', 'refresh']) {
++    const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[1]); const tag = h.page.bookTags[1]; const previous = clone(h.page.bookTagLinks);
++    const gate = deferred(); if (stage === 'write') h.hooks.addBookTag = () => gate.promise;
++    else h.hooks.listBookTagLinks = async () => { await gate.promise; return h.hooks.bookTagLinks; };
++    const pending = h.page.togglePanelBookTag(tag); await turn(); h.page.aboutToDisappear(); gate.resolve(); await pending;
++    assert.ok(h.hooks.bookTagLinks.some(link => link.bookId === 'tag-book-b' && link.tagId === tag.id));
++    assert.equal(h.page.tagPanel, false); assert.equal(h.page.tagBusy, false); assert.deepEqual(h.page.bookTagLinks, previous); assert.equal(h.page.noticeText, '');
++  }
++});
+--- before/tests/reading-stats.test.cjs
++++ tests/reading-stats.test.cjs
+@@ -83,9 +83,9 @@
+               if (state.hooks.beforeQuery) await state.hooks.beforeQuery(sql, args, db);
+               return resultSet(db.prepare(sql), args);
+             },
+-            beginTransaction() { db.exec('BEGIN'); },
+-            commit() { db.exec('COMMIT'); },
+-            rollBack() { db.exec('ROLLBACK'); },
++            beginTransaction() { state.trace.push({ type: 'beginTransaction' }); db.exec('BEGIN'); },
++            commit() { state.trace.push({ type: 'commit' }); db.exec('COMMIT'); },
++            rollBack() { state.trace.push({ type: 'rollBack' }); db.exec('ROLLBACK'); },
+             async close() { closeDatabase(db); }
+           };
+         }
+@@ -194,7 +194,7 @@
+   const reading = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
+   fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ reading: JSON.stringify(reading) }));
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 7);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
+   assert.equal((await h.store.listBooks())[0].title, '旧书');
+   assert.equal((await h.store.getBookmarks('old-book'))[0].excerpt, '原文');
+   await h.store.saveProgress('old-book', 'new-cfi', 0.7, '第三章');
+@@ -643,7 +643,7 @@
+   const h = harness();
+   const { before, preferences } = seedV6(h);
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 7);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
+   for (const [table, rows] of Object.entries(before)) {
+     const expected = table === 'reading_activity' ? rows.map(row => Object.assign(Object.create(null), row, { book_id: '' })) : rows;
+     assert.deepEqual(h.sql('SELECT * FROM ' + table + ' ORDER BY rowid'), expected, table);
+@@ -675,7 +675,7 @@
+     const h = harness();
+     const { before, preferences } = seedV6(h);
+     h.state.hooks[failureStage] = value => {
+-      if ((typeof value === 'string' && value.startsWith('ALTER TABLE reading_activity ADD COLUMN book_id')) || value === 7) {
++      if ((typeof value === 'string' && value.startsWith('ALTER TABLE reading_activity ADD COLUMN book_id')) || value === 8) {
+         throw new Error('injected v7 migration ' + failureStage);
+       }
+     };
+@@ -691,7 +691,7 @@
+     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), preferences);
+     delete h.state.hooks[failureStage];
+     await h.open();
+-    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 7);
++    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
+     assert.equal((await h.store.loadReadingStatistics('week', h.state.now)).unassignedDurationMs, 2000);
+     h.close();
+   });
+@@ -701,7 +701,7 @@
+   const h = harness();
+   const filename = privatePath(path.join(h.filesDir, 'reader.db'));
+   let raw = new DatabaseSync(filename);
+-  raw.exec("CREATE TABLE future_payload (value TEXT); INSERT INTO future_payload VALUES ('preserve future data'); PRAGMA user_version = 8");
++  raw.exec("CREATE TABLE future_payload (value TEXT); INSERT INTO future_payload VALUES ('preserve future data'); PRAGMA user_version = 9");
+   const schema = raw.prepare('SELECT * FROM sqlite_master ORDER BY name').all();
+   raw.close();
+   await assert.rejects(h.open(), /数据版本较新/);
+@@ -709,7 +709,7 @@
+   assert.ok(h.state.databases.every(db => !connections.has(db)));
+   raw = new DatabaseSync(filename);
+   try {
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.deepEqual(raw.prepare('SELECT * FROM sqlite_master ORDER BY name').all(), schema);
+     assert.equal(raw.prepare('SELECT value FROM future_payload').get().value, 'preserve future data');
+   } finally { raw.close(); }
+@@ -1381,6 +1381,370 @@
+   h.close();
+ });
+ 
++function seedV7(h) {
++  const fixture = seedV6(h);
++  const db = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++  db.exec(`ALTER TABLE reading_activity ADD COLUMN book_id TEXT NOT NULL DEFAULT '';
++    UPDATE reading_activity SET book_id = 'old-book' WHERE batch_id = 'old-batch-a';
++    CREATE INDEX IF NOT EXISTS bookmarks_book ON bookmarks(book_id, created_at DESC);
++    CREATE INDEX IF NOT EXISTS reading_activity_date ON reading_activity(local_date);
++    CREATE INDEX IF NOT EXISTS reading_activity_session ON reading_activity(session_id);
++    CREATE INDEX IF NOT EXISTS reading_activity_book_date ON reading_activity(book_id, local_date);
++    CREATE INDEX IF NOT EXISTS shelf_book_groups_group ON shelf_book_groups(group_id);
++    CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC);
++    CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location);
++    PRAGMA user_version = 7;`);
++  const before = Object.fromEntries(Object.keys(fixture.before).map(table => [table, db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()]));
++  const columns = db.prepare('PRAGMA table_info(books)').all();
++  db.close();
++  const preferences = { ...fixture.preferences,
++    shelf: JSON.stringify({ sort: 'title', format: 'epub', status: 'reading', group: 'old-group' }),
++    notesViewSortField: 'createdTime', notesViewSortDirection: 'desc',
++    notesExportSortField: 'createdTime', notesExportSortDirection: 'asc', notesExportMergeChapters: false,
++    annotationType: 'underline', annotationColor: 'FF0000', autoMarkSelection: false,
++    statisticsDashboardTiles: JSON.stringify(['continueReading', 'notesTotal', 'topBook']) };
++  fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify(preferences));
++  return { before, preferences, columns };
++}
++
++function tagCoreSnapshot(h) {
++  const tables = ['books', 'chapters', 'bookmarks', 'reading_annotations', 'reading_activity', 'shelf_groups', 'shelf_book_groups'];
++  return { tables: Object.fromEntries(tables.map(table => [table, h.sql('SELECT * FROM ' + table + ' ORDER BY rowid')])),
++    preferences: fs.existsSync(path.join(h.filesDir, 'reader_settings.json')) ? fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8') : '' };
++}
++
++async function tagFixture() {
++  const h = await harness().open();
++  insertBook(h, 'tag-book-a', '标签书A'); insertBook(h, 'tag-book-b', '标签书B');
++  await h.store.saveProgress('tag-book-a', 'epubcfi(/6/2!/4/2/1:5)', 0.5, '保留章节');
++  dashboardAnnotation(h, 'tag-note', 'tag-book-a');
++  await h.store.addBookmark('tag-book-a', 'epubcfi(/6/2!/4/2/1:6)', '保留书签', 0.5, '摘录');
++  await dashboardActivity(h, 'tag-activity', '2026-12-10', 1250, 'tag-book-a');
++  h.group = await h.store.createShelfGroup('与标签独立的分组');
++  await h.store.setBookShelfGroup('tag-book-a', h.group.id);
++  await h.store.saveSettings({ fontSize: 22, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' });
++  return h;
++}
++
++test('real v7 upgrade adds only local tag tables and preserves every relation, book column and preference through reopen', async () => {
++  const h = harness();
++  const fixture = seedV7(h);
++  await h.open();
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++  for (const [table, rows] of Object.entries(fixture.before)) assert.deepEqual(h.sql('SELECT * FROM ' + table + ' ORDER BY rowid'), rows, table);
++  assert.deepEqual(h.sql('PRAGMA table_info(books)'), fixture.columns, 'Book columns and persisted values are unchanged');
++  assert.deepEqual(await h.store.listBookTags(), []);
++  assert.deepEqual(await h.store.listBookTagLinks(), []);
++  assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  assert.deepEqual(plainRows(h, 'PRAGMA foreign_key_list(book_tag_links)').map(row => [row.table, row.from, row.to, row.on_delete]).sort(),
++    [['book_tags', 'tag_id', 'id', 'CASCADE'], ['books', 'book_id', 'id', 'CASCADE']]);
++  assert.ok(h.sql('PRAGMA index_list(book_tag_links)').some(row => row.name === 'book_tag_links_tag'));
++  assert.deepEqual(plainRows(h, 'PRAGMA table_info(book_tag_links)').filter(row => row.pk > 0).map(row => [row.name, row.pk]),
++    [['book_id', 1], ['tag_id', 2]]);
++  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), fixture.preferences);
++  assert.deepEqual(await h.store.loadDashboardTiles(), ['continueReading', 'notesTotal', 'topBook']);
++  assert.deepEqual(await h.store.loadHomeNavigationPreferences(), { showStatistics: false, showNotes: false });
++  const writes = h.state.trace;
++  const begin = writes.findIndex(item => item.type === 'beginTransaction');
++  const end = writes.findIndex(item => item.type === 'commit');
++  for (const prefix of ['CREATE TABLE IF NOT EXISTS book_tags ', 'CREATE TABLE IF NOT EXISTS book_tag_links ', 'CREATE INDEX IF NOT EXISTS book_tag_links_tag ']) {
++    const index = writes.findIndex(item => item.type === 'executeSql' && item.sql.startsWith(prefix));
++    assert.ok(index > begin && index < end, prefix + ' stays within the migration transaction');
++  }
++  assert.ok(writes.findIndex(item => item.type === 'version' && item.value === 8) < end);
++  h.close();
++  const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.getBookmarks('old-book'), [{ id: 'old-mark', bookId: 'old-book', location: 'saved-cfi',
++    label: '旧书签', excerpt: '原文', note: '保留书签想法', progress: 0.4, createdAt: 200, updatedAt: 987 }]);
++  assert.deepEqual(await reopened.listBookTags(), []);
++  assert.equal((await reopened.loadReadingStatistics('all', h.state.now)).totalDurationMs, 2000);
++  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), fixture.preferences);
++  h.close();
++});
++
++const tagMigrationStages = [
++  ['tags-table', 'CREATE TABLE IF NOT EXISTS book_tags '],
++  ['links-table', 'CREATE TABLE IF NOT EXISTS book_tag_links '],
++  ['links-index', 'CREATE INDEX IF NOT EXISTS book_tag_links_tag ']
++];
++for (const [stage, prefix] of tagMigrationStages) {
++  for (const hook of ['beforeSql', 'afterSql']) {
++    test('v8 ' + stage + ' ' + hook + ' failure rolls back all tag schema changes and retries from a real v7 database', async () => {
++      const h = harness();
++      const fixture = seedV7(h);
++      h.state.hooks[hook] = sql => { if (sql.startsWith(prefix)) throw new Error('injected v8 tag migration failure'); };
++      await assert.rejects(h.open(), /injected v8 tag migration/);
++      assert.ok(h.state.databases.every(db => !connections.has(db)));
++      const raw = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++      try {
++        assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
++        assert.deepEqual(raw.prepare("SELECT name FROM sqlite_master WHERE name IN ('book_tags','book_tag_links','book_tag_links_tag')").all(), []);
++        for (const [table, rows] of Object.entries(fixture.before)) assert.deepEqual(raw.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all(), rows, table);
++      } finally { raw.close(); }
++      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), fixture.preferences);
++      delete h.state.hooks[hook];
++      await h.open();
++      assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++      assert.deepEqual(await h.store.listBookTags(), []);
++      assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++      h.close();
++    });
++  }
++}
++for (const hook of ['beforeVersion', 'afterVersion']) {
++  test('v8 ' + hook + ' failure rolls back tag tables, index and version before a clean retry', async () => {
++    const h = harness(); const fixture = seedV7(h);
++    h.state.hooks[hook] = value => { if (value === 8) throw new Error('injected v8 version failure'); };
++    await assert.rejects(h.open(), /injected v8 version/);
++    const raw = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++    try {
++      assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
++      assert.deepEqual(raw.prepare("SELECT name FROM sqlite_master WHERE name IN ('book_tags','book_tag_links','book_tag_links_tag')").all(), []);
++      for (const [table, rows] of Object.entries(fixture.before)) assert.deepEqual(raw.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all(), rows, table);
++    } finally { raw.close(); }
++    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), fixture.preferences);
++    delete h.state.hooks[hook]; await h.open();
++    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++    assert.deepEqual(await h.store.listBookTagLinks(), []);
++    h.close();
++  });
++}
++
++test('tag create trims names, canonicalizes colors and returns the first case-insensitive duplicate without changing its ID or color', async () => {
++  const h = await tagFixture(); const before = tagCoreSnapshot(h);
++  const first = await h.store.createBookTag('  History  ', '#AaBBcC');
++  assert.deepEqual(first, { id: first.id, name: 'History', color: '#aabbcc', bookCount: 0 });
++  const created = h.sql('SELECT * FROM book_tags WHERE id = ?', [first.id]);
++  const duplicate = await h.store.createBookTag('history', '#112233');
++  assert.deepEqual(duplicate, first);
++  assert.deepEqual(h.sql('SELECT * FROM book_tags WHERE id = ?', [first.id]), created);
++  const concurrent = await Promise.all([h.store.createBookTag('Concurrent', '#ABCDEF'), h.store.createBookTag(' concurrent ', '#000000')]);
++  assert.equal(concurrent[0].id, concurrent[1].id);
++  assert.equal(concurrent[1].color, '#abcdef');
++  assert.equal((await h.store.listBookTags()).length, 2);
++  for (const name of ['', '   ', 'x'.repeat(41), 'in\u0000side', 'in\u001fside', 'in\u007fside', null, 12]) {
++    await assert.rejects(h.store.createBookTag(name, '#123456'), /标签|名称|字符/);
++  }
++  for (const color of ['#abc', '#12345678', '123456', 'red', '#xyzxyz', '', null, 12]) {
++    await assert.rejects(h.store.createBookTag('valid', color), /颜色/);
++  }
++  assert.equal((await h.store.createBookTag('中'.repeat(40), '#000000')).name.length, 40);
++  assert.deepEqual(tagCoreSnapshot(h), before, 'tag CRUD does not write books, progress, groups, notes, statistics or preferences');
++  h.close();
++});
++
++test('tag rename may collide without merging IDs or links and same-name creation still returns the oldest matching tag', async () => {
++  const h = await tagFixture(); const before = tagCoreSnapshot(h);
++  const first = await h.store.createBookTag('One', '#112233');
++  const second = await h.store.createBookTag('Two', '#445566');
++  await h.store.addBookTag('tag-book-a', first.id);
++  await h.store.addBookTag('tag-book-b', second.id);
++  const links = await h.store.listBookTagLinks();
++  const timestamps = h.sql('SELECT id,created_at FROM book_tags ORDER BY rowid');
++  await h.store.updateBookTag(second.id, '  ONE  ', '#AABBCC');
++  const tags = await h.store.listBookTags();
++  assert.deepEqual(tags.map(tag => [tag.id, tag.name, tag.color, tag.bookCount]),
++    [[first.id, 'One', '#112233', 1], [second.id, 'ONE', '#aabbcc', 1]]);
++  assert.deepEqual(await h.store.listBookTagLinks(), links);
++  assert.deepEqual(h.sql('SELECT id,created_at FROM book_tags ORDER BY rowid'), timestamps);
++  assert.equal((await h.store.createBookTag('one', '#FFFFFF')).id, first.id);
++  await assert.rejects(h.store.updateBookTag('missing-tag', 'Name', '#123456'), /不存在/);
++  await assert.rejects(h.store.updateBookTag(first.id, 'bad\u0001name', '#123456'), /字符/);
++  await assert.rejects(h.store.updateBookTag(first.id, 'Valid', '#abc'), /颜色/);
++  assert.deepEqual(tagCoreSnapshot(h), before);
++  h.close();
++});
++
++test('tags are many-to-many, add and remove are idempotent, counts survive reopen and groups remain independent', async () => {
++  const h = await tagFixture(); const before = tagCoreSnapshot(h);
++  const alpha = await h.store.createBookTag('Alpha', '#123456');
++  const beta = await h.store.createBookTag('Beta', '#654321');
++  await Promise.all([h.store.addBookTag('tag-book-a', alpha.id), h.store.addBookTag('tag-book-a', alpha.id)]);
++  await h.store.addBookTag('tag-book-a', beta.id);
++  await h.store.addBookTag('tag-book-b', alpha.id);
++  const expected = [{ bookId: 'tag-book-a', tagId: alpha.id }, { bookId: 'tag-book-a', tagId: beta.id },
++    { bookId: 'tag-book-b', tagId: alpha.id }].sort((a, b) => a.bookId.localeCompare(b.bookId) || a.tagId.localeCompare(b.tagId));
++  assert.deepEqual(await h.store.listBookTagLinks(), expected);
++  assert.deepEqual((await h.store.listBookTags()).map(tag => [tag.name, tag.bookCount]), [['Alpha', 2], ['Beta', 1]]);
++  const tags = await h.store.listBookTags(); tags[0].name = 'caller mutation';
++  const links = await h.store.listBookTagLinks(); links[0].bookId = 'caller mutation';
++  assert.equal((await h.store.listBookTags())[0].name, 'Alpha');
++  assert.deepEqual(await h.store.listBookTagLinks(), expected);
++  await h.store.removeBookTag('tag-book-a', beta.id); await h.store.removeBookTag('tag-book-a', beta.id);
++  assert.deepEqual((await h.store.listBookTags()).map(tag => [tag.name, tag.bookCount]), [['Alpha', 2], ['Beta', 0]]);
++  assert.deepEqual(tagCoreSnapshot(h), before);
++  const confirmed = await h.store.listBookTagLinks();
++  h.close(); const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.listBookTagLinks(), confirmed);
++  assert.deepEqual((await reopened.listBookTags()).map(tag => [tag.name, tag.bookCount]), [['Alpha', 2], ['Beta', 0]]);
++  assert.deepEqual(await reopened.listShelfBookGroups(), [{ bookId: 'tag-book-a', groupId: h.group.id }]);
++  h.close();
++});
++
++test('tag creation enforces the 200 global limit while an existing name remains reusable at capacity', async () => {
++  const h = await harness().open();
++  let first;
++  for (let index = 0; index < 200; index++) {
++    const tag = await h.store.createBookTag('Tag ' + index, '#123456');
++    if (index === 0) first = tag;
++  }
++  assert.equal((await h.store.listBookTags()).length, 200);
++  await assert.rejects(h.store.createBookTag('Overflow', '#abcdef'), /200/);
++  assert.deepEqual(await h.store.createBookTag('tag 0', '#ffffff'), first);
++  await h.store.deleteBookTag(first.id);
++  assert.equal((await h.store.createBookTag('Replacement', '#abcdef')).name, 'Replacement');
++  assert.equal((await h.store.listBookTags()).length, 200);
++  h.close();
++});
++
++for (const hook of ['beforeSql', 'afterSql']) {
++  test('failed ' + hook + ' tag deletion restores the tag and every book link without changing other data', async () => {
++    const h = await tagFixture();
++    const tag = await h.store.createBookTag('Delete me', '#abcdef');
++    await h.store.addBookTag('tag-book-a', tag.id); await h.store.addBookTag('tag-book-b', tag.id);
++    const core = tagCoreSnapshot(h); const beforeTags = await h.store.listBookTags(); const beforeLinks = await h.store.listBookTagLinks();
++    h.state.hooks[hook] = sql => { if (sql.startsWith('DELETE FROM book_tags WHERE id')) throw new Error('injected delete failure'); };
++    await assert.rejects(h.store.deleteBookTag(tag.id), /无法删除标签/);
++    assert.deepEqual(await h.store.listBookTags(), beforeTags);
++    assert.deepEqual(await h.store.listBookTagLinks(), beforeLinks);
++    assert.deepEqual(tagCoreSnapshot(h), core);
++    delete h.state.hooks[hook]; await h.store.deleteBookTag(tag.id);
++    assert.deepEqual(await h.store.listBookTags(), []);
++    assert.deepEqual(await h.store.listBookTagLinks(), []);
++    assert.deepEqual(tagCoreSnapshot(h), core);
++    h.close();
++  });
++}
++
++test('tag attachment validates both endpoints and failed insert rolls back cleanly before a retry', async () => {
++  const h = await tagFixture(); const tag = await h.store.createBookTag('Attach', '#123456');
++  for (const [bookId, tagId] of [['missing-book', tag.id], ['tag-book-a', 'missing-tag']]) {
++    await assert.rejects(h.store.addBookTag(bookId, tagId), /移除|不存在/);
++  }
++  h.state.hooks.afterSql = sql => { if (sql.startsWith('INSERT OR IGNORE INTO book_tag_links')) throw new Error('injected attach failure'); };
++  await assert.rejects(h.store.addBookTag('tag-book-a', tag.id), /无法添加书籍标签/);
++  assert.deepEqual(await h.store.listBookTagLinks(), []);
++  delete h.state.hooks.afterSql; await h.store.addBookTag('tag-book-a', tag.id);
++  assert.equal((await h.store.listBookTags())[0].bookCount, 1);
++  assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  h.close();
++});
++
++test('setBookTags snapshots, deduplicates and validates every ID before atomically replacing only one book', async () => {
++  const h = await tagFixture(); const core = tagCoreSnapshot(h);
++  const tags = await Promise.all(['A', 'B', 'C'].map(name => h.store.createBookTag(name, '#123456')));
++  await h.store.addBookTag('tag-book-a', tags[0].id); await h.store.addBookTag('tag-book-b', tags[0].id);
++  const previous = await h.store.listBookTagLinks();
++  h.state.trace.length = 0;
++  await assert.rejects(h.store.setBookTags('tag-book-a', [tags[1].id, 'missing-tag']), /不存在/);
++  assert.ok(!h.state.trace.some(item => item.type === 'executeSql' && /^(DELETE|INSERT).*book_tag_links/.test(item.sql)), 'invalid suffix is validated before any replacement write');
++  assert.deepEqual(await h.store.listBookTagLinks(), previous);
++  await assert.rejects(h.store.setBookTags('missing-book', [tags[0].id]), /移除/);
++  for (const ids of [[tags[0].id, '../bad'], Array.from({ length: 201 }, (_, index) => 'tag-' + index), null]) {
++    await assert.rejects(h.store.setBookTags('tag-book-a', ids), /标签|标识/);
++  }
++  let reached; let release;
++  const entered = new Promise(resolve => { reached = resolve; }); const blocked = new Promise(resolve => { release = resolve; });
++  let paused = false;
++  h.state.hooks.beforeQuery = async sql => {
++    if (!paused && sql.startsWith('SELECT * FROM books WHERE id')) { paused = true; reached(); await blocked; }
++  };
++  const ids = [tags[1].id, tags[1].id, tags[2].id];
++  const saving = h.store.setBookTags('tag-book-a', ids); ids.splice(0, ids.length, tags[0].id);
++  await entered; const reading = h.store.listBookTagLinks(); release(); await saving;
++  const links = await reading;
++  assert.deepEqual(links.filter(link => link.bookId === 'tag-book-a').map(link => link.tagId).sort(), [tags[1].id, tags[2].id].sort());
++  assert.deepEqual(links.filter(link => link.bookId === 'tag-book-b'), [{ bookId: 'tag-book-b', tagId: tags[0].id }]);
++  delete h.state.hooks.beforeQuery;
++  await h.store.setBookTags('tag-book-a', []);
++  assert.deepEqual(await h.store.listBookTagLinks(), [{ bookId: 'tag-book-b', tagId: tags[0].id }]);
++  assert.deepEqual(tagCoreSnapshot(h), core);
++  h.close();
++});
++
++for (const hook of ['beforeSql', 'afterSql']) {
++  test('setBookTags ' + hook + ' suffix failure restores the original full set and leaves another book untouched', async () => {
++    const h = await tagFixture(); const tags = await Promise.all(['Old', 'New prefix', 'New suffix'].map(name => h.store.createBookTag(name, '#123456')));
++    await h.store.addBookTag('tag-book-a', tags[0].id); await h.store.addBookTag('tag-book-b', tags[0].id);
++    const before = await h.store.listBookTagLinks();
++    h.state.hooks[hook] = (sql, args) => {
++      if (sql.startsWith('INSERT INTO book_tag_links') && args[1] === tags[2].id) throw new Error('injected replacement suffix failure');
++    };
++    await assert.rejects(h.store.setBookTags('tag-book-a', [tags[1].id, tags[2].id]), /无法保存书籍标签/);
++    assert.deepEqual(await h.store.listBookTagLinks(), before);
++    delete h.state.hooks[hook]; await h.store.setBookTags('tag-book-a', [tags[1].id, tags[2].id]);
++    assert.equal((await h.store.listBookTagLinks()).length, 3);
++    assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++    h.close();
++  });
++}
++
++test('removing a tagged book cascades only its links and preserves global tags, the other book, groups and reading history', async () => {
++  const h = await tagFixture();
++  const shared = await h.store.createBookTag('Shared', '#123456');
++  const exclusive = await h.store.createBookTag('Exclusive', '#abcdef');
++  await h.store.setBookTags('tag-book-a', [shared.id, exclusive.id]); await h.store.addBookTag('tag-book-b', shared.id);
++  const history = h.sql('SELECT * FROM reading_activity ORDER BY batch_id');
++  const other = await h.store.getBook('tag-book-b'); const groups = await h.store.listShelfGroups();
++  await h.store.removeBook('tag-book-a');
++  assert.deepEqual(await h.store.listBookTagLinks(), [{ bookId: 'tag-book-b', tagId: shared.id }]);
++  assert.deepEqual((await h.store.listBookTags()).map(tag => [tag.id, tag.name, tag.bookCount]),
++    [[shared.id, 'Shared', 1], [exclusive.id, 'Exclusive', 0]]);
++  assert.deepEqual(await h.store.getBook('tag-book-b'), other);
++  assert.deepEqual(await h.store.listShelfGroups(), groups);
++  assert.deepEqual(h.sql('SELECT * FROM reading_activity ORDER BY batch_id'), history);
++  assert.equal((await h.store.loadReadingStatistics('all', h.state.now)).totalDurationMs, 1250);
++  assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  h.close(); const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.equal((await reopened.listBookTags()).length, 2);
++  assert.deepEqual(await reopened.listBookTagLinks(), [{ bookId: 'tag-book-b', tagId: shared.id }]);
++  h.close();
++});
++
++test('independent tag rename and recolor preserve the other field after stale snapshots, a failed refresh and queued writes', async () => {
++  const h = await tagFixture();
++  const core = tagCoreSnapshot(h);
++  const original = await h.store.createBookTag('Original name', '#123456');
++  await h.store.addBookTag('tag-book-a', original.id);
++  const staleNameEditor = { ...(await h.store.listBookTags())[0] };
++  const staleColorEditor = { ...staleNameEditor };
++  await h.store.recolorBookTag(staleColorEditor.id, '#AABBCC');
++  h.state.hooks.beforeQuery = sql => {
++    if (sql.includes('FROM book_tags t ORDER BY t.rowid')) throw new Error('injected tag refresh failure');
++  };
++  await assert.rejects(h.store.listBookTags(), /injected tag refresh failure/);
++  delete h.state.hooks.beforeQuery;
++  await h.store.renameBookTag(staleNameEditor.id, '  Renamed after failed refresh  ');
++  assert.deepEqual((await h.store.listBookTags())[0], { id: original.id, name: 'Renamed after failed refresh', color: '#aabbcc', bookCount: 1 },
++    'renaming from an older editor cannot restore its stale color');
++  await h.store.recolorBookTag(staleColorEditor.id, '#DDEEFF');
++  assert.equal((await h.store.listBookTags())[0].name, 'Renamed after failed refresh',
++    'recoloring from an older editor cannot restore its stale name');
++  let reached; let release; let paused = false;
++  const entered = new Promise(resolve => { reached = resolve; });
++  const blocked = new Promise(resolve => { release = resolve; });
++  h.state.hooks.beforeSql = async sql => {
++    if (!paused && sql.startsWith('UPDATE book_tags SET name = ? WHERE id = ?')) {
++      paused = true; reached(); await blocked;
++    }
++  };
++  const renaming = h.store.renameBookTag(original.id, 'Queued final name');
++  await entered;
++  const recoloring = h.store.recolorBookTag(staleColorEditor.id, '#ABCDEF');
++  release();
++  await Promise.all([renaming, recoloring]);
++  delete h.state.hooks.beforeSql;
++  const expected = { id: original.id, name: 'Queued final name', color: '#abcdef', bookCount: 1 };
++  assert.deepEqual((await h.store.listBookTags())[0], expected);
++  assert.deepEqual(tagCoreSnapshot(h), core, 'independent tag edits do not touch book data or preferences');
++  await assert.rejects(h.store.renameBookTag('missing-tag', 'Name'), /不存在/);
++  await assert.rejects(h.store.recolorBookTag('missing-tag', '#123456'), /不存在/);
++  h.close();
++  const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual((await reopened.listBookTags())[0], expected);
++  h.close();
++});
++
+ after(() => {
+   for (const db of connections) db.close();
+   connections.clear();
+--- before/tests/text-import.test.cjs
++++ tests/text-import.test.cjs
+@@ -441,7 +441,7 @@
+   assert.deepEqual(await store.loadSettings(), reading); assert.deepEqual(await store.loadShelfSettings(), shelf);
+   assert.deepEqual(await store.getBook(book.id), original);
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8); }
+   finally { raw.close(); }
+ });
+ 
+@@ -652,7 +652,7 @@
+   store = new ReaderStore(); await store.init({ filesDir });
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 7);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 8);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM reading_annotations').get().n, 0);
+   } finally { check.close(); }
+@@ -686,7 +686,7 @@
+   await store.setBookShelfGroup(book.id, group.id);
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 7);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 8);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { check.close(); }
+   assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
+@@ -832,7 +832,7 @@
+   assert.deepEqual(await store.getBookmarks(book.id), before.bookmarks); assert.deepEqual(await store.getAnnotations(book.id), before.annotations);
+   assert.deepEqual(fs.readFileSync(book.path), originalBytes, 'changing defaults never modifies the book file');
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8); }
+   finally { raw.close(); }
+ });
+ 
+@@ -984,7 +984,7 @@
+   assert.equal(loaded.annotations.length, 1); assert.equal(loaded.annotations[0].id, annotation.id);
+   assert.ok(trace.findIndex(item => item.type === 'executeSql' && item.sql.includes('INSERT INTO reading_annotations')) < trace.findIndex(item => item.type === 'querySql' && item.sql.includes('UNION ALL')));
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 7); }
++  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 8); }
+   finally { check.close(); }
+ });
+ 
+@@ -1124,7 +1124,7 @@
+     const first = await h.store.searchLibrary('QueueToken'); first.noteGroups[0].book.title = 'caller mutation'; first.noteGroups[0].notes[0].text = 'caller mutation';
+     const second = await h.store.searchLibrary('QueueToken');
+     assert.equal(second.noteGroups[0].book.title, book.title); assert.equal(second.noteGroups[0].notes[0].text, annotation.text);
+-    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
++    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
+     assert.deepEqual(fs.readFileSync(book.path), fileBytes); assert.ok(h.trace.every(item => item.type === 'querySql'));
+   } finally { raw.close(); }
+ });
+@@ -1215,7 +1215,7 @@
+   assert.equal((await store.getBook(f.book.id)).fileMd5, f.book.fileMd5);
+   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
+   try {
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
+     assert.equal(raw.prepare('SELECT duration_ms FROM reading_activity').get().duration_ms, 1234);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+@@ -1224,7 +1224,7 @@
+ test('failed v5 version update rolls back the new column and can retry without losing the v4 book', async () => {
+   const f = await v4IdentityFixture('identity-migration-rollback');
+   const store = new ReaderStore();
+-  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 7) throw new Error('injected migration failure'); } }), /injected migration failure/);
++  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 8) throw new Error('injected migration failure'); } }), /injected migration failure/);
+   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
+   try {
+     assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4);
+@@ -1428,7 +1428,7 @@
+     assert.equal(row.note, '');
+     assert.equal(row.created_at, expected.createdAt);
+     assert.equal(row.updated_at, expected.createdAt);
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+   await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir: fixture.filesDir });
+@@ -1439,7 +1439,7 @@
+   const fixture = await v5BookmarkMigrationFixture('bookmark-v5-failure');
+   const store = new ReaderStore();
+   await assert.rejects(store.init({ filesDir: fixture.filesDir, beforeVersion: value => {
+-    if (value === 7) throw new Error('injected v6 bookmark migration failure');
++    if (value === 8) throw new Error('injected v6 bookmark migration failure');
+   } }), /injected v6 bookmark migration failure/);
+   const raw = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+   try {
+@@ -1454,8 +1454,58 @@
+   const retried = await store.getBookmarks(fixture.bookId);
+   assert.deepEqual(retried, [{ ...fixture.legacyBookmark, note: '', updatedAt: fixture.legacyBookmark.createdAt }]);
+   const verify = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+-  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 7); }
++  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 8); }
+   finally { verify.close(); }
++});
++
++test('local tags on an imported TXT survive reopen without rewriting its payload, metadata, progress, notes or group', async () => {
++  const filesDir = path.join(temp, 'tags-import-reopen-app'); fs.mkdirSync(filesDir);
++  const source = safePrivatePath(path.join(temp, 'tags-import-reopen-source.txt'));
++  const originalBytes = Buffer.from('第一章 标签独立\n真实原文😀\n第二章 重开\n继续阅读');
++  fs.writeFileSync(source, originalBytes);
++  let store = new ReaderStore(); await store.init({ filesDir });
++  const book = await store.importUri(source);
++  const location = 'epubcfi(/6/2!/4/2/1:9)';
++  await store.saveProgress(book.id, location, 0.625, '第二章');
++  const bookmark = await store.addBookmark(book.id, location, '保留书签', 0.625, '保留摘录');
++  const annotation = await store.saveAnnotation({ id: 'tag-import-note', bookId: book.id, location, text: '保留原文',
++    chapter: '第二章', kind: 'underline', color: '#66ccff', note: '保留想法', createdAt: 100, updatedAt: 100, progress: 0.625 });
++  const group = await store.createShelfGroup('导入分组'); await store.setBookShelfGroup(book.id, group.id);
++  await store.saveReadingActivity({ batchId: 'tag-import-batch', sessionId: 'tag-import-session', date: '2026-12-12',
++    durationMs: 1234, lastReadAt: 1797033600000, bookId: book.id });
++  await store.saveSettings({ fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' });
++  const beforeBook = await store.getBook(book.id);
++  const beforeStats = await store.loadReadingStats();
++  const preferences = fs.readFileSync(path.join(filesDir, 'reader_settings.json'), 'utf8');
++  const privateBytes = fs.readFileSync(book.path);
++  const first = await store.createBookTag('  Imported  ', '#ABCDEF');
++  const second = await store.createBookTag('Second', '#123456');
++  await store.setBookTags(book.id, [first.id, second.id, first.id]);
++  await store.updateBookTag(second.id, '重命名', '#654321');
++  assert.deepEqual(await store.getBook(book.id), beforeBook);
++  assert.deepEqual(await store.getBookmarks(book.id), [bookmark]);
++  assert.deepEqual(await store.getAnnotations(book.id), [annotation]);
++  assert.deepEqual(await store.loadReadingStats(), beforeStats);
++  assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
++  assert.equal(fs.readFileSync(path.join(filesDir, 'reader_settings.json'), 'utf8'), preferences);
++  assert.deepEqual(fs.readFileSync(book.path), privateBytes);
++  assert.deepEqual(fs.readFileSync(source), originalBytes);
++  await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir });
++  assert.deepEqual((await store.listBookTags()).map(tag => [tag.id, tag.name, tag.color, tag.bookCount]),
++    [[first.id, 'Imported', '#abcdef', 1], [second.id, '重命名', '#654321', 1]]);
++  assert.deepEqual((await store.listBookTagLinks()).map(link => link.tagId).sort(), [first.id, second.id].sort());
++  assert.deepEqual(await store.getBook(book.id), beforeBook);
++  await store.deleteBookTag(first.id);
++  assert.deepEqual(await store.getBook(book.id), beforeBook);
++  assert.deepEqual(await store.getBookmarks(book.id), [bookmark]);
++  assert.deepEqual(await store.getAnnotations(book.id), [annotation]);
++  assert.deepEqual(await store.loadReadingStats(), beforeStats);
++  assert.deepEqual(fs.readFileSync(book.path), privateBytes);
++  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
++  try {
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
++  } finally { raw.close(); }
+ });
+ 
+ after(() => {
+--- before/tests/book-tags.test.cjs
++++ tests/book-tags.test.cjs
+@@ -0,0 +1,215 @@
++'use strict';
++// Runs the actual ArkTS tag and shelf helpers. TypeScript is the host adapter;
++// this suite does not emulate SQLite, ArkUI, system pickers or device behavior.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { test } = require('node:test');
++const ts = require('D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
++const sourceRoot = path.resolve(__dirname, '../entry/src/main/ets');
++const modules = new Map();
++function loadArkts(relative) {
++  const filename = path.resolve(sourceRoot, relative);
++  assert.ok(filename.startsWith(sourceRoot + path.sep), 'only load actual project modules');
++  if (modules.has(filename)) return modules.get(filename).exports;
++  const source = fs.readFileSync(filename, 'utf8');
++  const compiled = ts.transpileModule(source, {
++    fileName: filename.replace(/\.ets$/, '.ts'),
++    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
++    reportDiagnostics: true
++  });
++  const errors = (compiled.diagnostics || []).filter(item => item.category === ts.DiagnosticCategory.Error);
++  assert.equal(errors.length, 0, errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('\n'));
++  const loaded = { exports: {} };
++  modules.set(filename, loaded);
++  new Function('require', 'module', 'exports', compiled.outputText)(name => {
++    assert.ok(name.startsWith('.'), 'pure helper has no Kit dependency: ' + name);
++    return loadArkts(path.relative(sourceRoot, path.resolve(path.dirname(filename), name + '.ets')));
++  }, loaded, loaded.exports);
++  return loaded.exports;
++}
++const tags = loadArkts('data/BookTags.ets');
++const shelf = loadArkts('data/ShelfLibrary.ets');
++function book(id, extra = {}) {
++  return Object.freeze({ id, title: '书 ' + id, author: '作者', format: 'epub', path: '/private/' + id,
++    size: 100, createdAt: 1, lastReadAt: 0, progress: 0, location: '', chapterLabel: '', encoding: '',
++    manifestPath: '', fileMd5: '', ...extra });
++}
++function links(rows) {
++  return Object.freeze(rows.map(([bookId, tagId]) => Object.freeze({ bookId, tagId })));
++}
++const ids = books => books.map(item => item.id);
++
++test('ordinary multi-tag selection requires every selected tag on the same book', () => {
++  const books = Object.freeze([book('only-red'), book('both'), book('only-blue'), book('neither')]);
++  const relations = links([['only-red', 'red'], ['both', 'red'], ['both', 'blue'], ['only-blue', 'blue']]);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, ['red', 'blue'], relations)), ['both']);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, ['blue', 'red'], relations)), ['both']);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, ['red'], relations)), ['only-red', 'both']);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, ['red', 'missing'], relations)), []);
++});
++
++test('tag links cannot leak between books, prefix-like IDs or unrelated missing books', () => {
++  const books = Object.freeze([book('book'), book('book-1'), book('book-10'), book('untagged')]);
++  const relations = links([['book', 'a'], ['book-1', 'b'], ['book-10', 'a'], ['book-10', 'b'],
++    ['not-on-shelf', 'a'], ['not-on-shelf', 'b']]);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, ['a', 'b'], relations)), ['book-10']);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, [tags.NO_TAG_FILTER], relations)), ['untagged']);
++});
++
++test('no-tag means no relation for that book even when other books have many relations', () => {
++  const books = Object.freeze([book('blank-a'), book('tagged'), book('blank-b')]);
++  const relations = links([['tagged', 'x'], ['tagged', 'x'], ['outside', 'y']]);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, [tags.NO_TAG_FILTER], relations)), ['blank-a', 'blank-b']);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, [tags.NO_TAG_FILTER], links([['outside', 'x']]))),
++    ['blank-a', 'tagged', 'blank-b']);
++  assert.deepEqual(tags.filterTaggedBooks([], [tags.NO_TAG_FILTER], relations), []);
++});
++
++test('toggling no-tag and ordinary tags is mutually exclusive and can return to all off', () => {
++  const original = Object.freeze(['red', 'blue']);
++  const withoutTags = tags.toggleBookTagFilter(original, tags.NO_TAG_FILTER);
++  assert.deepEqual(withoutTags, [tags.NO_TAG_FILTER]);
++  assert.deepEqual(tags.toggleBookTagFilter(Object.freeze(withoutTags), tags.NO_TAG_FILTER), []);
++  const ordinary = tags.toggleBookTagFilter(Object.freeze(withoutTags), 'blue');
++  assert.deepEqual(ordinary, ['blue']);
++  const both = tags.toggleBookTagFilter(Object.freeze(ordinary), 'red');
++  assert.deepEqual(both, ['blue', 'red']);
++  const redOnly = tags.toggleBookTagFilter(Object.freeze(both), 'blue');
++  assert.deepEqual(redOnly, ['red']);
++  assert.deepEqual(tags.toggleBookTagFilter(Object.freeze(redOnly), 'red'), []);
++  assert.deepEqual(original, ['red', 'blue']);
++  assert.deepEqual(withoutTags, [tags.NO_TAG_FILTER]);
++});
++
++test('duplicate selections and duplicate relations preserve book order without repeating results', () => {
++  const books = Object.freeze([book('z'), book('a'), book('b')]);
++  const selected = Object.freeze(['one', 'two', 'one']);
++  const relations = links([['a', 'one'], ['z', 'one'], ['a', 'two'], ['z', 'two'],
++    ['z', 'two'], ['b', 'one'], ['a', 'one']]);
++  const result = tags.filterTaggedBooks(books, selected, relations);
++  assert.deepEqual(ids(result), ['z', 'a']);
++  assert.equal(result[0], books[0], 'filter preserves the book and all its metadata');
++  assert.equal(result[1], books[1]);
++  assert.deepEqual(ids(tags.filterTaggedBooks(books, selected, relations.slice().reverse())), ['z', 'a']);
++  assert.deepEqual(selected, ['one', 'two', 'one']);
++  assert.deepEqual(relations.map(item => [item.bookId, item.tagId]), [
++    ['a', 'one'], ['z', 'one'], ['a', 'two'], ['z', 'two'], ['z', 'two'], ['b', 'one'], ['a', 'one']
++  ]);
++});
++
++test('all-off filtering returns an independent array and never reorders persisted input', () => {
++  const books = Object.freeze([book('b'), book('a')]);
++  const result = tags.filterTaggedBooks(books, Object.freeze([]), links([['b', 'red']]));
++  assert.deepEqual(ids(result), ['b', 'a']);
++  assert.notEqual(result, books);
++  result.reverse();
++  result.pop();
++  assert.deepEqual(ids(books), ['b', 'a']);
++});
++
++test('tag intersection composes with actual shelf author query, status, format and group filters', () => {
++  const books = Object.freeze([
++    book('kept', { author: 'Ada Reader', progress: 0.4, lastReadAt: 20 }),
++    book('wrong-format', { author: 'Ada Reader', format: 'txt', progress: 0.4, lastReadAt: 90 }),
++    book('unread', { author: 'Ada Reader' }),
++    book('finished', { author: 'Ada Reader', progress: 1, lastReadAt: 100 }),
++    book('wrong-group', { author: 'Ada Reader', progress: 0.4, lastReadAt: 80 }),
++    book('wrong-query', { author: 'Different Author', progress: 0.4, lastReadAt: 70 }),
++    book('missing-tag', { author: 'Ada Reader', progress: 0.4, lastReadAt: 60 }),
++    book('newer', { author: 'ADA Reader', progress: 0.4, lastReadAt: 50 })
++  ]);
++  const relations = links(books.flatMap(item => item.id === 'missing-tag' ? [[item.id, 'red']] : [[item.id, 'red'], [item.id, 'blue']]));
++  const assignments = Object.freeze(books.map(item => Object.freeze({
++    bookId: item.id, groupId: item.id === 'wrong-group' ? 'other-group' : 'wanted-group'
++  })));
++  const settings = Object.freeze({ sort: 'recent', format: 'epub', status: 'reading', group: 'wanted-group' });
++  const selected = Object.freeze(['red', 'blue']);
++  const query = '  aDa  ';
++  const taggedThenShelf = shelf.filterShelf(tags.filterTaggedBooks(books, selected, relations), query, settings, assignments);
++  const shelfThenTagged = tags.filterTaggedBooks(shelf.filterShelf(books, query, settings, assignments), selected, relations);
++  assert.deepEqual(ids(taggedThenShelf), ['newer', 'kept']);
++  assert.deepEqual(ids(shelfThenTagged), ['newer', 'kept']);
++  assert.deepEqual(ids(books), ['kept', 'wrong-format', 'unread', 'finished', 'wrong-group', 'wrong-query', 'missing-tag', 'newer']);
++  assert.equal(books[0].progress, 0.4);
++  assert.equal(books[0].author, 'Ada Reader');
++});
++
++test('no-tag combines with title search, unread status and ungrouped selection without broadening results', () => {
++  const books = Object.freeze([
++    book('target', { title: '海边随笔' }), book('tagged', { title: '海边随笔' }),
++    book('grouped', { title: '海边随笔' }), book('reading', { title: '海边随笔', progress: 0.01 }),
++    book('other-title', { title: '山间故事' })
++  ]);
++  const settings = Object.freeze({ ...shelf.defaultShelfSettings(), status: 'unread', group: 'ungrouped' });
++  const assignments = Object.freeze([Object.freeze({ bookId: 'grouped', groupId: 'group-a' })]);
++  const matching = shelf.filterShelf(books, '海边', settings, assignments);
++  assert.deepEqual(ids(tags.filterTaggedBooks(matching, [tags.NO_TAG_FILTER], links([['tagged', 'tag-a']]))), ['target']);
++});
++
++test('tag name trims surrounding whitespace but preserves intentional interior spacing', () => {
++  assert.equal(tags.normalizedTagName('  \t 科学  随笔 \n '), '科学  随笔');
++  assert.equal(tags.normalizedTagName('A B  C'), 'A B  C');
++  assert.equal(tags.normalizedTagName('甲'.repeat(40)), '甲'.repeat(40));
++  assert.equal(tags.normalizedTagName('  ' + 'a'.repeat(40) + '  '), 'a'.repeat(40));
++});
++
++test('tag name rejects empty names, internal control characters, invalid types and the first excess character', () => {
++  for (const name of ['', ' ', '\t\r\n', 'a'.repeat(41), '甲'.repeat(41), null, undefined, 1, true, {}, []]) {
++    assert.throws(() => tags.normalizedTagName(name), /标签名称|请输入标签/);
++  }
++  for (const control of ['\u0000', '\u0001', '\t', '\n', '\r', '\u001f', '\u007f']) {
++    assert.throws(() => tags.normalizedTagName('前' + control + '后'), /无效字符/);
++  }
++});
++
++test('tag color accepts exactly six hexadecimal digits with a hash and normalizes case', () => {
++  assert.equal(tags.normalizedTagColor('#a1B2c3'), '#a1b2c3');
++  assert.equal(tags.normalizedTagColor('#ABCDEF'), '#abcdef');
++  assert.equal(tags.normalizedTagColor('#000000'), '#000000');
++  assert.equal(tags.normalizedTagColor('#ffffff'), '#ffffff');
++  for (const color of tags.TAG_COLORS) assert.equal(tags.normalizedTagColor(color), color);
++});
++
++test('tag color rejects shorthand, alpha, missing hash, whitespace, nonhex and nonstring values', () => {
++  for (const color of ['#abc', '#12345', '#1234567', '#12345678', '123456', '#12345g',
++    ' #123456', '#123456 ', '#123456\n', 'red', '', null, undefined, 123456, {}]) {
++    assert.throws(() => tags.normalizedTagColor(color), /六位十六进制色值/);
++  }
++});
++
++test('tag IDs deduplicate stably and return an independent snapshot including empty selections', () => {
++  const current = Object.freeze(['z-2', 'a_1', 'z-2', 'B9', 'a_1']);
++  const normalized = tags.normalizedTagIds(current);
++  assert.deepEqual(normalized, ['z-2', 'a_1', 'B9']);
++  assert.notEqual(normalized, current);
++  normalized[0] = 'other';
++  assert.deepEqual(current, ['z-2', 'a_1', 'z-2', 'B9', 'a_1']);
++  assert.deepEqual(tags.normalizedTagIds(current), ['z-2', 'a_1', 'B9']);
++  const empty = Object.freeze([]);
++  assert.deepEqual(tags.normalizedTagIds(empty), []);
++  assert.notEqual(tags.normalizedTagIds(empty), empty);
++});
++
++test('tag ID budgets accept exactly 200 entries and 80-character IDs; oversize input fails before deduplication', () => {
++  const maximum = Object.freeze(Array.from({ length: 200 }, (_, index) => 'tag-' + index));
++  assert.deepEqual(tags.normalizedTagIds(maximum), maximum);
++  assert.deepEqual(tags.normalizedTagIds(['a'.repeat(80)]), ['a'.repeat(80)]);
++  assert.deepEqual(tags.normalizedTagIds(Object.freeze(Array(200).fill('one'))), ['one']);
++  assert.throws(() => tags.normalizedTagIds([...maximum, 'extra']), /数量无效/);
++  assert.throws(() => tags.normalizedTagIds(Array(201).fill('same')), /数量无效/);
++  assert.throws(() => tags.normalizedTagIds(['a'.repeat(81)]), /标签标识无效/);
++});
++
++test('invalid tag ID sequences are rejected without modifying their otherwise valid prefix', () => {
++  for (const invalid of ['', ' white', 'white ', 'x/y', '../tag', 'a.b', '标签', 'x\n', null, undefined, 7, {}]) {
++    const current = Object.freeze(['valid', invalid, 'another']);
++    assert.throws(() => tags.normalizedTagIds(current), /标签标识无效/);
++    assert.equal(current[0], 'valid');
++    assert.equal(current[1], invalid);
++    assert.equal(current[2], 'another');
++  }
++  for (const value of [null, undefined, 'one', 1, true, {}]) {
++    assert.throws(() => tags.normalizedTagIds(value), /数量无效/);
++  }
++});
+--- before/tools/run-regression.mjs
++++ tools/run-regression.mjs
+@@ -30,7 +30,7 @@
+ }
+ const before = sources();
+ const specs = [
+-  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs'] },
++  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs', 'tests/book-tags.test.cjs'] },
+   { name: 'statistics', log: 'reading-stats-regression.log', argv: ['--test', '--test-isolation=none', 'tests/reading-stats.test.cjs'] },
+   { name: 'commands', log: 'command-regression.log', argv: ['tests/engine-commands.mjs'] },
+   { name: 'zip', log: 'zip-regression.log', argv: ['tests/engine-zip.mjs'] },

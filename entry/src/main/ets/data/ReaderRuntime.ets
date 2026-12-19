@@ -19,6 +19,7 @@ export class ReaderRuntime {
   private flushing: Promise<void> | undefined = undefined;
   private foreground: boolean = true;
   private readingSession: string = '';
+  private readingBookId: string = '';
   private readingSince: number | undefined = undefined;
   private activity: ReadingActivityBatch[] = [];
   private checkpointTimerId: number | undefined = undefined;
@@ -33,11 +34,13 @@ export class ReaderRuntime {
   }
 
   /** 只在有效 opened 之后调用；重复 opened 不重置时钟或增加会话。 */
-  startReading(sessionId: string): void {
+  startReading(sessionId: string, bookId: string = ''): void {
     const next: string = sessionId.trim();
-    if (next.length === 0 || next.length > 128 || next === this.readingSession) return;
+    if (next.length === 0 || next.length > 128 || (bookId.length > 0 && !/^[A-Za-z0-9_-]{1,80}$/.test(bookId))) return;
+    if (next === this.readingSession && bookId === this.readingBookId) return;
     this.stopReading();
     this.readingSession = next;
+    this.readingBookId = bookId;
     this.resumeReading();
   }
 
@@ -46,6 +49,7 @@ export class ReaderRuntime {
     this.captureReading();
     this.readingSince = undefined;
     this.readingSession = '';
+    this.readingBookId = '';
     this.clearCheckpoint();
     if (this.activity.length > 0) this.scheduleSave();
   }
@@ -74,7 +78,7 @@ export class ReaderRuntime {
 
   private queueActivity(date: string, durationMs: number, lastReadAt: number): void {
     this.activity.push({
-      batchId: util.generateRandomUUID(false), sessionId: this.readingSession,
+      batchId: util.generateRandomUUID(false), sessionId: this.readingSession, bookId: this.readingBookId,
       date: date, durationMs: durationMs, lastReadAt: lastReadAt
     });
   }

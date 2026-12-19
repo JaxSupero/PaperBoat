@@ -1,0 +1,75 @@
+{
+  "verifiedAt": "2026-12-15T06:15:08.721Z",
+  "databaseVersion": 9,
+  "migrationNeeded": false,
+  "baselineHapSha256": "274589ada3f7e5b48f2fd2d005aa9dd8d062f98fae3ada75cbdb132df8cd3a4b",
+  "frozenSourceTestFiles": 84,
+  "upstreamCommit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "upstreamFilesVerified": 35,
+  "changedRuntimeTestFiles": [
+    "entry/src/main/ets/data/ReaderStore.ets",
+    "entry/src/main/ets/data/ShelfLibrary.ets",
+    "entry/src/main/ets/model/ReaderModels.ets",
+    "entry/src/main/ets/pages/Index.ets",
+    "tests/native-page.test.cjs",
+    "tests/text-import.test.cjs"
+  ],
+  "sourcesMatchFinalRegression": true,
+  "host": [
+    {
+      "name": "host",
+      "tests": 372,
+      "passed": 372,
+      "exitCode": 0,
+      "logSha256": "37caf802764ad89023cde29b2ddbd80283463d10f15a42bec98b8b657b65bc9d"
+    },
+    {
+      "name": "statistics",
+      "tests": 75,
+      "passed": 75,
+      "exitCode": 0,
+      "logSha256": "21082b83dba5e7e9198ad0b32768e570968124534d1c3e97ffec990049871c9c"
+    },
+    {
+      "name": "commands",
+      "exitCode": 0,
+      "logSha256": "04ef27d497ddd40aeab70ba6e2f927393521b6beff3f61f2ca98177575a8e9d0"
+    },
+    {
+      "name": "zip",
+      "exitCode": 0,
+      "logSha256": "fe28e30dd8a49ffc8a37d459fca25cb37671f063c460f38fa405975c8483c071"
+    }
+  ],
+  "regressionReceipt": "tests/folders-final-20261215/confirmed-view/host-runs.json",
+  "regressionReceiptSha256": "9e0130232efb293de874ac45e478a735000c6fbe72256deee6429a6697f5221a",
+  "regressionRunnerSha256": "865243a6af37daa2dc536eae9718ccf47d660aa54c247cfe2cfd109509d3d373",
+  "sourceDiffSha256": "529746c9ad2400624a2cccf00df678c868624aa389547c565f54f81b7200b8b5",
+  "testDiffSha256": "69004ab1a87ca224dc8409cd3c91c1d17febbdaec2e47c4672516def5e0f7f54",
+  "buildInputs": 77,
+  "buildTasks": 34,
+  "buildTasksExecuted": 34,
+  "buildLog": "deliverables/build-folders-20261215.log",
+  "buildLogSha256": "c474b07363774dd17060e439b4f5611c2f1ee13c25ae3618f112f3355dd0ee7a",
+  "artifact": "deliverables/PaperBoat-folders-20261215-unsigned.hap",
+  "hapBytes": 2201967,
+  "hapSha256": "631f538b4e885f34fec522a6ef2e25abee8cead6f60c2d4262a5e8424716a5bb",
+  "compiledArktsBytes": 1279948,
+  "readerAssets": 21,
+  "readerAssetsUnchangedFromBaseline": true,
+  "zipCrcVerified": true,
+  "noInternetPermission": true,
+  "signed": false,
+  "hdcTargets": "[Empty]",
+  "harmonyDeviceAcceptance": false,
+  "dragAndDropDeviceVerified": false,
+  "imageKitDeviceVerified": false,
+  "originalClientRoundtrip": false,
+  "servicesVerified": false,
+  "knownDifferences": [
+    "PaperBoat UUID groups and unique names; no Anx database compatibility",
+    "PaperBoat paged list and folder preview; pinned cover-grid/stack settings not fully reproduced",
+    "Dissolve atomically handles all direct members, including filtered-out books",
+    "No proven nested-folder UI in the pinned bookshelf call chain"
+  ]
+}

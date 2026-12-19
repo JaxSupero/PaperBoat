@@ -1,0 +1,248 @@
+{
+  "commit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "verifiedAt": "2026-12-12T09:08:49.849Z",
+  "receipts": [
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/period_summary_tile.dart",
+      "sha": "d2428a771374bfb40d28e96591ab198114c7fcad",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/period_summary_tile.dart",
+      "bytes": 3401,
+      "lines": 95
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/reading_days_tile.dart",
+      "sha": "b5965c9ee9bb27144dcd06c5403d6658607bbde8",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/reading_days_tile.dart",
+      "bytes": 1491,
+      "lines": 41
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/reading_streak_tile.dart",
+      "sha": "dc2219ffdfca89df812080855ebd7698c759ade8",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/reading_streak_tile.dart",
+      "bytes": 4596,
+      "lines": 143
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/completion_progress_tile.dart",
+      "sha": "cda0197dc0e0ae631e63636569c660b8ffc85b12",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/completion_progress_tile.dart",
+      "bytes": 5306,
+      "lines": 155
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/books_total_tile.dart",
+      "sha": "a81c4a4fadc5f56eec8363aad594e473ba3f4eda",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/books_total_tile.dart",
+      "bytes": 1518,
+      "lines": 42
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/library_totals_tile.dart",
+      "sha": "219a545a43ed8db5a8d99d9d6623888cd866490c",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/library_totals_tile.dart",
+      "bytes": 3252,
+      "lines": 100
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/notes_total_tile.dart",
+      "sha": "f4b1a0be153ff5d86ea58870d80913483c9a8783",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/notes_total_tile.dart",
+      "bytes": 1475,
+      "lines": 41
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/total_time_tile.dart",
+      "sha": "14ae260adec454be1fa40ecc40d44ddd193baf78",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/total_time_tile.dart",
+      "bytes": 2779,
+      "lines": 91
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/random_highlight_tile.dart",
+      "sha": "ae18b88bec14772b36b4d8894489b9f3a953a3de",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/random_highlight_tile.dart",
+      "bytes": 4485,
+      "lines": 150
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/reading_duration_trend_tile.dart",
+      "sha": "f4ed75cddf7407ed22c5548694fee699c0281712",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/reading_duration_trend_tile.dart",
+      "bytes": 3936,
+      "lines": 123
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/top_book_tile.dart",
+      "sha": "32722730da5a03c26b7adcfd1c3f5401f8a2a07a",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/top_book_tile.dart",
+      "bytes": 4643,
+      "lines": 121
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/tiles/continue_reading_tile.dart",
+      "sha": "82b324c4f2f6cf0a8f595f2c0cf57369902141ab",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/tiles/continue_reading_tile.dart",
+      "bytes": 5204,
+      "lines": 171
+    },
+    {
+      "path": "lib/providers/reading_streak_provider.dart",
+      "sha": "f59e134498e58061e0e487431e1c7737326bdea6",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/reading_streak_provider.dart",
+      "bytes": 2761,
+      "lines": 102
+    },
+    {
+      "path": "lib/providers/reading_completion_provider.dart",
+      "sha": "5c3b349cebe20991326fa300e2003c9ef972b9ed",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/reading_completion_provider.dart",
+      "bytes": 861,
+      "lines": 32
+    },
+    {
+      "path": "lib/providers/random_highlight_provider.dart",
+      "sha": "6f4525fb1e02954fe187c7fc1d76b34348998fd3",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/random_highlight_provider.dart",
+      "bytes": 1048,
+      "lines": 44
+    },
+    {
+      "path": "lib/providers/last_read_book_provider.dart",
+      "sha": "9921fef20f4d9d8af8633c578bfeae13a77615d6",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/last_read_book_provider.dart",
+      "bytes": 1623,
+      "lines": 69
+    },
+    {
+      "path": "lib/providers/reading_duration_trend_provider.dart",
+      "sha": "a0e0b28dbdbb06cf65f78427878d5fe850c700c5",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/reading_duration_trend_provider.dart",
+      "bytes": 3384,
+      "lines": 120
+    },
+    {
+      "path": "lib/providers/book_daily_reading_provider.dart",
+      "sha": "09b2d72b3b90c5821cc6c75998defba5669bb684",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/book_daily_reading_provider.dart",
+      "bytes": 2263,
+      "lines": 88
+    },
+    {
+      "path": "lib/providers/statictics_summary_value.dart",
+      "sha": "117bc8697c574f15f43f2a015b7ea5db6c74e934",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/statictics_summary_value.dart",
+      "bytes": 916,
+      "lines": 34
+    },
+    {
+      "path": "lib/providers/total_reading_time.dart",
+      "sha": "5ad402c2542d05df525aaf72277f2b5bfe0c0c20",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/total_reading_time.dart",
+      "bytes": 540,
+      "lines": 21
+    },
+    {
+      "path": "lib/dao/book.dart",
+      "sha": "2a06694c18c9400db8a800ef9ad4c5a3073ec1cd",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/book.dart",
+      "bytes": 3005,
+      "lines": 129
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/dashboard_tile_base.dart",
+      "sha": "ba553956cefe0013695a07fe34358b30a88419b1",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/dashboard_tile_base.dart",
+      "bytes": 9639,
+      "lines": 307
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/dashboard_tile_metadata.dart",
+      "sha": "f944e5154ae810211741bc0d93ecdb36aee61a21",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/dashboard_tile_metadata.dart",
+      "bytes": 545,
+      "lines": 20
+    },
+    {
+      "path": "lib/widgets/statistic/book_reading_chart.dart",
+      "sha": "e6e8327235d26072e400fc0b328424ed4bafe524",
+      "status": "verified-existing",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/book_reading_chart.dart",
+      "bytes": 3333,
+      "lines": 104
+    },
+    {
+      "path": "lib/dao/reading_time.dart",
+      "sha": "57a68711f538e0871eb11a5ac9e61ce5d3698807",
+      "status": "copied-fixed-source-cache",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/reading_time.dart",
+      "bytes": 13739,
+      "lines": 486
+    },
+    {
+      "path": "lib/providers/statistic_data.dart",
+      "sha": "0c7ff65420998a2d9669c9f8214dbe149d3e2fff",
+      "status": "copied-fixed-source-cache",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/statistic_data.dart",
+      "bytes": 4518,
+      "lines": 136
+    },
+    {
+      "path": "lib/widgets/statistic/statistics_dashboard.dart",
+      "sha": "aa15ede1af2b6d984b27720089b650d52f172f78",
+      "status": "copied-fixed-source-cache",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/statistics_dashboard.dart",
+      "bytes": 2942,
+      "lines": 89
+    },
+    {
+      "path": "lib/widgets/statistic/dashboard_tiles/dashboard_tile_registry.dart",
+      "sha": "6b79e0026f45c89316569ac65c17def692f30da6",
+      "status": "copied-fixed-source-cache",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/statistic/dashboard_tiles/dashboard_tile_registry.dart",
+      "bytes": 3198,
+      "lines": 62
+    },
+    {
+      "path": "lib/providers/dashboard_tiles_provider.dart",
+      "sha": "f1302af5876069b96bcace76db35039411c53a32",
+      "status": "copied-fixed-source-cache",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/dashboard_tiles_provider.dart",
+      "bytes": 4967,
+      "lines": 174
+    },
+    {
+      "path": "lib/dao/book_note.dart",
+      "sha": "a40c48d6c852310bb2ee23a176a9d4878f6d15e2",
+      "status": "copied-fixed-source-cache",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/book_note.dart",
+      "bytes": 4818,
+      "lines": 177
+    }
+  ],
+  "allFilesVerified": true,
+  "fileCount": 30
+}

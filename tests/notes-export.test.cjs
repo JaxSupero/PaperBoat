@@ -81,6 +81,16 @@ test('JSON v1 retains ordered fields, nullable creation time, and bookmark progr
   assert.equal(api.formatNotesJson(book(), [bookmark]).endsWith('\n'), false);
 });
 
+test('view export preserves epoch timestamps while invalid creation times stay nullable', () => {
+  const item = { location: 'epubcfi(/6/4!/4/2/1:8)', chapter: '', kind: 'bookmark', color: '', progress: 0,
+    text: '', note: 'epoch thought', createdAt: 0, updatedAt: 0 };
+  const epoch = api.notesExportRecords([item])[0];
+  assert.equal(epoch.createTime, '1970-01-01T00:00:00.000Z');
+  assert.equal(epoch.updateTime, '1970-01-01T00:00:00.000Z');
+  assert.equal(epoch.readerNote, 'epoch thought'); assert.equal(epoch.content, '');
+  assert.equal(api.notesExportRecords([{ ...item, createdAt: Number.NaN }])[0].createTime, null);
+});
+
 test('JSON export includes the original MD5 normalized to lowercase while keeping absent identities nullable', () => {
   const identified = { ...book(), fileMd5: '0123456789ABCDEF0123456789ABCDEF' };
   assert.equal(JSON.parse(api.formatNotesJson(identified, [])).book.fileMd5, '0123456789abcdef0123456789abcdef');

@@ -1,5 +1,7 @@
 # 纸舟 · PaperBoat · 0.1.0
 
+> 本次GitHub发布与下载：代码与 HAP 均对应 2026-12-15 已验证的字体版本；[Release 页面](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-fonts.20261215) · [下载未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-fonts.20261215/PaperBoat-font-custom-20261215-unsigned.hap) · [下载源码 ZIP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-fonts.20261215/PaperBoat-font-custom-20261215-source.zip)。
+
 中文名称为“纸舟”，英文名称为“PaperBoat”；系统应用标签及书架品牌标题使用对应语言资源。
 
 面向 HarmonyOS 手机的 ArkTS / ArkUI Stage 应用，正文使用 ArkWeb + foliate-js。书架与工具由原生页面实现，ArkWeb 负责正文解析、排版与定位；不采用 Flutter 运行时。
@@ -9,15 +11,18 @@
 ## 已实现
 
 - 系统文件选择器批量导入 TXT / EPUB，每批最多 50 本；顺序导入，单本失败不阻断后续，可在当前书完成后停止剩余导入；显示成功、失败和未导入数量。
-- 书架按书名或作者搜索，组合格式 / 未读 / 在读 / 已读完筛选；按最近阅读、导入时间、书名或进度排序，偏好重启保留，每页 50 本；移除书籍需确认。
-- 书架右上角管理分组，支持新建、改名、确认删除；卡片“调整分组”可移动或移出，每书一组，最多 100 组。分组与筛选共同生效并重启保留，删除组保留书籍、进度和书签。
-- 底部 Dock 在书架、笔记与设置之间切换，阅读页专注正文；导入、删除确认和分组写入期间防止重复操作与误切换。
+- 书架按书名或作者搜索，组合格式 / 未读 / 在读 / 已读完筛选；按最近阅读、导入时间、书名、作者或进度排序，支持升降序，偏好重启保留，每页 50 项；移除书籍需确认。
+- 书架支持拖书到书创建文件夹、拖入已有文件夹；文件夹按筛选后的直接成员显示，只有一本匹配时恢复为普通书卡。打开后可改名、移出单书和确认解散；书架与成员各按50项分页，阅读/详情返回及改名/移出保留当前页并限制末页范围。右上角仍可管理单层分组，卡片可调整分组，每书一组，最多100组。解散处理全部成员并保留书籍、进度、笔记和历史；真机拖放及视觉仍待验。固定上游没有已证实的嵌套组界面，见[分组研究与验证](<docs/folders-verification.md>)。
+- 独立多对多标签：书架“标签管理”与每书“标签”入口支持新建、改名、改色、立即挂接/移除和全局两步确认删除；普通标签筛选取AND交集，“无标签”与普通标签互斥，选择仅存内存，并与关键词、格式、阅读状态和分组组合。纸舟v8保存标签，v9增量加入独立书籍详情字段；书籍详情、半星评分、标签和封面编辑已在本地实现并回归，详见[标签记录](<docs/tags-verification.md>)与[书籍详情验证](<docs/book-details-verification.md>)。
+- 书架、统计、笔记与设置之间切换；统计/笔记入口可在设置隐藏并重启保留，隐藏当前页回书架。手机使用圆角半透明浮动 Dock，宽度超过 600vp 时使用侧栏；真实布局仍待设备验收，AI/滚动自动隐藏与触觉反馈仍待接入。导入、删除确认、分组、标签及导航偏好写入期间防重复操作和误切换。
 - EPUB 包内图片支持查询串 / 片段、中文 / 空格 / 百分号路径及 SVG2 / xlink 引用；SVG 嵌套位图内嵌为 data URL，实际浏览器逐像素回归。点图支持放大、缩小、适应和关闭，系统返回先关闭预览并保留阅读位置。
 - TXT / EPUB 正文全文搜索，按章节分批返回、显示扫描进度，可停止或点击结果跳到准确 CFI；最多 200 条、每页 20 条。EPUB 超限章节跳过后继续扫描，其余章节仍可命中，界面明确提示部分覆盖。
-- 本机前台阅读统计：今日和累计时长、阅读次数、最近七天每日时长。正文打开后开始，加载失败、返回书架和后台时暂停；毫秒累计、跨本地午夜切分，每 30 秒检查点落库，幂等批次避免重试重复计数。
+- 本机前台阅读统计：独立日/周/月/年页面、补零日历热力、每日/12个月时长、选日逐书排行，年图点月下钻，点书阅读后返回统计；新会话记录书籍归属，v7增量迁移保留历史未关联时长和已移除书籍记录。周期会话跨日去重，前台正文打开后才计时，后台/失败暂停；毫秒累计、跨本地午夜切分、30秒检查点和幂等重试。新增全部历史汇总/排行、按年有界日历与历史年份直达；13类/默认9卡仪表板接真实阅读/笔记数据，含连续阅读、随机笔记CFI、近7/30累计趋势及当前排行书的独立近30日小图；卡片添加/移除/拖动/箭头排序，显式保存、取消和失败恢复。原版opacity/错落布局/翻转细节和设备仍待验。
 - TXT 使用 taskpool 工作线程流式检测 UTF-8、GB18030（覆盖常见 GBK）、UTF-16 LE/BE；识别中英文章节、统一换行，将长正文缓存为至多 32,768 个 UTF-16 字符的分段。Web 按章请求，不反复转码整本。
 - EPUB 使用固定版本 foliate-js 真实解析 ZIP / OPF / spine / nav / NCX，支持图片、内嵌字体和安全文字脚注。阅读时不依赖本地 HTTP 服务或网络。
-- 正文支持字号、行距、纸白 / 暖黄 / 夜间主题，以及分页 / 连续滚动；目录跳转、进度滑块、上一页和下一页。
+- 正文支持字号、行距、纸白 / 暖黄 / 夜间主题，以及分页 / 连续滚动；目录跳转、进度滑块、上一页和下一页。正文顶部/底部工具栏默认隐藏，中区点击显隐、左右可见阅读区点击翻页；工具栏浮层滑入，不遮挡选文、链接、图片和笔记面板。
+- 阅读设置新增“字体与深度排版”：书籍样式开关、四类字体族、字重/字距/词距/段距/缩进/标题/对齐、独立上下与左右留白、自动/单栏/双栏和横竖排，共15项。旧四字段偏好保持原形和旧CSS；重排恢复旧阅读锚点所在页、保留批注且不增加历史记录，图片不重复扣边距。默认/范围与上游的差异见[排版验证](<docs/reading-style-verification.md>)。
+- 本地TTF/OTF字体导入、内部名称列表、选择与两步删除；单项8MiB、16项、当前引用payload总64MiB，完整SHA-256去重。UUID偏好及私有文件通过分块桥接应用，失效时明确回退通用字体；删除先确认替代偏好保存，切书/关面板后迟到导入不自动应用新会话。真实TTF导入/Edge解码与宿主回归已验，真实OTF引擎、Picker和ArkWeb待真机；在线下载、Custom CSS与背景尚未实现，目录历史无GC，详见[字体验证](<docs/font-custom-verification.md>)。
 - 目录分批跨桥，每批至多 32 项，原生每页显示 100 项；20,000 分段 TXT 的主机回归已通过。
 - 书签添加、列表、跳转和删除；添加前等待导航后的异步快照，保存/删除/跳转迟到回执不影响后来打开的书籍。
 - 正文真实Range生成CFI批注，支持高亮/下划线与原版五色、想法保存、点标记编辑、笔记列表跳转和确认删除。v4增量批注库保留旧数据；保存期间继续输入的草稿不会被旧回执清空。
@@ -25,7 +30,7 @@
 - 单书笔记将批注和书签混排，支持创建时间 / CFI顺序及升降序、十种类型×颜色独立筛选、整行反选和书签开关。排序全局保留；刷新保留临时筛选，重开阅读恢复全开。长列表按需创建可见行，筛选不影响正文标记或整书导出。
 - 单书笔记的多选管理已接入：长按进入/切换选择、普通点击切换、命名空间选择ID、可见行全选、隐藏选择保留、所选数量、两步确认逐条硬删除和部分失败保留；所选和整书支持 Copy/Markdown/Text/GBK CSV/JSON v1，导出排序独立保存，所选快照包含筛选后隐藏项；GBK 无法无损表示时在保存前报错。证据见[NOTE-07验证记录](<docs/notes-selection-verification.md>)。
 - 全局笔记以书卡片展示批注与书签数量，进入后混排单书批注和书签；独立搜索可查书名、作者、批注文本/想法/章节及书签标签/摘录，笔记命中按书分组，点击书目按保存位置阅读、点击笔记/书签按精确CFI定位，返回保留搜索结果。软删除统计语义不同，设备UI与Anx往返待验证，见[本批记录](<docs/global-search-verification.md>)。
-- Anx Notes JSON v1五色子集导入/导出：书名作者确认、整批事务、重复内容跳过、有效原始时间保留、10 MiB UTF-8/10,000条限制；导出完整处理短写。新书计算完整原文件 MD5，旧书 JSON 交换时按需补算，已保存指纹不被变化后的原文件覆盖；同 MD5 可跨书名匹配、不同 MD5 拒绝同名导入。书签 JSON 导入、Anx 原版往返及完整备份/WebDAV 仍未完成。详见[指纹验证记录](<docs/fingerprint-verification.md>)。
+- Anx Notes JSON v1五色批注与书签混合导入/导出：书名作者确认、整批预校验与单一事务、批注内容去重、书签同CFI重复/冲突统计、有效原始时间（含epoch 0）保留、10 MiB UTF-8/10,000条限制；导出完整处理短写。新书计算完整原文件 MD5，旧书 JSON 交换时按需补算，已保存指纹不被变化后的原文件覆盖；同 MD5 可跨书名匹配、不同 MD5 拒绝同名导入。书架重复文件默认按内容跳过，可选择在保留原书 ID、进度、笔记和分组的受控 revision 中刷新。真实 Anx 原版往返、完整备份/WebDAV仍未完成。详见[书签导入验证记录](<docs/bookmark-import-verification.md>)和[指纹验证记录](<docs/fingerprint-verification.md>)。
 - RDB 保存书架、目录、书签、CFI 和百分比；Preferences 保存阅读、书架和笔记排序偏好。显式关闭正文等待快照和落库，重新打开传回已保存 CFI。
 - 导入失败、格式不支持、空白或二进制 TXT、书籍 / 章节缓存丢失、损坏或受 DRM 保护 EPUB 均有错误处理。
 - 阅读资源通过固定 HTTPS 源在 ArkWeb 内从 HAP 本地响应，补齐 ES 模块 MIME 和启动探测；桥延迟注入可以重新握手。每次打开与重试绑定独立文档会话，旧回调不能覆盖新会话的超时。
@@ -33,11 +38,25 @@
 
 ## 交付入口
 
-- [最新预发布 v0.1.0-notes.20261212](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-notes.20261212)、[未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-fingerprint-20261212-unsigned.hap)、[完整源码与历史产物 ZIP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)、[附件 SHA-256](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/SHA256SUMS.txt)。
-- [最新验证记录](<docs/fingerprint-verification.md>)和[完整 Anx 对齐矩阵](<docs/anx-v1.15.0-beta.3-matrix.md>)；宿主240/240、统计14/14、命令与ZIP通过，Hvigor和包核验退出0。
-- 本次源码包含自上一批 alignment 后的分组/Dock/图片、批注/自动标记、笔记多选/搜索/五格式导出及原文件MD5；整体尚未完成100%对齐。
-- 历史 HAP 在完整源码 ZIP 的 deliverables 目录中，各原始验证记录保留；[历史 alignment 预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)与[历史 v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)保留。
-- [数据层](<docs/storage.md>)、[引擎协议](<docs/engine.md>)和[第三方许可](<THIRD_PARTY_NOTICES.md>)。
+- [最新本地字体未签名HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-fonts.20261215/PaperBoat-font-custom-20261215-unsigned.hap)、[范围与验证](<docs/font-custom-verification.md>)、[实际构建日志](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-fonts.20261215/build-font-custom-20261215-release.log)和[最终证据绑定](<tests/font-custom-20261215/final-verification.json>)；宿主421/421、统计75/75、Edge76/76、命令/ZIP退出0，Hvigor34/34任务、80项输入。HAP 2,495,665字节，SHA-256 `c09877b9e241ab487a7a93949591a6103b9fee5fbc035996f0b218984c009887`；未签名、设备和Anx往返待验。当前接续状态见[Dec15记录](<docs/continuation-20261215.md>)。
+- 上一批深度排版未签名HAP（本地历史产物，未包含在此Release附件中）、[默认差异与验证](<docs/reading-style-verification.md>)、[实际构建日志](<deliverables/build-reading-style-20261215.log>)和[最终证据绑定](<tests/reading-style-20261215/final-verification.json>)；宿主382/382、统计75/75、Edge44/44、命令/ZIP退出0，Hvigor34/34任务、77项输入。HAP 2,295,960字节，SHA-256 `7b755358f01cd5118d62e1d01395a6a0ef5c96caba23848d10bf42a019dc9245`；历史包保留。
+- 上一批文件夹拖放未签名HAP（本地历史产物，未包含在此Release附件中）、[验证与上游语义更正](<docs/folders-verification.md>)、[实际构建日志](<deliverables/build-folders-20261215.log>)和[最终证据绑定](<tests/folders-final-20261215/final-verification.json>)；宿主372/372、统计75/75、命令/ZIP退出0，Hvigor34/34任务、77项输入。HAP 2,201,967字节，SHA-256 `631f538b4e885f34fec522a6ef2e25abee8cead6f60c2d4262a5e8424716a5bb`；历史包保留。
+- 书籍详情路径修复未签名HAP（本地历史产物，未包含在此Release附件中）、[详情验证记录](<docs/book-details-verification.md>)、[实际构建日志](<deliverables/build-details-hardening-20261215.log>)与[证据绑定](<tests/book-details-hardening-20261215/final-verification.json>)；宿主354/354、统计75/75、命令与ZIP通过；Hvigor34/34任务、77项输入。HAP 2,134,992字节，SHA-256 `274589ada3f7e5b48f2fd2d005aa9dd8d062f98fae3ada75cbdb132df8cd3a4b`。此前Dec14详情包（本地历史产物，未包含在此Release附件中）和[证据](<tests/book-details-final-20261212/final-verification.json>)保留；系统选图、设备与Anx往返仍待验证。
+- 历史独立多标签未签名HAP（本地历史产物，未包含在此Release附件中）、[验证记录与本地差异](<docs/tags-verification.md>)、[构建日志](<deliverables/build-tags-20261212.log>)及[证据绑定](<tests/tags-detail-final-20261212/final-verification.json>)；该阶段宿主328/328、统计69/69、命令与ZIP退出0，真实Hvigor34/34任务全部执行、1分48秒710毫秒、73输入；HAP为1,959,060字节，SHA-256 `2378a298516d75a6ed940eb65189a76e605c7808504f67f5b8a41cad12ec837d`。该历史包数据库v8，当时尚未包含详情；当前源码为v9。
+- 上一批仪表板与全部历史未签名HAP（本地历史产物，未包含在此Release附件中）、[验证记录](<docs/dashboard-verification.md>)、[构建日志](<deliverables/build-dashboard-20261212.log>)及[最终证据绑定](<tests/dashboard-final-20261212/final-verification.json>)；宿主303/303、统计48/48、命令与ZIP通过，真实Hvigor34任务/71输入及HAP核验通过，设备待验。
+- 上一批导航统计未签名HAP（本地历史产物，未包含在此Release附件中）、[验证记录](<docs/navigation-statistics-verification.md>)、[构建日志](<deliverables/build-statistics-20261212.log>)及[最终证据绑定](<tests/navigation-statistics-final-20261212/final-verification.json>)；宿主283/283、统计32/32、命令与ZIP通过，真实Hvigor34任务和HAP核验通过，设备待验。
+- 上一批混合书签/重复书/点击阅读HAP（本地历史产物，未包含在此Release附件中）、[验证记录](<docs/bookmark-import-verification.md>)及[构建日志](<deliverables/build-bookmark-tap-20261212.log>)，宿主274/274、统计14/14、Edge42项；更早MD5导出HAP（本地历史产物，未包含在此Release附件中）和[证据绑定](<tests/fingerprint-final-20261212/final-verification.json>)保留。
+- NOTE-07单书笔记多选未签名HAP（本地历史产物，未包含在此Release附件中）、[NOTE-07验证记录](<docs/notes-selection-verification.md>)、[构建日志](<deliverables/build-notes-selection-20261211.log>)；该包是多选阶段历史产物。五格式导出由后续HAP（本地历史产物，未包含在此Release附件中）接入，MD5更新另见最新验证记录。
+- 历史全局笔记/搜索未签名HAP（本地历史产物，未包含在此Release附件中）及[NOTE-06验证记录](<docs/global-search-verification.md>)；上一批自动标注HAP（本地历史产物，未包含在此Release附件中）和更早的单书笔记/批注HAP继续保留。
+- [本批书签 JSON、混合导入、重复书与正文点击验证](<docs/bookmark-import-verification.md>)
+- [本地功能对齐说明与后续差距](<docs/alignment.md>)
+- [已发布的MD5/笔记历史预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-notes.20261212)已完成源码与7附件双重核验；[更早alignment](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)和[Release v0.1.0](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0)保留。之后的混合书签、重复书、点击阅读、导航统计、仪表板、标签、详情及文件夹仍为本地交付，尚未追加上传。
+- [历史版未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-unsigned.hap)、[历史版源码包](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/PaperBoat-0.1.0-source.zip)、[历史版 Release 校验值](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0/SHA256SUMS.txt)
+- [NOTE-06 Hvigor构建日志](<deliverables/build-library-search-20261211.log>)、[本批回归与包核验回执](<tests/library-search-final-20261211/verification-result.json>)
+- [测试和包内容验证记录](<docs/verification.md>)
+- [HAP 内容、SHA-256 与权限校验](<tests/engine-output/hap-verification.json>)
+- [真实 Edge 集成测试结果](<tests/engine-output/results.json>)
+- [原生数据层说明](<docs/storage.md>)、[引擎选型与桥接协议](<docs/engine.md>)、[第三方来源与许可](<THIRD_PARTY_NOTICES.md>)
 
 ## 本机构建
 
@@ -53,18 +72,16 @@
 
 Hvigor 拒绝包含中文的真实工程路径。脚本会在最近一个支持的祖先目录下创建 `.paperboat-build`，当前位于 `F:\DSH` 下；将构建输入复制到独立英文目录并逐个校验 SHA-256（当前编译输入数以最新验证记录为准），在构建后重新核对源码，再将顶层产物回写当前工程。默认不迁移项目或修改 SDK，调试映射留在构建目录。也可用 `PAPERBOAT_BUILD_ROOT` 指定符合 SDK 规则的英文构建目录。[构建入口](<tools/build-project.mjs>)和[构建输入证明](<tests/engine-output/build-workspace.json>)随源码交付。
 
-命令行产物位于 `entry/build/default/outputs/default/entry-default-unsigned.hap`；当前文件大小、SHA-256、实际构建时长、任务数和签名状态见[最新验证记录](<docs/fingerprint-verification.md>)及[HAP 核验报告](<tests/engine-output/hap-verification.json>)。
+命令行产物位于 entry-default-unsigned.hap（本地历史产物，未包含在此Release附件中）；当前文件大小、SHA-256、实际构建时长、任务数和签名状态见[字体验证记录](<docs/font-custom-verification.md>)及[当前HAP核验报告](<tests/engine-output/hap-verification.json>)。
 
 ## 主机回归
 
 ```powershell
-& 'D:\DevEcoStudio\tools\node\node.exe' --test --test-isolation=none tests\native-page.test.cjs tests\text-import.test.cjs tests\notes-transfer.test.cjs tests\notes-export.test.cjs tests\notes-export-encoding.test.cjs tests\notes-library.test.cjs tests\annotation-defaults.test.cjs tests\web-assets.test.cjs tests\bootstrap.test.cjs tests\reading-stats.test.cjs
-& 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-commands.mjs
-& 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-zip.mjs
-& 'D:\DevEcoStudio\tools\node\node.exe' tests\engine-browser.mjs
+node tools/run-regression.mjs
+node tests/engine-browser.mjs
 ```
 
-上述命令分别验证页面 / 数据层 / 本地资源 / bootstrap / 阅读统计逻辑、引擎命令与生命周期、真实 ZIP 和实际 Edge 排版。本批重新执行宿主联合测试、命令和ZIP；Edge只在全部20个阅读器资源哈希未变的前提下沿用已有正文回归，不能用于宣称新ArkUI筛选界面通过。结果见[本批验证记录](<docs/fingerprint-verification.md>)。宿主测试转译同一份 ArkTS 业务代码并使用真实临时文件、Node SQLite，不模拟真实 ArkUI、DocumentViewPicker 或设备 taskpool。Edge 在固定 HTTPS 源用 CDP 本地响应原始资源，涵盖模块缺失、错误 MIME、晚桥、文档会话隔离、全文搜索和 CFI 精确命中。可通过 `READER_BROWSER` 指定兼容 Chromium 的路径；测试字体及 OFL 许可已随资料保留，字体仅供测试，不随应用打包。
+[联合回归入口](<tools/run-regression.mjs>)执行宿主、统计、命令和ZIP四套；真实Edge使用[浏览器回归入口](<tests/engine-browser.mjs>)单独执行。最新计数、源码哈希和日志见[字体验证记录](<docs/font-custom-verification.md>)。本批Edge默认76项保留排版与旧功能回归，新增真实TTF分块/解码、异常回退和资源释放，不能用于宣称新增ArkUI界面或设备交互通过。宿主测试转译同一份ArkTS方法逻辑，使用真实临时文件/Node SQLite；Kit、计时器和Web传输使用测试适配器，不模拟ArkUI渲染、真实选择器或设备taskpool。Edge在固定HTTPS源用CDP响应实际资源，覆盖模块、桥注入、文档隔离、搜索/CFI和可信点击。可通过`READER_BROWSER`指定兼容Chromium路径；内嵌WOFF2测试字体/OFL许可保留，自定义字体使用宿主只读系统TTF，不随应用打包。
 
 [回归入口](<tools/run-regression.mjs>)可用 `node tools/run-regression.mjs` 一次运行本地宿主、统计、命令及 ZIP 四套，并将原始 stdout / stderr、退出码和源码哈希记入 [执行证明](<tests/engine-output/host-runs.json>)；真实 Edge 回归仍用上列最后一条命令。
 
@@ -84,7 +101,7 @@ Hvigor 拒绝包含中文的真实工程路径。脚本会在最近一个支持�
 & 'D:\DevEcoStudio\sdk\default\openharmony\toolchains\hdc.exe' shell aa start -a EntryAbility -b com.example.harmonyreader
 ```
 
-上面是待执行方法，不是已经安装成功的记录。本批 2026-12-12 的 `hdc list targets` 仍返回 `[Empty]`；见[最新验证记录](<docs/fingerprint-verification.md>)，安装和语言切换仍待验证。
+上面是待执行方法，不是已经安装成功的记录。2026-12-15 的 `hdc list targets` 返回 `[Empty]`；见[字体批次设备记录](<tests/font-custom-20261215/hdc-targets.log>)，安装、选图、真实拖放、字体选择器/ArkWeb、语言切换和设备布局仍待验证。
 
 真机逐步验收：
 
@@ -115,8 +132,8 @@ Hvigor 拒绝包含中文的真实工程路径。脚本会在最近一个支持�
 - 设备侧虚拟 HTTPS 本地响应、桥注入时序、Blob CSP、手势和前后台生命周期尚待真机验证。已实现启动探测、15 秒启动超时、30 秒打开 / 传输停滞超时和重试恢复；Edge 与宿主回归通过不能代替设备结论。完全本地拦截且无 INTERNET 权限的设备行为也在待验收范围。
 - TXT 上限 512 MiB、20,000 分段；EPUB 上限 100 MiB、单资源 32 MiB、总声明展开 512 MiB、10,000 项。接近上限的手机耗时、内存和磁盘压力未验证。EPUB 在 Web 中保留压缩字节，不能称为常量内存。
 - EPUB2 / EPUB3 解析由引擎支持；本次浏览器 fixture 主要验证 EPUB3 重排书。复杂固定排版、SVG 章节、混淆字体及长篇压力需扩大设备样本。固定排版的字号 / 行距不保证生效。
-- 不支持受 DRM 保护的书籍、Big5 等额外编码自动识别、手动选择编码、重复书内容去重、缓存自动修复、EPUB 封面缩略图提取。
+- 不支持受 DRM 保护的书籍、Big5 等额外编码自动识别、手动选择编码、缓存自动修复、EPUB 封面缩略图提取。PDF/MOBI/AZW3/FB2 尚未接入。
 - 编译有 API 弃用和可抛异常提示；签名配置为空有明确警告。未声称零警告或签名通过。
-- 未实现云同步、AI、在线书源、TTS、音频和商业发布。历史源码与构建产物已按用户授权上传 [PaperBoat 仓库](https://github.com/JaxSupero/PaperBoat)；当前实现已同步 GitHub 预发布；尚未发布应用商店版本。
+- 原版客户端真实混合笔记往返、真机签名验收、云同步、AI、在线书源、TTS、音频和商业发布仍未完成。历史源码与构建产物已按用户授权上传 [PaperBoat 仓库](https://github.com/JaxSupero/PaperBoat)；其后的重复书、正文点击、混合书签、导航统计、仪表板与本批标签仍为本地交付，未追加GitHub发布或应用商店版本。
 
-继续按完整矩阵实现书签 JSON 导入和原版往返、重复书处理，再推进其余导航、书架、格式和服务。匹配签名及上述真机验收并行保留为待验，不以缺设备作为停止其它实现的理由。
+继续按完整矩阵补齐在线字体下载/Custom CSS/背景、剩余原版交互、其余格式、备份同步及服务。独立多标签、书签混合导入、重复文件处理、导航统计、全部历史/13类仪表板、书籍详情、单层文件夹拖放、15项深度排版及离线字体文件已完成本地接入；默认排版、标签插入序/颜色/硬删除、页面布局及ImageKit系统选图等差异与验证边界见对应记录。固定tag的parent_id只证明数据库字段，未证明嵌套组产品入口，不作为已完成上游能力。AI应用标签与普通多书批量标签UI尚未接入。原版客户端真实往返、匹配签名及真机验收继续待验，不以缺设备停止其它实现。

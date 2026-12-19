@@ -1,0 +1,66 @@
+{
+  "batch": "custom-fonts-20261215",
+  "finalRegressionFinishedAt": "2026-12-15T12:52:54.869Z",
+  "files": [
+    {
+      "path": "deliverables/PaperBoat-font-custom-20261215-unsigned.hap",
+      "bytes": 2495665,
+      "sha256": "c09877b9e241ab487a7a93949591a6103b9fee5fbc035996f0b218984c009887"
+    },
+    {
+      "path": "deliverables/SHA256SUMS-font-custom-20261215.txt",
+      "bytes": 110,
+      "sha256": "f8f2d6a03c051c2413c44daaa4c09ec61f31579431ea80e6ae2b80bce6aa4a15"
+    },
+    {
+      "path": "docs/font-custom-verification.md",
+      "bytes": 11750,
+      "sha256": "73ddbd74f4ec06020cf00a70e1a5422bef235196a50a1835bbc1a2f16991c951"
+    },
+    {
+      "path": "README.md",
+      "bytes": 26960,
+      "sha256": "e1156414929b0f1374829d256e631bb103855cdc577277741f247f0dfb403101"
+    },
+    {
+      "path": "docs/engine.md",
+      "bytes": 19347,
+      "sha256": "9746ca9f8b0aac1c7735f85eb9ac6ff5d3a3b6e19ce3af7bb43cf86c8888bceb"
+    },
+    {
+      "path": "docs/storage.md",
+      "bytes": 30970,
+      "sha256": "8cde73b42fae1d99fb9b86688eaf0c1b30547e9db816682f305c80e33864cb05"
+    },
+    {
+      "path": "docs/anx-v1.15.0-beta.3-matrix.md",
+      "bytes": 31917,
+      "sha256": "76f56c7d1ef14e44cb224299d40642941e7a402e670d767788c7b912928d6eb2"
+    },
+    {
+      "path": "docs/continuation-20261215.md",
+      "bytes": 7331,
+      "sha256": "6ac447f4894847f8c8d3b6b4a7a5bced989d2b03d382b50e6d9b71edf12cc54f"
+    },
+    {
+      "path": "tests/font-custom-20261215/final-verification.json",
+      "bytes": 8395,
+      "sha256": "53dd7df0bb452ee9cb97ace7929068b3104c48b1fb0fa5b2730d1b09b0ff54a5"
+    },
+    {
+      "path": "tests/font-custom-20261215/freeze-final.py",
+      "bytes": 32397,
+      "sha256": "18fc84daefb8899ce602f132eac80aaaa4c88217425e5540f548485c5152e2bd"
+    },
+    {
+      "path": "tests/font-custom-20261215/source-review.diff",
+      "bytes": 94764,
+      "sha256": "fc5d0e53e2ab702a2910b27c17acb2c8b180ba863c58247c4c78017b1a67b34b"
+    },
+    {
+      "path": "tests/font-custom-20261215/test-review.diff",
+      "bytes": 87353,
+      "sha256": "429a66a325dada54f367e89c5052f096ce3a297760bd444cf002115bb996de63"
+    }
+  ]
+}

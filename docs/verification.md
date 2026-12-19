@@ -40,7 +40,7 @@
 
 ## 新产物
 
-[本批未签名HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)：**1,064,720字节**。
+[本批未签名HAP](<../deliverables/PaperBoat-notes-20261211-unsigned.hap>)：**1,064,720字节**。
 
 ```text
 SHA-256 2c30fdff62a232af4c7d511fb2b82cbd052a460f723186d01636a6dbf7c23873
@@ -48,7 +48,7 @@ SHA-256 2c30fdff62a232af4c7d511fb2b82cbd052a460f723186d01636a6dbf7c23873
 
 [构建输入快照](<../tests/annotation-final-20261211/build-workspace.json>)使用隔离英文目录 `F:\DSH\.paperboat-build\paperboat-8XUarw`，构建后重新校验并回写产物。目标SDK为26.0.1 / API26，最低兼容声明API12；声明不代替旧设备验收。保留可抛异常、getContext弃用、模块SemVer及无签名配置警告，不称零警告构建。[独立构建日志副本](<../deliverables/build-notes-20261211.log>)随新HAP保留。
 
-[历史冻结交付](<../../PaperBoat-alignment-20261210/README.md>)及[已发布alignment预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)不变。本批HAP与笔记功能没有上传GitHub；旧[默认交付HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)属于之前批次，使用新产物链接区分。
+[历史冻结交付](<../../PaperBoat-alignment-20261210/README.md>)及[已发布alignment预发布](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-alignment.20261210)不变。本批HAP与笔记功能没有上传GitHub；旧[默认交付HAP](<../deliverables/entry-default-unsigned.hap>)属于之前批次，使用新产物链接区分。
 
 ## 待验与下一批
 

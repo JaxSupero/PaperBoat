@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; frame-src blob:; child-src blob:; img-src blob: data:; font-src blob: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>阅读</title>
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <main id="reader" aria-label="书籍正文"></main>
+  <div id="status" role="status">正在准备阅读…</div>
+  <dialog id="note"><div id="note-content"></div><button id="note-close" type="button">返回正文</button></dialog>
+  <dialog id="image-preview" aria-label="图片预览">
+    <div id="image-toolbar"><span id="image-title">图片预览</span><button id="image-zoom-out" type="button" aria-label="缩小图片">−</button><button id="image-zoom-reset" type="button">适应</button><button id="image-zoom-in" type="button" aria-label="放大图片">＋</button><button id="image-close" type="button">关闭</button></div>
+    <div id="image-viewport"><img id="preview-image" alt="书中图片"/></div>
+    <div id="image-status" role="status"></div>
+  </dialog>
+  <script src="bootstrap.js"></script>
+  <script type="module" src="reader.js"></script>
+</body>
+</html>

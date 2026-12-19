@@ -1,0 +1,876 @@
+--- before/entry/src/main/ets/data/ReaderStore.ets
++++ entry/src/main/ets/data/ReaderStore.ets
+@@ -22,7 +22,10 @@
+ import { calculateBookMd5 } from './BookFingerprint';
+ import { HomeNavigationPreferences, defaultHomeNavigationPreferences, normalizeHomeNavigationPreferences } from '../model/HomeNavigationModels';
+ import { ReadingStatistics, StatisticsDay, StatisticsBook } from '../model/StatisticsModels';
+-import { emptyReadingStatistics, isStatisticsDate } from './ReadingStatistics';
++import { emptyReadingStatistics, isStatisticsDate, statisticsRange } from './ReadingStatistics';
++import { DashboardSummary, DashboardBook, DashboardHighlight } from '../model/DashboardModels';
++import { normalizeDashboardTiles } from './DashboardLayout';
++import { emptyDashboardSummary, dashboardReadingStreak, trailingReadingDays, ReadingStreak } from './DashboardStatistics';
+ 
+ export interface BookBinaryChunk {
+   offset: number;
+@@ -1305,11 +1308,14 @@
+     return this.enqueue(async (): Promise<ReadingStatistics> => {
+       const db: relationalStore.RdbStore = this.database();
+       const args: relationalStore.ValueType[] = [value.range.startDate, value.range.endDate];
++      const all: boolean = period === 'all';
++      const summaryArgs: relationalStore.ValueType[] = all ? [] : args;
++      const summaryScope: string = all ? '' : ' WHERE local_date >= ? AND local_date <= ?';
+       const summary: relationalStore.ResultSet = await db.querySql(
+         'SELECT COALESCE(SUM(duration_ms),0) AS total_ms, COUNT(DISTINCT session_id) AS sessions, ' +
+         "COUNT(DISTINCT CASE WHEN book_id <> '' THEN book_id END) AS book_count, " +
+         "COALESCE(SUM(CASE WHEN book_id = '' THEN duration_ms ELSE 0 END),0) AS unassigned_ms " +
+-        'FROM reading_activity WHERE local_date >= ? AND local_date <= ?', args);
++        'FROM reading_activity' + summaryScope, summaryArgs);
+       try {
+         if (summary.goToNextRow()) {
+           value.totalDurationMs = this.numberValue(summary, 'total_ms');
+@@ -1336,14 +1342,31 @@
+         daily.close();
+       }
+       value.activeDays = value.days.filter((day: StatisticsDay): boolean => day.durationMs > 0).length;
++      const history: relationalStore.ResultSet = await db.querySql(
++        'SELECT local_date, SUM(duration_ms) AS total_ms FROM reading_activity GROUP BY local_date ORDER BY local_date');
++      let allActiveDays: number = 0;
++      try {
++        while (history.goToNextRow()) {
++          const date: string = this.stringValue(history, 'local_date');
++          if (!isStatisticsDate(date)) continue;
++          const year: number = Number(date.substring(0, 4));
++          if (!value.years.includes(year)) value.years.push(year);
++          if (this.numberValue(history, 'total_ms') > 0) allActiveDays++;
++        }
++      } finally {
++        history.close();
++      }
++      if (all) value.activeDays = allActiveDays;
+       const rankingStart: string = selectedDate.length > 0 ? selectedDate : value.range.startDate;
+       const rankingEnd: string = selectedDate.length > 0 ? selectedDate : value.range.endDate;
++      const rankingArgs: relationalStore.ValueType[] = all && selectedDate.length === 0 ? [] : [rankingStart, rankingEnd];
++      const rankingScope: string = all && selectedDate.length === 0 ? '' : 'WHERE a.local_date >= ? AND a.local_date <= ? ';
+       const ranking: relationalStore.ResultSet = await db.querySql(
+         'SELECT a.book_id, b.title, b.author, CASE WHEN b.id IS NULL THEN 1 ELSE 0 END AS removed, ' +
+         'SUM(a.duration_ms) AS total_ms, COUNT(DISTINCT a.session_id) AS sessions, MAX(a.last_read_at) AS last_read_at ' +
+         'FROM reading_activity a LEFT JOIN books b ON b.id = a.book_id ' +
+-        'WHERE a.local_date >= ? AND a.local_date <= ? GROUP BY a.book_id, b.id, b.title, b.author ' +
+-        'ORDER BY total_ms DESC, a.book_id ASC', [rankingStart, rankingEnd]);
++        rankingScope + 'GROUP BY a.book_id, b.id, b.title, b.author ' +
++        'ORDER BY total_ms DESC, a.book_id ASC', rankingArgs);
+       try {
+         while (ranking.goToNextRow()) {
+           const bookId: string = this.stringValue(ranking, 'book_id');
+@@ -1362,6 +1385,142 @@
+       }
+       return value;
+     });
++  }
++
++  loadDashboardTiles(): Promise<string[]> {
++    return this.enqueue(async (): Promise<string[]> => {
++      const stored: preferences.ValueType = await this.preferenceStore().get('statisticsDashboardTiles', '');
++      if (typeof stored !== 'string') return normalizeDashboardTiles([]);
++      try {
++        const parsed: string[] = JSON.parse(stored) as string[];
++        return Array.isArray(parsed) ? normalizeDashboardTiles(parsed) : normalizeDashboardTiles([]);
++      } catch (_) {
++        return normalizeDashboardTiles([]);
++      }
++    });
++  }
++
++  saveDashboardTiles(value: string[]): Promise<void> {
++    const saved: string[] = normalizeDashboardTiles(value);
++    return this.enqueue(async (): Promise<void> => {
++      const store: preferences.Preferences = this.preferenceStore();
++      const previous: preferences.ValueType = await store.get('statisticsDashboardTiles', '');
++      try {
++        await store.put('statisticsDashboardTiles', JSON.stringify(saved));
++        await store.flush();
++      } catch (error) {
++        try {
++          await store.put('statisticsDashboardTiles', previous);
++          await store.flush();
++        } catch (_) {
++          throw new Error('仪表板保存和恢复均失败，请重启后核对布局');
++        }
++        throw error instanceof Error ? error : new Error(String(error));
++      }
++    });
++  }
++
++  /** 仪表板从真实批次/书籍/笔记读取；不依据进度推算过去阅读时长。 */
++  loadDashboardSummary(anchor: number = Date.now()): Promise<DashboardSummary> {
++    const dayRange: string = statisticsRange('day', anchor).startDate;
++    const weekStart: string = statisticsRange('week', anchor).startDate;
++    const monthStart: string = statisticsRange('month', anchor).startDate;
++    return this.enqueue(async (): Promise<DashboardSummary> => {
++      const summary: DashboardSummary = emptyDashboardSummary(anchor);
++      const db: relationalStore.RdbStore = this.database();
++      const totals: relationalStore.ResultSet = await db.querySql(
++        'SELECT COALESCE(SUM(duration_ms),0) AS total_ms, COUNT(DISTINCT local_date) AS days, ' +
++        "COUNT(DISTINCT CASE WHEN book_id <> '' THEN book_id END) AS books FROM reading_activity");
++      try {
++        if (totals.goToNextRow()) {
++          summary.totalDurationMs = this.numberValue(totals, 'total_ms');
++          summary.readingDays = this.numberValue(totals, 'days');
++          summary.booksRead = this.numberValue(totals, 'books');
++        }
++      } finally { totals.close(); }
++      const library: relationalStore.ResultSet = await db.querySql(
++        'SELECT COUNT(*) AS books, COALESCE(SUM(CASE WHEN progress >= 0.999 THEN 1 ELSE 0 END),0) AS finished, ' +
++        'COALESCE(SUM(CASE WHEN progress > 0 AND progress < 0.999 THEN 1 ELSE 0 END),0) AS started, ' +
++        '(SELECT COUNT(*) FROM reading_annotations) + (SELECT COUNT(*) FROM bookmarks) AS notes FROM books');
++      try {
++        if (library.goToNextRow()) {
++          summary.libraryBooks = this.numberValue(library, 'books');
++          summary.finishedBooks = this.numberValue(library, 'finished');
++          summary.inProgressBooks = this.numberValue(library, 'started');
++          summary.notesCount = this.numberValue(library, 'notes');
++        }
++      } finally { library.close(); }
++      const dates: string[] = [];
++      const daily: relationalStore.ResultSet = await db.querySql(
++        'SELECT local_date, SUM(duration_ms) AS ms, COUNT(DISTINCT session_id) AS sessions ' +
++        'FROM reading_activity GROUP BY local_date ORDER BY local_date');
++      try {
++        while (daily.goToNextRow()) {
++          const date: string = this.stringValue(daily, 'local_date');
++          if (!isStatisticsDate(date)) continue;
++          dates.push(date);
++          const duration: number = this.numberValue(daily, 'ms');
++          const sessions: number = this.numberValue(daily, 'sessions');
++          if (date >= weekStart && date <= dayRange) summary.weekDurationMs += duration;
++          if (date >= monthStart && date <= dayRange) summary.monthDurationMs += duration;
++          for (const day of summary.last7) if (day.date === date) { day.durationMs = duration; day.sessionCount = sessions; }
++          for (const day of summary.last30) if (day.date === date) { day.durationMs = duration; day.sessionCount = sessions; }
++        }
++      } finally { daily.close(); }
++      const streak: ReadingStreak = dashboardReadingStreak(dates, dayRange);
++      summary.currentStreak = streak.current;
++      summary.longestStreak = streak.longest;
++      const top: relationalStore.ResultSet = await db.querySql(
++        'SELECT b.*, SUM(a.duration_ms) AS duration_ms FROM reading_activity a JOIN books b ON b.id = a.book_id ' +
++        'GROUP BY b.id ORDER BY duration_ms DESC, b.id ASC LIMIT 1');
++      try { if (top.goToNextRow()) summary.topBook = this.dashboardBookFromRow(top); }
++      finally { top.close(); }
++      const latest: relationalStore.ResultSet = await db.querySql(
++        'SELECT b.*, COALESCE((SELECT SUM(duration_ms) FROM reading_activity WHERE book_id = b.id),0) AS duration_ms ' +
++        'FROM books b ORDER BY COALESCE((SELECT MAX(last_read_at) FROM reading_activity WHERE book_id = b.id),0) DESC, ' +
++        'b.last_read_at DESC, b.created_at DESC, b.id ASC LIMIT 1');
++      try { if (latest.goToNextRow()) summary.continueBook = this.dashboardBookFromRow(latest); }
++      finally { latest.close(); }
++      const completion: relationalStore.ResultSet = await db.querySql(
++        'SELECT b.*, 0 AS duration_ms FROM books b WHERE progress >= 0.6 AND progress < 0.93 ORDER BY progress DESC, id ASC LIMIT 5');
++      try { while (completion.goToNextRow()) summary.completionBooks.push(this.dashboardBookFromRow(completion)); }
++      finally { completion.close(); }
++      const random: relationalStore.ResultSet = await db.querySql(
++        'SELECT n.id, n.book_id, n.text, n.note, n.location, b.title FROM (' +
++        'SELECT id,book_id,text,note,location FROM reading_annotations UNION ALL ' +
++        'SELECT id,book_id,excerpt AS text,note,location FROM bookmarks) n JOIN books b ON b.id = n.book_id ORDER BY RANDOM() LIMIT 1');
++      try {
++        if (random.goToNextRow()) {
++          const highlight: DashboardHighlight = { id: this.stringValue(random, 'id'), bookId: this.stringValue(random, 'book_id'),
++            title: this.stringValue(random, 'title'), text: this.stringValue(random, 'text'), note: this.stringValue(random, 'note'),
++            location: this.stringValue(random, 'location') };
++          summary.highlight = highlight;
++        }
++      } finally { random.close(); }
++      return summary;
++    });
++  }
++
++  loadDashboardBookDays(bookId: string, anchor: number = Date.now()): Promise<StatisticsDay[]> {
++    statisticsRange('day', anchor);
++    return this.enqueue(async (): Promise<StatisticsDay[]> => {
++      const days: StatisticsDay[] = trailingReadingDays(anchor, 30);
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT local_date, SUM(duration_ms) AS ms, COUNT(DISTINCT session_id) AS sessions FROM reading_activity ' +
++        'WHERE book_id = ? AND local_date >= ? AND local_date <= ? GROUP BY local_date', [bookId, days[0].date, days[29].date]);
++      try {
++        while (result.goToNextRow()) {
++          const day: StatisticsDay | undefined = days.find((item: StatisticsDay): boolean => item.date === this.stringValue(result, 'local_date'));
++          if (day !== undefined) { day.durationMs = this.numberValue(result, 'ms'); day.sessionCount = this.numberValue(result, 'sessions'); }
++        }
++      } finally { result.close(); }
++      return days;
++    });
++  }
++
++  private dashboardBookFromRow(row: relationalStore.ResultSet): DashboardBook {
++    return { bookId: this.stringValue(row, 'id'), title: this.stringValue(row, 'title'), author: this.stringValue(row, 'author'),
++      progress: this.numberValue(row, 'progress'), removed: false, durationMs: this.numberValue(row, 'duration_ms') };
+   }
+ 
+   loadHomeNavigationPreferences(): Promise<HomeNavigationPreferences> {
+--- before/entry/src/main/ets/data/ReadingStatistics.ets
++++ entry/src/main/ets/data/ReadingStatistics.ets
+@@ -13,7 +13,7 @@
+ 
+ /** 使用本地日历推进，避免夏令时切换时重复或遗漏日期。 */
+ export function statisticsRange(period: string, anchor: number): StatisticsRange {
+-  if (!['day', 'week', 'month', 'year'].includes(period) || !Number.isSafeInteger(anchor)) {
++  if (!['day', 'week', 'month', 'year', 'all'].includes(period) || !Number.isSafeInteger(anchor)) {
+     throw new Error('统计日期范围无效');
+   }
+   const selected: Date = new Date(anchor);
+@@ -30,7 +30,7 @@
+   } else if (period === 'month') {
+     start.setDate(1);
+     end.setMonth(end.getMonth() + 1, 0);
+-  } else if (period === 'year') {
++  } else if (period === 'year' || period === 'all') {
+     start.setMonth(0, 1);
+     end.setMonth(11, 31);
+   }
+@@ -44,6 +44,7 @@
+   const endDate: string = readingDateKey(end.getTime());
+   if (!isStatisticsDate(startDate) || !isStatisticsDate(endDate)) throw new Error('统计日期范围无效');
+   const label: string = period === 'day' ? startDate : period === 'month' ? startDate.substring(0, 7) :
++    period === 'all' ? '全部 · ' + startDate.substring(0, 4) + ' 年日历' :
+     period === 'year' ? startDate.substring(0, 4) + ' 年' : startDate + ' — ' + endDate;
+   return { period: period, anchor: selected.getTime(), startDate: startDate, endDate: endDate, label: label, dates: dates };
+ }
+@@ -55,7 +56,7 @@
+   if (period === 'month') {
+     date.setDate(1);
+     date.setMonth(date.getMonth() + step);
+-  } else if (period === 'year') {
++  } else if (period === 'year' || period === 'all') {
+     date.setMonth(0, 1);
+     date.setFullYear(date.getFullYear() + step);
+   } else {
+@@ -71,7 +72,7 @@
+     return { date: date, durationMs: 0, sessionCount: 0 };
+   });
+   return { range: range, totalDurationMs: 0, sessionCount: 0, activeDays: 0, bookCount: 0,
+-    unassignedDurationMs: 0, days: days, books: [], rankingDate: '', rankingDurationMs: 0 };
++    unassignedDurationMs: 0, days: days, books: [], rankingDate: '', rankingDurationMs: 0, years: [] };
+ }
+ 
+ /** 固定分档，空白天与短时阅读仍能清楚区分。 */
+--- before/entry/src/main/ets/model/StatisticsModels.ets
++++ entry/src/main/ets/model/StatisticsModels.ets
+@@ -34,6 +34,7 @@
+   books: StatisticsBook[];
+   rankingDate: string;
+   rankingDurationMs: number;
++  years: number[];
+ }
+ 
+ export interface StatisticsMonth {
+--- before/entry/src/main/ets/pages/Index.ets
++++ entry/src/main/ets/pages/Index.ets
+@@ -26,6 +26,9 @@
+ import { HomeNavigationPreferences, defaultHomeNavigationPreferences, visibleHomeRoute } from '../model/HomeNavigationModels';
+ import { ReadingStatistics, StatisticsDay, StatisticsBook, StatisticsWeek, StatisticsMonth } from '../model/StatisticsModels';
+ import { emptyReadingStatistics, statisticsRange, shiftStatisticsAnchor, statisticsHeatLevel, statisticsWeeks, statisticsMonths } from '../data/ReadingStatistics';
++import { DashboardSummary, DashboardBook } from '../model/DashboardModels';
++import { emptyDashboardSummary } from '../data/DashboardStatistics';
++import { DASHBOARD_TILE_IDS, DEFAULT_DASHBOARD_TILES, normalizeDashboardTiles, addDashboardTile, removeDashboardTile, moveDashboardTile, dashboardTileColumns, dashboardTileRows, dashboardTileLabel } from '../data/DashboardLayout';
+ import { READER_PAGE_URL, readerPageUrlForSession, allowReaderNavigation, readerAssetPath, readerResourceResponse } from '../data/ReaderWebAssets';
+ 
+ interface ReaderBootState {
+@@ -168,6 +171,15 @@
+   @State private statisticsWeeks: StatisticsWeek[] = [];
+   @State private statisticsMonths: StatisticsMonth[] = [];
+   @State private statisticsBookPage: number = 0;
++  @State private dashboard: DashboardSummary = emptyDashboardSummary();
++  @State private dashboardTopDays: StatisticsDay[] = [];
++  @State private dashboardColumns: number = 4;
++  @State private dashboardTiles: string[] = DEFAULT_DASHBOARD_TILES.slice();
++  @State private dashboardEditing: boolean = false;
++  @State private dashboardSaving: boolean = false;
++  @State private dashboardAddOpen: boolean = false;
++  private savedDashboardTiles: string[] = DEFAULT_DASHBOARD_TILES.slice();
++  private dashboardDraggedId: string = '';
+   private statisticsLoadId: string = '';
+   private applicationVisible: boolean = false;
+   @State private books: Book[] = [];
+@@ -337,6 +349,12 @@
+       this.settings = await this.store.loadSettings();
+       this.shelfSettings = await this.store.loadShelfSettings();
+       try {
++        this.savedDashboardTiles = await this.store.loadDashboardTiles();
++        this.dashboardTiles = this.savedDashboardTiles.slice();
++      } catch (error) {
++        this.showNotice('仪表板布局暂未载入：' + this.errorText(error));
++      }
++      try {
+         this.homeNavigation = await this.store.loadHomeNavigationPreferences();
+         this.route = visibleHomeRoute(this.route, this.homeNavigation);
+       } catch (error) {
+@@ -569,13 +587,17 @@
+   }
+ 
+   private canChangeHomePage(): boolean {
+-    return !this.navigationSaving && this.route !== 'reader' && !this.closingReader && this.pendingRemoval === null && !this.removingBook && !this.isLoading &&
++    return !this.dashboardSaving && !this.navigationSaving && this.route !== 'reader' && !this.closingReader && this.pendingRemoval === null && !this.removingBook && !this.isLoading &&
+       !this.importingBooks && !this.groupBusy && !this.groupPanel && !this.libraryNotesSaving && !this.libraryNotesExporting;
+   }
+ 
+   private invalidateNotesNavigation(): void {
+     this.statisticsLoadId = '';
+     this.statisticsLoading = false;
++    this.dashboardEditing = false;
++    this.dashboardAddOpen = false;
++    this.dashboardDraggedId = '';
++    this.dashboardTiles = this.savedDashboardTiles.slice();
+     this.cancelLibrarySearch();
+     this.readerOpenId = '';
+     this.globalNotesLoadId = '';
+@@ -1089,6 +1111,136 @@
+     if (currentNote !== undefined) await this.openBook(currentGroup.book, currentNote.location, 'librarySearch');
+   }
+ 
++  private editDashboard(): void {
++    if (this.route !== 'statistics' || this.statisticsLoading || this.dashboardSaving || this.statisticsError.length > 0) return;
++    this.dashboardTiles = this.savedDashboardTiles.slice();
++    this.dashboardEditing = true;
++  }
++
++  private discardDashboard(): void {
++    if (this.dashboardSaving) return;
++    this.dashboardTiles = this.savedDashboardTiles.slice();
++    this.dashboardEditing = false;
++    this.dashboardAddOpen = false;
++    this.dashboardDraggedId = '';
++  }
++
++  private changeDashboardTile(id: string, operation: string): void {
++    if (this.route !== 'statistics' || !this.dashboardEditing || this.dashboardSaving) return;
++    if (operation === 'add') this.dashboardTiles = addDashboardTile(this.dashboardTiles, id);
++    else if (operation === 'remove') this.dashboardTiles = removeDashboardTile(this.dashboardTiles, id);
++    else if (operation === 'up' || operation === 'down') this.dashboardTiles = moveDashboardTile(this.dashboardTiles, id, operation === 'up' ? -1 : 1);
++  }
++
++  private startDashboardDrag(id: string): DragItemInfo {
++    this.dashboardDraggedId = '';
++    if (this.route !== 'statistics' || !this.dashboardEditing || this.dashboardSaving || !this.dashboardTiles.includes(id)) return {};
++    this.dashboardDraggedId = id;
++    return { extraInfo: id, builder: (): void => { this.dashboardDragPreview(id); } };
++  }
++
++  private dropDashboardTile(target: string): void {
++    const source: string = this.dashboardDraggedId;
++    this.dashboardDraggedId = '';
++    if (this.route !== 'statistics' || !this.dashboardEditing || this.dashboardSaving || !this.dashboardTiles.includes(source) ||
++      !this.dashboardTiles.includes(target) || source === target) return;
++    const targetIndex: number = this.dashboardTiles.indexOf(target);
++    const tiles: string[] = this.dashboardTiles.filter((id: string): boolean => id !== source);
++    tiles.splice(targetIndex, 0, source);
++    this.dashboardTiles = tiles;
++  }
++
++  private async saveDashboard(): Promise<void> {
++    if (this.route !== 'statistics' || !this.dashboardEditing || this.dashboardSaving) return;
++    const value: string[] = normalizeDashboardTiles(this.dashboardTiles);
++    this.dashboardSaving = true;
++    try {
++      await this.store.saveDashboardTiles(value);
++      this.savedDashboardTiles = value.slice();
++      if (this.applicationVisible && this.route === 'statistics') {
++        this.clearNotice();
++        this.dashboardTiles = value.slice();
++        this.dashboardEditing = false;
++        this.dashboardAddOpen = false;
++      }
++    } catch (error) {
++      if (this.applicationVisible && this.route === 'statistics') this.showNotice('仪表板布局未保存：' + this.errorText(error));
++    } finally {
++      this.dashboardSaving = false;
++    }
++  }
++
++  private availableDashboardTiles(): string[] {
++    return DASHBOARD_TILE_IDS.filter((id: string): boolean => !this.dashboardTiles.includes(id));
++  }
++
++  private dashboardTileWidth(id: string): string {
++    const span: number = dashboardTileColumns(id);
++    const gap: number = (this.dashboardColumns - span) * 10 / this.dashboardColumns;
++    return 'calc(' + (100 * span / this.dashboardColumns).toString() + '% - ' + gap.toString() + 'vp)';
++  }
++
++  private dashboardTileHeight(id: string): number {
++    const rows: number = dashboardTileRows(id);
++    return rows * 90 + (rows - 1) * 10 + (this.dashboardEditing ? 40 : 0);
++  }
++
++  private dashboardWindowDuration(days: StatisticsDay[]): number {
++    let total: number = 0;
++    for (const day of days) total += day.durationMs;
++    return total;
++  }
++
++  private dashboardTrendPoints(days: StatisticsDay[], cumulative: boolean): number[][] {
++    const values: number[] = [];
++    let running: number = 0;
++    for (const day of days) {
++      running += day.durationMs;
++      values.push(cumulative ? running : day.durationMs);
++    }
++    let maximum: number = 1;
++    for (const value of values) maximum = Math.max(maximum, value);
++    return values.map((value: number, index: number): number[] => [index * 300 / Math.max(1, values.length - 1), 58 - value / maximum * 54]);
++  }
++
++  private async openDashboardCard(id: string): Promise<void> {
++    if (id === 'continueReading' && this.dashboard.continueBook !== null) await this.openDashboardBook(this.dashboard.continueBook.bookId);
++    if (id === 'topBook') {
++      const book: StatisticsBook | undefined = this.dashboardTopBook();
++      if (book !== undefined) await this.openDashboardBook(book.bookId);
++    }
++  }
++
++  private dashboardPercentage(): number {
++    if (this.dashboard.totalDurationMs <= 0) return 0;
++    return Math.max(0, Math.min(100, this.statistics.totalDurationMs * 100 / this.dashboard.totalDurationMs));
++  }
++
++  private completionPercentage(): number {
++    if (this.dashboard.completionBooks.length === 0) return 0;
++    let total: number = 0;
++    for (const book of this.dashboard.completionBooks) total += book.progress;
++    return total * 100 / this.dashboard.completionBooks.length;
++  }
++
++  private dashboardTopBook(): StatisticsBook | undefined {
++    return this.statistics.books.find((book: StatisticsBook): boolean => !book.removed && book.bookId.length > 0);
++  }
++
++  private async openDashboardBook(bookId: string, location: string = ''): Promise<void> {
++    if (this.route !== 'statistics' || this.statisticsLoading || this.dashboardEditing || this.dashboardSaving) return;
++    const book: Book | undefined = this.books.find((item: Book): boolean => item.id === bookId);
++    if (book !== undefined) await this.openBook(book, location, 'statistics');
++  }
++
++  private async selectStatisticsYear(year: number): Promise<void> {
++    if (this.route !== 'statistics' || this.statisticsPeriod !== 'all' || this.dashboardSaving) return;
++    if (!this.statistics.years.includes(year)) return;
++    this.statisticsAnchor = new Date(year, 0, 1, 12).getTime();
++    this.statisticsSelectedDate = '';
++    await this.reloadStatistics();
++  }
++
+   private async updateHomeNavigation(showStatistics: boolean, showNotes: boolean): Promise<void> {
+     if (!this.canChangeHomePage()) return;
+     this.navigationSaving = true;
+@@ -1130,6 +1282,13 @@
+       if (this.route !== 'statistics' || this.statisticsLoadId !== loadId) return;
+       const data: ReadingStatistics = await this.store.loadReadingStatistics(period, anchor, selected);
+       if (this.route !== 'statistics' || this.statisticsLoadId !== loadId) return;
++      const dashboard: DashboardSummary = await this.store.loadDashboardSummary(Date.now());
++      if (this.route !== 'statistics' || this.statisticsLoadId !== loadId) return;
++      const top: StatisticsBook | undefined = data.books.find((book: StatisticsBook): boolean => !book.removed && book.bookId.length > 0);
++      const topDays: StatisticsDay[] = top === undefined ? [] : await this.store.loadDashboardBookDays(top.bookId, Date.now());
++      if (this.route !== 'statistics' || this.statisticsLoadId !== loadId) return;
++      this.dashboardTopDays = topDays;
++      this.dashboard = dashboard;
+       this.statistics = data;
+       this.statisticsWeeks = statisticsWeeks(data.days);
+       this.statisticsMonths = statisticsMonths(data.days);
+@@ -1144,7 +1303,7 @@
+   }
+ 
+   private async changeStatisticsPeriod(period: string): Promise<void> {
+-    if (this.route !== 'statistics' || !['day', 'week', 'month', 'year'].includes(period)) return;
++    if (this.route !== 'statistics' || !['day', 'week', 'month', 'year', 'all'].includes(period)) return;
+     this.statisticsPeriod = period;
+     this.statisticsSelectedDate = '';
+     await this.reloadStatistics();
+@@ -1182,7 +1341,7 @@
+   }
+ 
+   private async chooseStatisticsMonth(month: string): Promise<void> {
+-    if (this.route !== 'statistics' || this.statisticsPeriod !== 'year' || this.statisticsLoading ||
++    if (this.route !== 'statistics' || (this.statisticsPeriod !== 'year' && this.statisticsPeriod !== 'all') || this.statisticsLoading ||
+       this.statisticsError.length > 0 || !this.statisticsMonths.some((value: StatisticsMonth): boolean => value.month === month)) return;
+     const date: Date = new Date(month + '-01T12:00:00');
+     this.statisticsAnchor = date.getTime();
+@@ -2742,6 +2901,8 @@
+   }
+ 
+   onBackPress(): boolean {
++    if (this.dashboardSaving) return true;
++    if (this.route === 'statistics' && this.dashboardEditing) { this.discardDashboard(); return true; }
+     if (this.importingBooks) {
+       this.importCancelRequested = true;
+       return true;
+@@ -3031,6 +3192,126 @@
+   }
+ 
+   @Builder
++  private dashboardTrend(days: StatisticsDay[], cumulative: boolean) {
++    Shape() {
++      Polyline().points(this.dashboardTrendPoints(days, cumulative)).fill(Color.Transparent).stroke('#56896E').strokeWidth(2);
++    }.width('100%').height(60).viewPort({ x: 0, y: 0, width: 300, height: 60 })
++      .accessibilityText(days.map((day: StatisticsDay): string => day.date + ' 阅读' + this.formatReadingTime(day.durationMs / 1000)).join('；'));
++  }
++
++  @Builder
++  private dashboardCardContent(id: string) {
++    if (id === 'totalTime') {
++      Text(this.formatReadingTime(this.dashboard.totalDurationMs / 1000)).fontSize(22).fontWeight(FontWeight.Medium).fontColor('#315D53');
++    } else if (id === 'libraryTotals') {
++      Text(this.dashboard.booksRead.toString() + ' 本 · ' + this.dashboard.readingDays.toString() + ' 天 · ' + this.dashboard.notesCount.toString() + ' 条笔记')
++        .fontSize(18).fontWeight(FontWeight.Medium).fontColor('#315D53');
++    } else if (id === 'booksTotal') {
++      Text(this.dashboard.booksRead.toString() + ' 本').fontSize(21).fontWeight(FontWeight.Medium).fontColor('#315D53');
++    } else if (id === 'readingDaysTotal') {
++      Text(this.dashboard.readingDays.toString() + ' 天').fontSize(21).fontWeight(FontWeight.Medium).fontColor('#315D53');
++    } else if (id === 'notesTotal') {
++      Text(this.dashboard.notesCount.toString() + ' 条').fontSize(21).fontWeight(FontWeight.Medium).fontColor('#315D53');
++    } else if (id === 'readingStreak') {
++      Text(this.dashboard.currentStreak.toString() + ' 天').fontSize(28).fontWeight(FontWeight.Medium).fontColor('#315D53');
++      Text('最长连续 ' + this.dashboard.longestStreak.toString() + ' 天').fontSize(12).fontColor('#718077');
++    } else if (id === 'periodSummary') {
++      Text(this.formatReadingTime(this.statistics.totalDurationMs / 1000)).fontSize(23).fontWeight(FontWeight.Medium).fontColor('#315D53');
++      Text('占累计阅读 ' + this.dashboardPercentage().toFixed(1) + '%').fontSize(12).fontColor('#718077');
++      Progress({ value: this.dashboardPercentage(), total: 100, type: ProgressType.Linear }).width('100%').color('#56896E').backgroundColor('#E6EBE4');
++    } else if (id === 'randomHighlight') {
++      Text(this.dashboard.highlight === null ? '阅读时添加一条批注或书签，它会出现在这里。' : this.dashboard.highlight.text.length > 0 ? this.dashboard.highlight.text : '空摘录书签')
++        .fontSize(15).lineHeight(24).fontColor('#40534A').maxLines(5).width('100%');
++      if (this.dashboard.highlight !== null) {
++        if (this.dashboard.highlight.note.length > 0) Text(this.dashboard.highlight.note).fontSize(13).fontColor('#718077').maxLines(3).width('100%');
++        Text('《' + this.dashboard.highlight.title + '》').fontSize(12).fontColor('#87928A').width('100%');
++        Button('打开原文').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').enabled(!this.dashboardEditing)
++          .onClick((): void => { if (this.dashboard.highlight !== null) void this.openDashboardBook(this.dashboard.highlight.bookId, this.dashboard.highlight.location); });
++      }
++    } else if (id === 'completionProgress') {
++      Text(this.completionPercentage().toFixed(1) + '%').fontSize(24).fontColor('#315D53');
++      Text('进度60%至93%的前五本，平均阅读进度').fontSize(12).fontColor('#87928A').width('100%');
++      ForEach(this.dashboard.completionBooks, (book: DashboardBook) => {
++        Text(book.title + ' · ' + (book.progress * 100).toFixed(1) + '%').fontSize(13).fontColor('#40534A').maxLines(1).width('100%')
++          .onClick((): void => { void this.openDashboardBook(book.bookId); });
++      }, (book: DashboardBook): string => book.bookId);
++    } else if (id === 'topBook') {
++      Text(this.dashboardTopBook()?.title ?? '这个范围还没有可打开的阅读记录').fontSize(17).fontColor('#40534A').maxLines(2).width('100%');
++      Text(this.formatReadingTime((this.dashboardTopBook()?.durationMs ?? 0) / 1000)).fontSize(22).fontColor('#315D53');
++      this.dashboardTrend(this.dashboardTopDays, false);
++      Text('近30天每日时长 · 点击继续阅读').fontSize(11).fontColor('#87928A');
++    } else if (id === 'continueReading') {
++      Text(this.dashboard.continueBook?.title ?? '导入一本书，开始阅读').fontSize(15).fontColor('#40534A').maxLines(1).width('100%');
++      Text(((this.dashboard.continueBook?.progress ?? 0) * 100).toFixed(1) + '% · 点击继续').fontSize(12).fontColor('#315D53');
++    } else if (id === 'readingDurationLast7') {
++      Text(this.formatReadingTime(this.dashboardWindowDuration(this.dashboard.last7) / 1000)).fontSize(18).fontColor('#315D53');
++      this.dashboardTrend(this.dashboard.last7, true);
++    } else if (id === 'readingDurationLast30') {
++      Text(this.formatReadingTime(this.dashboardWindowDuration(this.dashboard.last30) / 1000)).fontSize(18).fontColor('#315D53');
++      this.dashboardTrend(this.dashboard.last30, true);
++    }
++  }
++
++  @Builder
++  private dashboardDragPreview(id: string) {
++    Text(dashboardTileLabel(id)).fontSize(16).fontColor('#315D53').padding(18).backgroundColor('#FFFEFA').borderRadius(16);
++  }
++
++  @Builder
++  private statisticsDashboard() {
++    Column({ space: 10 }) {
++      Row({ space: 6 }) {
++        Text('阅读仪表板').fontSize(20).fontWeight(FontWeight.Medium).fontColor('#273A32').layoutWeight(1);
++        if (this.dashboardEditing) {
++          Button('添加').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').enabled(!this.dashboardSaving)
++            .onClick((): void => { this.dashboardAddOpen = !this.dashboardAddOpen; });
++          Button('取消').fontSize(12).fontColor('#718077').backgroundColor('#E5ECE4').enabled(!this.dashboardSaving)
++            .onClick((): void => { this.discardDashboard(); });
++          Button(this.dashboardSaving ? '保存中…' : '保存').fontSize(12).fontColor('#FFFFFF').backgroundColor('#315D53').enabled(!this.dashboardSaving)
++            .onClick((): void => { void this.saveDashboard(); });
++        } else {
++          Button('编辑').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').onClick((): void => { this.editDashboard(); });
++        }
++      }.width('100%');
++      if (this.dashboardEditing) Text('拖动卡片或用箭头排序，至少保留一张；点击保存后生效。离开会放弃未保存调整。')
++        .fontSize(12).lineHeight(20).fontColor('#87928A').width('100%');
++      if (this.dashboardAddOpen && this.dashboardEditing) {
++        Flex({ wrap: FlexWrap.Wrap }) {
++          ForEach(this.availableDashboardTiles(), (id: string) => {
++            Button('＋ ' + dashboardTileLabel(id)).fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').margin(4)
++              .enabled(!this.dashboardSaving).onClick((): void => { this.changeDashboardTile(id, 'add'); });
++          }, (id: string): string => id);
++        }.width('100%');
++      }
++      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
++        ForEach(this.dashboardTiles, (id: string, index: number) => {
++          Column({ space: 10 }) {
++            Text(dashboardTileLabel(id)).fontSize(14).fontColor('#718077').width('100%');
++            Scroll() { Column({ space: 6 }) { this.dashboardCardContent(id); }.width('100%').alignItems(HorizontalAlign.Start); }
++              .width('100%').layoutWeight(1).scrollBar(BarState.Off);
++            if (this.dashboardEditing) {
++              Row({ space: 4 }) {
++                Button('↑').fontSize(13).layoutWeight(1).enabled(!this.dashboardSaving && index > 0).accessibilityText('上移' + dashboardTileLabel(id))
++                  .onClick((): void => { this.changeDashboardTile(id, 'up'); });
++                Button('↓').fontSize(13).layoutWeight(1).enabled(!this.dashboardSaving && index + 1 < this.dashboardTiles.length).accessibilityText('下移' + dashboardTileLabel(id))
++                  .onClick((): void => { this.changeDashboardTile(id, 'down'); });
++                Button('移除').fontSize(11).layoutWeight(1).enabled(!this.dashboardSaving && this.dashboardTiles.length > 1)
++                  .onClick((): void => { this.changeDashboardTile(id, 'remove'); });
++              }.width('100%');
++            }
++          }.width(this.dashboardTileWidth(id)).height(this.dashboardTileHeight(id)).padding(12).margin({ bottom: 10 })
++            .alignItems(HorizontalAlign.Start).backgroundColor('#FFFEFA').borderRadius(18)
++            .onClick((): void => { void this.openDashboardCard(id); })
++            .draggable(this.dashboardEditing && !this.dashboardSaving)
++            .onDragStart((_event: DragEvent): DragItemInfo => this.startDashboardDrag(id))
++            .onDrop((_event: DragEvent): void => { this.dropDashboardTile(id); })
++            .onDragEnd((): void => { this.dashboardDraggedId = ''; });
++        }, (id: string): string => id);
++      }.width('100%').onAreaChange((_old: Area, area: Area): void => { this.dashboardColumns = Math.max(4, Math.floor(Number(area.width) / 200) * 2); });
++    }.width('100%');
++  }
++
++  @Builder
+   private statisticsPage() {
+     Column({ space: 12 }) {
+       Row() {
+@@ -3050,6 +3331,8 @@
+           .onClick((): void => { void this.changeStatisticsPeriod('month'); });
+         Button(this.statisticsPeriod === 'year' ? '年 ✓' : '年').layoutWeight(1).fontColor('#315D53').backgroundColor('#E5ECE4')
+           .onClick((): void => { void this.changeStatisticsPeriod('year'); });
++        Button(this.statisticsPeriod === 'all' ? '全部 ✓' : '全部').layoutWeight(1).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.changeStatisticsPeriod('all'); });
+       }.width('100%');
+       Row({ space: 5 }) {
+         Button('‹').fontSize(22).width(42).height(42).fontColor('#315D53').backgroundColor('#00000000')
+@@ -3060,6 +3343,16 @@
+         Button('今天').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
+           .onClick((): void => { void this.moveStatistics(0); });
+       }.width('100%');
++      if (this.statisticsPeriod === 'all' && this.statistics.years.length > 0) {
++        Scroll() {
++          Row({ space: 5 }) {
++            ForEach(this.statistics.years, (year: number) => {
++              Button(year.toString()).fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
++                .onClick((): void => { void this.selectStatisticsYear(year); });
++            }, (year: number): string => year.toString());
++          }
++        }.width('100%').height(40).scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off);
++      }
+       if (this.statisticsLoading) {
+         Column({ space: 12 }) {
+           LoadingProgress().color('#315D53').width(36).height(36);
+@@ -3073,6 +3366,7 @@
+       } else {
+         Scroll() {
+           Column({ space: 18 }) {
++            this.statisticsDashboard();
+             Column({ space: 18 }) {
+               Row({ space: 12 }) {
+                 this.statisticsMetric('阅读时长', this.formatReadingTime(this.statistics.totalDurationMs / 1000));
+@@ -3090,7 +3384,7 @@
+             }.width('100%').padding(18).backgroundColor('#FFFEFA').borderRadius(20).alignItems(HorizontalAlign.Start);
+             Column({ space: 10 }) {
+               Text('阅读日历').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').width('100%');
+-              Text('颜色随时长加深；点击日期查看当天排行，再点取消。').fontSize(12).fontColor('#718077').width('100%');
++              Text(this.statisticsPeriod === 'all' ? '总量和排行覆盖全部历史；切换年份查看日历，点击日期只筛当天排行。' : '颜色随时长加深；点击日期查看当天排行，再点取消。').fontSize(12).fontColor('#718077').width('100%');
+               Row({ space: 4 }) {
+                 ForEach(['一', '二', '三', '四', '五', '六', '日'], (label: string) => {
+                   Text(label).fontSize(11).fontColor('#87928A').layoutWeight(1).textAlign(TextAlign.Center);
+@@ -3121,7 +3415,7 @@
+                 Text('多').fontSize(11).fontColor('#87928A');
+               }.width('100%').justifyContent(FlexAlign.End);
+             }.width('100%').padding(16).backgroundColor('#FFFEFA').borderRadius(20);
+-            if (this.statisticsPeriod === 'year') {
++            if (this.statisticsPeriod === 'year' || this.statisticsPeriod === 'all') {
+               Column({ space: 10 }) {
+                 Text('每月时长').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').width('100%');
+                 ForEach(this.statisticsMonths, (month: StatisticsMonth) => {
+@@ -3137,7 +3431,7 @@
+                 }, (month: StatisticsMonth): string => month.month);
+               }.width('100%').padding(16).backgroundColor('#FFFEFA').borderRadius(20);
+             }
+-            if (this.statisticsPeriod !== 'year') {
++            if (this.statisticsPeriod !== 'year' && this.statisticsPeriod !== 'all') {
+               Column({ space: 10 }) {
+                 Text('每日时长').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').width('100%');
+                 ForEach(this.statistics.days, (day: StatisticsDay) => {
+@@ -3155,7 +3449,7 @@
+             }
+             Column({ space: 12 }) {
+               Row() {
+-                Text(this.statistics.rankingDate.length > 0 ? this.statistics.rankingDate + ' 排行' : '本周期阅读排行')
++                Text(this.statistics.rankingDate.length > 0 ? this.statistics.rankingDate + ' 排行' : this.statisticsPeriod === 'all' ? '全部历史阅读排行' : '本周期阅读排行')
+                   .fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').layoutWeight(1);
+                 if (this.statisticsSelectedDate.length > 0) {
+                   Button('全部').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
+--- before/entry/src/main/ets/data/DashboardLayout.ets
++++ entry/src/main/ets/data/DashboardLayout.ets
+@@ -0,0 +1,75 @@
++/** 固定 Anx v1.15.0-beta.3 的仪表板注册项；仅处理工作副本，不执行持久化。 */
++const registeredTileIds: string[] = [
++  'totalTime', 'libraryTotals', 'periodSummary', 'booksTotal', 'readingDaysTotal',
++  'notesTotal', 'readingStreak', 'randomHighlight', 'readingDurationLast7',
++  'readingDurationLast30', 'completionProgress', 'topBook', 'continueReading'
++];
++
++const defaultTileIds: string[] = [
++  'readingDaysTotal', 'booksTotal', 'periodSummary', 'topBook', 'readingStreak',
++  'randomHighlight', 'completionProgress', 'readingDurationLast7', 'readingDurationLast30'
++];
++
++export const DASHBOARD_TILE_IDS: string[] = registeredTileIds.slice();
++export const DEFAULT_DASHBOARD_TILES: string[] = defaultTileIds.slice();
++
++/** 去除未知项和重复项，保留首次出现的顺序，始终返回独立数组。 */
++export function normalizeDashboardTiles(value: string[]): string[] {
++  const tiles: string[] = [];
++  for (const id of value) {
++    if (registeredTileIds.includes(id) && !tiles.includes(id)) tiles.push(id);
++  }
++  return tiles.length > 0 ? tiles : defaultTileIds.slice();
++}
++
++export function addDashboardTile(current: string[], id: string): string[] {
++  const tiles: string[] = normalizeDashboardTiles(current);
++  if (registeredTileIds.includes(id) && !tiles.includes(id)) tiles.push(id);
++  return tiles;
++}
++
++export function removeDashboardTile(current: string[], id: string): string[] {
++  const tiles: string[] = normalizeDashboardTiles(current);
++  if (tiles.length <= 1) return tiles;
++  return tiles.filter((tile: string): boolean => tile !== id);
++}
++
++/** 每次仅移动一个位置；无效步长、未知项或边界移动都保留原有顺序。 */
++export function moveDashboardTile(current: string[], id: string, delta: number): string[] {
++  const tiles: string[] = normalizeDashboardTiles(current);
++  if (delta !== -1 && delta !== 1) return tiles;
++  const source: number = tiles.indexOf(id);
++  const target: number = source + delta;
++  if (source < 0 || target < 0 || target >= tiles.length) return tiles;
++  const previous: string = tiles[target];
++  tiles[target] = tiles[source];
++  tiles[source] = previous;
++  return tiles;
++}
++
++export function dashboardTileColumns(id: string): number {
++  if (id === 'booksTotal' || id === 'readingDaysTotal' || id === 'notesTotal') return 1;
++  if (id === 'libraryTotals' || id === 'completionProgress' || id === 'topBook') return 4;
++  return 2;
++}
++
++export function dashboardTileRows(id: string): number {
++  return ['readingStreak', 'randomHighlight', 'completionProgress', 'topBook'].includes(id) ? 2 : 1;
++}
++
++export function dashboardTileLabel(id: string): string {
++  if (id === 'totalTime') return '累计阅读时长';
++  if (id === 'libraryTotals') return '阅读总览';
++  if (id === 'periodSummary') return '本期阅读';
++  if (id === 'booksTotal') return '阅读书籍';
++  if (id === 'readingDaysTotal') return '阅读天数';
++  if (id === 'notesTotal') return '笔记总数';
++  if (id === 'readingStreak') return '连续阅读';
++  if (id === 'randomHighlight') return '随机笔记';
++  if (id === 'readingDurationLast7') return '最近7天阅读时长';
++  if (id === 'readingDurationLast30') return '最近30天阅读时长';
++  if (id === 'completionProgress') return '阅读完成度';
++  if (id === 'topBook') return '阅读最多';
++  if (id === 'continueReading') return '继续阅读';
++  return '未知组件';
++}
+--- before/entry/src/main/ets/data/DashboardStatistics.ets
++++ entry/src/main/ets/data/DashboardStatistics.ets
+@@ -0,0 +1,55 @@
++import { DashboardSummary } from '../model/DashboardModels';
++import { StatisticsDay } from '../model/StatisticsModels';
++import { readingDateKey } from '../model/ReaderModels';
++import { isStatisticsDate } from './ReadingStatistics';
++
++export interface ReadingStreak {
++  current: number;
++  longest: number;
++}
++
++export function trailingReadingDays(anchor: number, count: number): StatisticsDay[] {
++  const cursor: Date = new Date(anchor);
++  cursor.setHours(12, 0, 0, 0);
++  cursor.setDate(cursor.getDate() - count + 1);
++  const days: StatisticsDay[] = [];
++  for (let index: number = 0; index < count; index++) {
++    days.push({ date: readingDateKey(cursor.getTime()), durationMs: 0, sessionCount: 0 });
++    cursor.setDate(cursor.getDate() + 1);
++  }
++  return days;
++}
++
++/** 本地日期相邻，以日历逐日比较，零秒opened标记也算有记录。 */
++export function dashboardReadingStreak(dates: string[], today: string): ReadingStreak {
++  const sorted: string[] = dates.filter((value: string): boolean => isStatisticsDate(value));
++  sorted.sort();
++  let previous: string = '';
++  let sequence: number = 0;
++  let longest: number = 0;
++  let last: string = '';
++  let lastSequence: number = 0;
++  for (const value of sorted) {
++    if (value === previous) continue;
++    const date: Date = new Date(value + 'T12:00:00');
++    date.setDate(date.getDate() - 1);
++    sequence = previous === readingDateKey(date.getTime()) ? sequence + 1 : 1;
++    longest = Math.max(longest, sequence);
++    previous = value;
++    if (value <= today) {
++      last = value;
++      lastSequence = sequence;
++    }
++  }
++  const yesterday: Date = new Date(today + 'T12:00:00');
++  yesterday.setDate(yesterday.getDate() - 1);
++  const current: number = last === today || last === readingDateKey(yesterday.getTime()) ? lastSequence : 0;
++  return { current: current, longest: longest };
++}
++
++export function emptyDashboardSummary(anchor: number = Date.now()): DashboardSummary {
++  return { totalDurationMs: 0, readingDays: 0, booksRead: 0, libraryBooks: 0, notesCount: 0,
++    finishedBooks: 0, inProgressBooks: 0, currentStreak: 0, longestStreak: 0, weekDurationMs: 0,
++    monthDurationMs: 0, last7: trailingReadingDays(anchor, 7), last30: trailingReadingDays(anchor, 30),
++    completionBooks: [], topBook: null, continueBook: null, highlight: null };
++}
+--- before/entry/src/main/ets/model/DashboardModels.ets
++++ entry/src/main/ets/model/DashboardModels.ets
+@@ -0,0 +1,39 @@
++import { StatisticsDay } from './StatisticsModels';
++
++export interface DashboardBook {
++  bookId: string;
++  title: string;
++  author: string;
++  progress: number;
++  removed: boolean;
++  durationMs: number;
++}
++
++export interface DashboardHighlight {
++  id: string;
++  bookId: string;
++  title: string;
++  text: string;
++  note: string;
++  location: string;
++}
++
++export interface DashboardSummary {
++  totalDurationMs: number;
++  readingDays: number;
++  booksRead: number;
++  libraryBooks: number;
++  notesCount: number;
++  finishedBooks: number;
++  inProgressBooks: number;
++  currentStreak: number;
++  longestStreak: number;
++  weekDurationMs: number;
++  monthDurationMs: number;
++  last7: StatisticsDay[];
++  last30: StatisticsDay[];
++  completionBooks: DashboardBook[];
++  topBook: DashboardBook | null;
++  continueBook: DashboardBook | null;
++  highlight: DashboardHighlight | null;
++}

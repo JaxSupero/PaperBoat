@@ -27,10 +27,11 @@ ArkWeb 入口为 `https://reader.local.invalid/reader/index.html?session=<UUID>`
 
 ```ts
 interface Settings {
-  fontSize: number; // 12..40, 默认20
-  lineHeight: number; // 1.2..2.6, 默认1.8
+  fontSize: number; // 14..36 px, 默认20
+  lineHeight: number; // 1.2..2.4, 默认1.8
   theme: 'paper' | 'sepia' | 'dark';
   flow: 'paginated' | 'scrolled';
+  typography?: ReaderTypography; // 原15字段加customFontId，默认和边界见排版/字体验证
 }
 // 原生通过ReaderBoot.probe调用；requestId须等于入口文档UUID。
 { type: 'handshake', requestId: string } // 返回 ready / bridge-pending
@@ -89,6 +90,14 @@ interface Settings {
 
 带 requestId 的 snapshot 只确认一次，等先前导航完成后再取位置。无书、过期会话或排队期间已关闭仍发送匹配 requestId/bookId/sessionId 的确认，此时 `location:''`、`index:-1`，其余位置字段为空/0；原生应保留已知有效位置。close 立即确认被取消的 snapshot，避免等待旧渲染卡住。
 
+深度排版的`typography`见[模型](<../entry/src/main/ets/model/ReaderModels.ets>)和[验证/差异](<reading-style-verification.md>)。旧四字段payload使用历史CSS；有效新对象应用书籍样式开关、字体族、数值/枚举和分页器属性。段距按固定上游各半分配；列数0为自动（最多两栏），1/2明确固定。设置操作进入导航队列，重排后通过`resolveNavigation`及renderer恢复旧可见范围开始锚点，不调用会写history的view.goTo。分页可见Range随排版改变，字符串不保证相同；真实测试核对锚点仍在可见页、history不增加且批注保留。
+
+分页器增加独立上下外边距、写入方向变化时清除旧布局内联宽高并重算分页轴。大图使用已扣外层留白的内容视口，不再次扣边距；滚动模式还原CSS上限，避免上轮分页像素值遗留。补丁原文件与当前文件哈希分别保留于[来源清单](<../entry/src/main/resources/rawfile/reader/vendor/provenance.json>)。本批[Edge44项](<../tests/reading-style-20261215/browser-final-02/results.json>)重新执行模块/搜索/批注/图片及新增排版验证，不能由后文历史31项替代。
+
+后续[本地字体批次](<font-custom-verification.md>)增加UUID形式的`customFontId`：Web通过`fontRequest`索取所选资产，原生仅传该资产的已验证私有快照；`fontChunk`单块最多256KiB、总量最多8MiB，匹配request/book/session/asset并严格验证连续偏移和结束标志。完整Blob由FontFace解码，成功发送`fontApplied`，失败发送`fontError`并回退system-ui。超时、换字体、切书和关闭会取消旧任务并释放Blob/FontFace；同步排入的过期设置由revision跳过。字体资源没有放宽普通文件访问或出版物CSS清洗，线上下载和Custom CSS仍未实现。
+
+字体批次[Edge76项](<../tests/font-custom-20261215/browser-final-02/results.json>)包括上述44项及新增32项，真实系统TTF完成分块重组、解码和出版物CSS应用。超时与迟到解码采用明确注入；生成OTF结构fixture不代表真实OTF引擎解码。原生删除保存屏障的后续修复只改ArkTS页面，最终Web资源哈希由[本批回执](<../tests/font-custom-20261215/final-verification.json>)绑定。
+
 目录上限20,000项、层级64，标题至多512字符、href至多8192字符。`opened` 不携带完整目录，`toc` 每批至多32项，批间让出事件循环并校验session；原生完成连续重组后每页显示100项，避免超过1Mi字符桥消息上限和一次创建数万行。
 
 书签保存当前 relocate.location、label、excerpt、fraction；点击书签 `go` 回传原CFI。关闭前发送带 requestId 的 snapshot，等待对应异步确认后 flush RDB 再 close；原生可设置约8秒上限并落库已知位置、提示未获最新确认。同步 snapshot 返回仅供兼容即时查询，不能替代异步确认。应用重新打开传 location，无需保存页码（页码会随字号变化）。目录层级 flatten 为 level，若书无nav则以spine fallback。
@@ -126,7 +135,7 @@ Web在真实document selectionchange后发送`selection {bookId,sessionId,select
 
 ## 测试方式与当前证据
 
-[真实浏览器回归](<../tests/engine-browser.mjs>)使用已安装Edge的CDP和Node原生WebSocket，无npm依赖。测试字体与OFL许可已保存在测试资料，回归不下载依赖。CDP Fetch 对固定 `https://reader.local.invalid` 源返回当前 rawfile 的原始字节、MIME 和nosniff，入口HTML不改写，不运行应用资源HTTP服务；该宿主传输不模拟设备ArkWeb原生资源拦截或权限检查。
+[真实浏览器回归](<../tests/engine-browser.mjs>)使用已安装Edge的CDP和Node原生WebSocket，无npm依赖。内嵌WOFF2测试字体与OFL许可保存在测试资料；自定义字体路径使用宿主只读系统TTF，不分发该字体字节，回归不下载依赖。CDP Fetch 对固定 `https://reader.local.invalid` 源返回当前 rawfile 的原始字节、MIME 和nosniff，入口HTML不改写，不运行应用资源HTTP服务；该宿主传输不模拟设备ArkWeb原生资源拦截或权限检查。
 
 2026-12-10（Asia/Shanghai）使用 Node v24.14.1 实际重跑：
 

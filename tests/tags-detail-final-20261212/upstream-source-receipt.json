@@ -1,0 +1,340 @@
+{
+  "commit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "verifiedAt": "2026-12-12T10:13:52.395Z",
+  "fileCount": 33,
+  "allFilesVerified": true,
+  "records": [
+    {
+      "path": "lib/dao/base_dao.dart",
+      "sha": "095d8c1bd2b0b52c947ace6e7bff058d733d4263",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/base_dao.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/095d8c1bd2b0b52c947ace6e7bff058d733d4263",
+      "verified": true,
+      "bytes": 3230,
+      "lines": 145
+    },
+    {
+      "path": "lib/dao/book.dart",
+      "sha": "2a06694c18c9400db8a800ef9ad4c5a3073ec1cd",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/book.dart",
+      "status": "copied-verified-cache",
+      "origin": "F:\\DSH\\鸿蒙阅读工作区\\.paperboat-research\\dashboard-baseline-20261212\\source\\lib\\dao\\book.dart",
+      "verified": true,
+      "bytes": 3005,
+      "lines": 129
+    },
+    {
+      "path": "lib/dao/database.dart",
+      "sha": "add39aa0978307ad7bf3bb19608f8fc042b14b39",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/database.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/add39aa0978307ad7bf3bb19608f8fc042b14b39",
+      "verified": true,
+      "bytes": 14603,
+      "lines": 435
+    },
+    {
+      "path": "lib/dao/reading_time.dart",
+      "sha": "57a68711f538e0871eb11a5ac9e61ce5d3698807",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/reading_time.dart",
+      "status": "copied-verified-cache",
+      "origin": "F:\\DSH\\鸿蒙阅读工作区\\.paperboat-research\\dashboard-baseline-20261212\\source\\lib\\dao\\reading_time.dart",
+      "verified": true,
+      "bytes": 13739,
+      "lines": 486
+    },
+    {
+      "path": "lib/dao/tag.dart",
+      "sha": "03f77e07ced80674903a4f3644778b5bbb32b019",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/dao/tag.dart",
+      "status": "verified-github-tool-text",
+      "verified": true,
+      "bytes": 5745,
+      "lines": 186,
+      "priorRawDownloadExitCode": 35
+    },
+    {
+      "path": "lib/models/book.dart",
+      "sha": "a76c807d5fe746760a11556ad41e8c717b2750dd",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/models/book.dart",
+      "status": "copied-verified-cache",
+      "origin": "F:\\DSH\\鸿蒙阅读工作区\\.paperboat-research\\anx-baseline-ba108a33-20261212\\source\\lib\\models\\book.dart",
+      "verified": true,
+      "bytes": 3544,
+      "lines": 129
+    },
+    {
+      "path": "lib/models/tag.dart",
+      "sha": "a787cae745a3af8ff2aa46553008c696322b7052",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/models/tag.dart",
+      "status": "verified-github-tool-text",
+      "verified": true,
+      "bytes": 1087,
+      "lines": 48,
+      "priorRawDownloadExitCode": 28
+    },
+    {
+      "path": "lib/models/tb_group.dart",
+      "sha": "544adc85b06752ba935c40bb7037e0f63ec6db13",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/models/tb_group.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/544adc85b06752ba935c40bb7037e0f63ec6db13",
+      "verified": true,
+      "bytes": 445,
+      "lines": 19
+    },
+    {
+      "path": "lib/page/book_detail.dart",
+      "sha": "7526376496d7a39ab783cfc58d13bde5f26a57ab",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/page/book_detail.dart",
+      "status": "verified-download",
+      "verified": true,
+      "bytes": 33292,
+      "lines": 886
+    },
+    {
+      "path": "lib/page/home_page/bookshelf_page.dart",
+      "sha": "1862ab475ec3b0dd49e6ddda800db46aaafc78b8",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/page/home_page/bookshelf_page.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/1862ab475ec3b0dd49e6ddda800db46aaafc78b8",
+      "verified": true,
+      "bytes": 25892,
+      "lines": 684
+    },
+    {
+      "path": "lib/page/home_page/settings_page.dart",
+      "sha": "bb6c68cd854ea74b190eb147c595401a8423345a",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/page/home_page/settings_page.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/bb6c68cd854ea74b190eb147c595401a8423345a",
+      "verified": true,
+      "bytes": 3245,
+      "lines": 88
+    },
+    {
+      "path": "lib/page/settings_page/appearance.dart",
+      "sha": "b48584a60a2139ed463e935d8eff10dccca78b0a",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/page/settings_page/appearance.dart",
+      "status": "copied-verified-cache",
+      "origin": "F:\\DSH\\鸿蒙阅读工作区\\.paperboat-research\\nav-stats-20261212\\source\\lib\\page\\settings_page\\appearance.dart",
+      "verified": true,
+      "bytes": 12162,
+      "lines": 328
+    },
+    {
+      "path": "lib/page/settings_page/more_settings_page.dart",
+      "sha": "826262a99354a1ae803853bfe8d5c92d1aa54dae",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/page/settings_page/more_settings_page.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/826262a99354a1ae803853bfe8d5c92d1aa54dae",
+      "verified": true,
+      "bytes": 8230,
+      "lines": 228
+    },
+    {
+      "path": "lib/providers/book_filters.dart",
+      "sha": "fd5560c1f18f05b2f8769aa5618d06200204c623",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/book_filters.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/fd5560c1f18f05b2f8769aa5618d06200204c623",
+      "verified": true,
+      "bytes": 533,
+      "lines": 23
+    },
+    {
+      "path": "lib/providers/book_list.dart",
+      "sha": "b46d743aee0422915a386249e4e80df9f51a5996",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/book_list.dart",
+      "status": "verified-github-tool-text",
+      "verified": true,
+      "bytes": 6094,
+      "lines": 198,
+      "priorRawDownloadExitCode": 28
+    },
+    {
+      "path": "lib/providers/tags.dart",
+      "sha": "22ef49174dda87610f7bf0a67a2f7b91e0fb7c21",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/tags.dart",
+      "status": "verified-github-tool-text",
+      "verified": true,
+      "bytes": 3764,
+      "lines": 145,
+      "priorRawDownloadExitCode": 28
+    },
+    {
+      "path": "lib/providers/tb_groups.dart",
+      "sha": "00f91ceeeb1f513834e58bac4684d805c9e97242",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/providers/tb_groups.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/00f91ceeeb1f513834e58bac4684d805c9e97242",
+      "verified": true,
+      "bytes": 3996,
+      "lines": 157
+    },
+    {
+      "path": "lib/service/ai/tools/apply_book_tags_tool.dart",
+      "sha": "168d8186c02582c684ba65e9b5686b8388d34911",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/apply_book_tags_tool.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/168d8186c02582c684ba65e9b5686b8388d34911",
+      "verified": true,
+      "bytes": 7265,
+      "lines": 218
+    },
+    {
+      "path": "lib/service/ai/tools/books_tags_list_tool.dart",
+      "sha": "f8aa90ab1173eccc9d6754406a748d02af0989cd",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/books_tags_list_tool.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/f8aa90ab1173eccc9d6754406a748d02af0989cd",
+      "verified": true,
+      "bytes": 2670,
+      "lines": 76
+    },
+    {
+      "path": "lib/service/ai/tools/input/apply_book_tags_input.dart",
+      "sha": "0423ae5cb798aedafc926c500e7bbcd62fdc661e",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/input/apply_book_tags_input.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/0423ae5cb798aedafc926c500e7bbcd62fdc661e",
+      "verified": true,
+      "bytes": 694,
+      "lines": 20
+    },
+    {
+      "path": "lib/service/ai/tools/input/book_tag_request.dart",
+      "sha": "ba416a1550dddf115c64e9dc345dbc3ed1603280",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/input/book_tag_request.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/ba416a1550dddf115c64e9dc345dbc3ed1603280",
+      "verified": true,
+      "bytes": 553,
+      "lines": 20
+    },
+    {
+      "path": "lib/service/ai/tools/input/create_tag_request.dart",
+      "sha": "50955b22faf600b2c8031d5cd40ebc78e8d7a4a1",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/input/create_tag_request.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/50955b22faf600b2c8031d5cd40ebc78e8d7a4a1",
+      "verified": true,
+      "bytes": 492,
+      "lines": 19
+    },
+    {
+      "path": "lib/service/ai/tools/input/update_tag_request.dart",
+      "sha": "0382899266142359c5f0fb5849ec236d96045035",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/input/update_tag_request.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/0382899266142359c5f0fb5849ec236d96045035",
+      "verified": true,
+      "bytes": 489,
+      "lines": 20
+    },
+    {
+      "path": "lib/service/ai/tools/repository/tag_repository.dart",
+      "sha": "893cb70aac491f58491c36c479edb1ae55239318",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/repository/tag_repository.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/893cb70aac491f58491c36c479edb1ae55239318",
+      "verified": true,
+      "bytes": 2863,
+      "lines": 89
+    },
+    {
+      "path": "lib/service/ai/tools/tags_list_tool.dart",
+      "sha": "face5c7c9728e7e5fb4bdff90c39f17744ea8d7c",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/ai/tools/tags_list_tool.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/face5c7c9728e7e5fb4bdff90c39f17744ea8d7c",
+      "verified": true,
+      "bytes": 1547,
+      "lines": 46
+    },
+    {
+      "path": "lib/service/book.dart",
+      "sha": "e6e590b3da91af8f8b6f1a1e6a3234e76812f963",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/service/book.dart",
+      "status": "copied-verified-cache",
+      "origin": "F:\\DSH\\鸿蒙阅读工作区\\.paperboat-research\\anx-baseline-ba108a33-20261212\\source\\lib\\service\\book.dart",
+      "verified": true,
+      "bytes": 20996,
+      "lines": 632
+    },
+    {
+      "path": "lib/utils/color/hash_color.dart",
+      "sha": "34aca212d791a45e4464f589793fdc2f5b62d15e",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/utils/color/hash_color.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/34aca212d791a45e4464f589793fdc2f5b62d15e",
+      "verified": true,
+      "bytes": 432,
+      "lines": 14
+    },
+    {
+      "path": "lib/utils/color/rgb.dart",
+      "sha": "37bc14867953d38f206f2830867a33ad18874081",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/utils/color/rgb.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/37bc14867953d38f206f2830867a33ad18874081",
+      "verified": true,
+      "bytes": 975,
+      "lines": 37
+    },
+    {
+      "path": "lib/widgets/ai/tool_tiles/apply_book_tags_step_tile.dart",
+      "sha": "b9ca75dbc35b856335eade06d62b36633661abb7",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/ai/tool_tiles/apply_book_tags_step_tile.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/b9ca75dbc35b856335eade06d62b36633661abb7",
+      "verified": true,
+      "bytes": 9950,
+      "lines": 312
+    },
+    {
+      "path": "lib/widgets/bookshelf/book_bottom_sheet.dart",
+      "sha": "7a298f50ffbeff18d30079ed592c8c141efcaeaa",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/bookshelf/book_bottom_sheet.dart",
+      "status": "copied-verified-cache",
+      "origin": "F:\\DSH\\鸿蒙阅读工作区\\.paperboat-research\\anx-baseline-ba108a33-20261212\\source\\lib\\widgets\\bookshelf\\book_bottom_sheet.dart",
+      "verified": true,
+      "bytes": 11546,
+      "lines": 349
+    },
+    {
+      "path": "lib/widgets/common/color_picker_sheet.dart",
+      "sha": "38bdb0423e99d10e3d91d7d5bf952cfd9a975bb1",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/common/color_picker_sheet.dart",
+      "status": "verified-official-blob-api",
+      "apiUrl": "https://api.github.com/repos/Anxcye/anx-reader/git/blobs/38bdb0423e99d10e3d91d7d5bf952cfd9a975bb1",
+      "verified": true,
+      "bytes": 1404,
+      "lines": 48
+    },
+    {
+      "path": "lib/widgets/common/tag_chip.dart",
+      "sha": "9efa22b58d7369af272a63998f1d0ef239c02434",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/common/tag_chip.dart",
+      "status": "verified-github-tool-text",
+      "verified": true,
+      "bytes": 4951,
+      "lines": 148,
+      "priorRawDownloadExitCode": 35
+    },
+    {
+      "path": "lib/widgets/delete_confirm.dart",
+      "sha": "f083955d5eea79e8a914c012b0696932ce29e6ff",
+      "url": "https://github.com/Anxcye/anx-reader/blob/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/delete_confirm.dart",
+      "status": "verified-download",
+      "verified": true,
+      "bytes": 2033,
+      "lines": 78
+    }
+  ],
+  "finalVerifiedAt": "2026-12-12T10:20:29.340Z",
+  "projectEdited": false,
+  "guiStarted": false,
+  "deviceTested": false
+}

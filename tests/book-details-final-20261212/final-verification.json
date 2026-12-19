@@ -1,0 +1,56 @@
+{
+  "verifiedAt": "2026-12-14T14:12:04.845Z",
+  "databaseVersion": 9,
+  "baseline": "2378a298516d75a6ed940eb65189a76e605c7808504f67f5b8a41cad12ec837d",
+  "frozenFiles": 79,
+  "upstreamCommit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "upstreamFilesVerified": 33,
+  "host": [
+    {
+      "name": "host",
+      "tests": 354,
+      "passed": 354,
+      "exitCode": 0,
+      "logSha256": "319427b0f11f9a40c71fa452edff18f7da138ff2df7ef88208ea89ca0843f6a7"
+    },
+    {
+      "name": "statistics",
+      "tests": 75,
+      "passed": 75,
+      "exitCode": 0,
+      "logSha256": "0f6d812b0f8fc82163511ef52bcb9086a6aa12febfbe0de4f49318d0895224f3"
+    },
+    {
+      "name": "commands",
+      "exitCode": 0,
+      "logSha256": "8bd25dd095151e79104086e39e274f323f0280b4ec6f9f0bafc05f85cdb3f3ce"
+    },
+    {
+      "name": "zip",
+      "exitCode": 0,
+      "logSha256": "32f4d5c6b2dcd68c1351e1d3ac1be56b69e73916879a24ed9e4163bcbaeb1afa"
+    }
+  ],
+  "hostReceiptSha256": "3cc1c838ad7b6bad92ef4a59598f0de6e049dd96148f2285f4f5edb951fcb324",
+  "sourcesMatchFinalRegression": true,
+  "regressionRunnerSha256": "865243a6af37daa2dc536eae9718ccf47d660aa54c247cfe2cfd109509d3d373",
+  "sourceDiffSha256": "adf2bc936bdeec044ecbb97cea35f5fb0e6e148b3d1e8d34fdefbd0e9f84cbcd",
+  "testDiffSha256": "9c41e9f4e220e095c648b132fdb1ee8ba48f1cda8049267dfe859695f1b15dd6",
+  "buildInputs": 77,
+  "buildTasks": 34,
+  "buildLog": "tests/book-details-final-20261212/build-20261214-sort.log",
+  "buildLogSha256": "f53c631a187f8c8ee0d5aadda68c386abf45c861e5131f2a1f0f2a81c4ec04bf",
+  "artifact": "deliverables/PaperBoat-details-20261214-unsigned.hap",
+  "hapBytes": 2134722,
+  "hapSha256": "ebfb096d671538215ad2f5dc09c5ece83e8ea5af305b44ca59465b040ae2d19e",
+  "compiledArktsBytes": 1233304,
+  "readerAssets": 21,
+  "zipCrcVerified": true,
+  "noInternetPermission": true,
+  "hdcTargets": "[Empty]",
+  "signed": false,
+  "harmonyDeviceAcceptance": false,
+  "imageKitDeviceVerified": false,
+  "originalClientRoundtrip": false,
+  "servicesVerified": false
+}

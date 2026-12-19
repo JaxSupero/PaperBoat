@@ -23,7 +23,7 @@
 - Hvigor / ArkTS 构建：**成功，退出 0**；34 个任务全部执行、耗时 4 分 31 秒，隔离输入 **60** 项并在构建后重新核对源码哈希。日志见[tests 目录构建输出](<../tests/notes-export-final-20261211/build-final.log>)。构建仍保留可抛异常、`getContext` 弃用、模块 SemVer 和无 signingConfig 警告，不称零警告或已签名。
 - HAP 静态核验：**通过，退出 0**；[核验日志](<../tests/notes-export-final-20261211/hap-verification.log>)：1,501,695 字节、SHA-256 `a576789d0e158c05debc57b93f8e9cc5daa821199bb3c9c5a0dd4e6fcec6bd7d`、bundle `com.example.harmonyreader`、phone、目标 API `260001026`、最低 API `50000012`、ArkTS 字节码 **798,124**、阅读器资源 20 项、包条目 28、无 INTERNET 权限；明确为**未签名**且无匹配 debug profile。
 
-本批未签名 HAP：[PaperBoat-notes-export-20261212-unsigned.hap](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)；构建日志副本：[build-notes-export-20261212.log](<../deliverables/build-notes-export-20261212.log>)。上一批 HAP 与日志按历史保留，不覆盖。
+本批未签名 HAP：[PaperBoat-notes-export-20261212-unsigned.hap](<../deliverables/PaperBoat-notes-export-20261212-unsigned.hap>)；构建日志副本：[build-notes-export-20261212.log](<../deliverables/build-notes-export-20261212.log>)。上一批 HAP 与日志按历史保留，不覆盖。
 
 ## 尚未通过项
 

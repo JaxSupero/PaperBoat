@@ -77,7 +77,16 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
     constructor() {
       super();
       this.contents = [];
-      this.renderer = { setAttribute() {}, setStyles() {}, getContents: () => this.contents };
+      this.goToTargets = [];
+      const attributes = new Map();
+      this.renderer = {
+        attributes, styles: '',
+        goToTargets: [],
+        setAttribute(name, value) { attributes.set(name, value); },
+        setStyles(value) { this.styles = value; },
+        async goTo(target) { this.goToTargets.push(target); },
+        getContents: () => this.contents,
+      };
       this.closed = false;
       views.push(this);
     }
@@ -87,6 +96,7 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
       this.contents = (book.sections || []).map((section, index) => ({ index, doc: section.doc || annotationDoc(), overlayer: new TestOverlayer() }));
     }
     async init() {}
+    async goTo(target) { this.goToTargets.push(target); }
     async next() {
       await navigationGate.promise;
       const event = new Event('relocate');
@@ -126,7 +136,8 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
   vm.runInContext(source, context, { filename: 'reader.js' });
   return {
     command: command => context.Reader.command({ sessionId: context.currentSession, ...command }), events, views, openGate, navigationGate,
-    begin: bookId => { context.currentSession = `${bookId}-session`; return context.Reader.command({ type: 'begin', format: 'txt', bookId, sessionId: context.currentSession, title: bookId, chapters: [{ title: 'Chapter' }] }); },
+    begin: (bookId, settings) => { context.currentSession = `${bookId}-session`; return context.Reader.command({ type: 'begin', format: 'txt', bookId, sessionId: context.currentSession, title: bookId, chapters: [{ title: 'Chapter' }], ...(settings === undefined ? {} : { settings }) }); },
+    getSettings: () => vm.runInContext('settings', context),
     rawCommand: command => context.Reader.command(command),
     injectBridge: () => { context.NativeReader = nativeBridge; },
     fallbackEvents, nodes, TestRange, TestOverlayer, TestOverlayerAPI,
@@ -152,6 +163,115 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
     },
     error: event => listeners.get('error')(event),
   };
+}
+{
+  const host = createHost();
+  const initial = host.getSettings();
+  assert.equal(typeof initial.typography, 'object', 'Initial engine settings always contain a complete typography object');
+  assert.equal(initial.typography.wordSpacing, 0);
+  assert.equal(initial.typography.paragraphSpacing, 0.65);
+  assert.equal(initial.typographyPresent, false);
+
+  const oldSettings = { fontSize: 24, lineHeight: 1.7, theme: 'sepia', flow: 'paginated' };
+  assert.equal(host.begin('style-first', {
+    ...oldSettings,
+    typography: {
+      useBookStyles: false, paragraphSpacing: 1.25, letterSpacing: 2, wordSpacing: -1,
+      fontWeight: 700, headingScale: 1.5, indent: 2, textAlign: 'left',
+      sideMargin: 10, topMargin: 42, bottomMargin: 64, maxColumnCount: 2,
+      columnThreshold: 800, writingMode: 'auto', fontFamily: 'book',
+    },
+  }), 'accepted');
+  host.openGate.resolve(); await tick();
+  let renderer = host.views[0].renderer;
+  const layoutRestoreCfi = 'epubcfi(/6/2!/4/10[persisted-anchor]/1:7)';
+  host.dispatchView('relocate', { cfi: layoutRestoreCfi, fraction: 0.25, section: { current: 0 }, range: { toString: () => 'anchor' } });
+  assert.deepEqual(Object.fromEntries(renderer.attributes), {
+    flow: 'paginated', margin: '64px', 'top-margin': '42px', 'bottom-margin': '64px',
+    gap: '10%', 'max-inline-size': '800px', 'max-column-count': '2', zoom: 'fit-page',
+  });
+  assert.match(renderer.styles, /font-size: 24px !important/);
+  assert.match(renderer.styles, /letter-spacing: 2px !important/);
+  assert.match(renderer.styles, /word-spacing: -1px !important/);
+  assert.match(renderer.styles, /font-weight: 700 !important/);
+  assert.match(renderer.styles, /text-indent: 2em !important/);
+  assert.match(renderer.styles, /text-align: left !important/);
+  assert.match(renderer.styles, /margin-block: 0\.625em !important/, 'Paragraph spacing is split between start and end margins like the pinned reader');
+  assert.match(renderer.styles, /h1 \{ font-size: calc\(2em \* 1\.5\)/);
+  assert.ok(!renderer.styles.includes('font-family:'), 'Follow-book font leaves publication family intact');
+
+  host.command({ type: 'settings', settings: {
+    fontSize: 999, lineHeight: 0, theme: 'paper', flow: 'paginated',
+    typography: {
+      useBookStyles: false, paragraphSpacing: -9, letterSpacing: 20, wordSpacing: -20,
+      fontWeight: 950, headingScale: 5, indent: -8, textAlign: 'left',
+      sideMargin: 80, topMargin: 999, bottomMargin: -1, maxColumnCount: 9,
+      columnThreshold: 9000, writingMode: 'vertical-rl; color:red',
+      fontFamily: 'serif; background:url(https://bad.invalid/)',
+    },
+  } });
+  await tick();
+  assert.equal(renderer.goToTargets.at(-1).anchor(host.views[0].contents[0].doc).cfi, layoutRestoreCfi, 'Style changes restore the page containing the previous CFI');
+  assert.equal(host.views[0].goToTargets.length, 0, 'Style changes bypass the history-adding view.goTo method');
+  const bounded = host.getSettings();
+  assert.equal(bounded.fontSize, 36); assert.equal(bounded.lineHeight, 1.2);
+  assert.deepEqual(Object.fromEntries(Object.entries(bounded.typography).filter(([key]) => key !== 'useBookStyles')), {
+    paragraphSpacing: 0, letterSpacing: 7, wordSpacing: -3, fontWeight: 900,
+    headingScale: 2, indent: -0.5, textAlign: 'left', sideMargin: 20,
+    topMargin: 200, bottomMargin: 0, maxColumnCount: 1, columnThreshold: 1200,
+    writingMode: 'auto', fontFamily: 'book', customFontId: '',
+  });
+  assert.ok(!renderer.styles.includes('bad.invalid') && !renderer.styles.includes('color:red'), 'Invalid CSS enum input cannot reach publication styles');
+  assert.ok(!renderer.styles.includes('text-indent:'), 'Negative indentation preserves book indentation by omitting the declaration');
+  assert.match(renderer.styles, /h1 \{ font-size: calc\(2em \* 2\)/, 'Heading size is bounded before interpolation');
+
+  host.command({ type: 'settings', settings: {
+    fontSize: 30, lineHeight: 2.1, theme: 'paper', flow: 'paginated',
+    typography: { ...bounded.typography, useBookStyles: false, headingScale: 1 },
+  } });
+  await tick();
+  assert.match(renderer.styles, /h1 \{ font-size: calc\(2em \* 1\)/, 'Scale 1 takes control of publication heading size');
+  assert.match(renderer.styles, /h1 \{[^}]*line-height: 2\.1 !important;/, 'Scale 1 takes control of heading line height');
+  assert.ok(!renderer.styles.includes('text-indent:'), 'Negative indent preserves the publication indentation');
+
+  host.command({ type: 'settings', settings: {
+    fontSize: 30, lineHeight: 2.1, theme: 'paper', flow: 'paginated',
+    typography: { ...bounded.typography, useBookStyles: true, fontFamily: 'system', headingScale: 1.5 },
+  } });
+  await tick();
+  assert.match(renderer.styles, /\* \{ font-family: system-ui !important; \}/, 'Selected font applies even with book styles enabled');
+  assert.ok(!renderer.styles.includes('font-size: 30px'), 'Book-style mode leaves size and typography rules to the publication');
+  assert.ok(!renderer.styles.includes('font-weight: 900') && !renderer.styles.includes('h1 {'), 'Book-style mode suppresses custom emphasis and headings');
+
+  assert.equal(host.begin('style-old-client', oldSettings), 'accepted');
+  await tick(); await tick();
+  renderer = host.views.at(-1).renderer;
+  assert.equal(host.getSettings().typographyPresent, false, 'Opening an old-format book clears the previous typography object');
+  assert.equal(host.getSettings().typography.topMargin, 24, 'Defaults remain available to the renderer for old clients');
+  assert.match(renderer.styles, /font-size: 24px !important/);
+  assert.match(renderer.styles, /p \{ text-align: justify; margin-block: \.65em; \}/, 'Old four-field settings preserve their historical paragraph CSS');
+  assert.ok(!renderer.styles.includes('font-weight:') && !renderer.styles.includes('text-indent:') && !renderer.styles.includes('h1 {'), 'Old four-field settings do not inherit new custom typography');
+  assert.equal(renderer.attributes.get('top-margin'), '24px');
+  assert.equal(renderer.attributes.get('bottom-margin'), '24px');
+  host.command({ type: 'close' });
+  console.log('TYPOGRAPHY ' + JSON.stringify({ checks: 5, passed: ['complete initial defaults', 'all 15 settings and CSS units applied', 'numeric and enum bounds', 'book-style mode preserves chosen font and default heading/indent', 'old four-field settings reset without typography leakage'] }));
+}
+{
+  const host = createHost();
+  host.begin('style-queue'); host.openGate.resolve(); await tick();
+  const renderer = host.views[0].renderer;
+  const initialStyles = renderer.styles;
+  host.command({ type: 'next' }); await tick();
+  host.command({ type: 'settings', settings: { fontSize: 26, lineHeight: 1.9, theme: 'dark', flow: 'paginated' } });
+  host.command({ type: 'snapshot', requestId: 'after-typography' });
+  await tick();
+  assert.equal(renderer.styles, initialStyles, 'A style change waits for preceding navigation');
+  assert.ok(!host.events.some(event => event.type === 'snapshot' && event.requestId === 'after-typography'));
+  host.navigationGate.resolve(); await tick();
+  assert.match(renderer.styles, /font-size: 26px/);
+  assert.equal(renderer.goToTargets.at(-1).anchor(host.views[0].contents[0].doc).cfi, 'epubcfi(/6/2!/4/2:5)', 'Restore captures the location after preceding navigation finishes');
+  assert.equal(host.events.find(event => event.type === 'snapshot' && event.requestId === 'after-typography')?.location, 'epubcfi(/6/2!/4/2:5)');
+  host.command({ type: 'close' });
 }
 {
   const host = createHost();
@@ -627,7 +747,16 @@ function createPaginatorHost() {
   const rect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 });
   class Element extends EventTarget {
     constructor(name = 'div') {
-      super(); this.localName = name; this.nodeType = 1; this.style = { setProperty() {} }; this.children = []; this.attributes = new Map();
+      super(); this.localName = name; this.nodeType = 1;
+      const cssProperties = new Map();
+      const propertyName = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.style = {
+        setProperty(name, value, priority = '') { cssProperties.set(name, { value: String(value), priority }); this[propertyName(name)] = String(value); },
+        getPropertyValue(name) { return cssProperties.get(name)?.value ?? this[propertyName(name)] ?? ''; },
+        getPropertyPriority(name) { return cssProperties.get(name)?.priority ?? ''; },
+        removeProperty(name) { const value = this.getPropertyValue(name); cssProperties.delete(name); delete this[propertyName(name)]; return value; },
+      };
+      this.children = []; this.attributes = new Map();
       this.classList = { toggle() {} }; this.scrollLeft = 0; this.scrollTop = 0;
     }
     append(...nodes) { this.children.push(...nodes); }

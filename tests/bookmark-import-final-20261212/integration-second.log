@@ -1,0 +1,490 @@
+﻿✔ default MD5 skip ignores filename while same-title different bytes produce a separate book (405.7387ms)
+✔ concurrent same-byte imports recheck under the queue and leave one payload (237.9634ms)
+✔ old missing fingerprints are hashed and backfilled without nested queue calls; missing old files do not block new books (319.1115ms)
+✔ TXT reimport retains identity, metadata, location, notes, activity and groups and rebuilds final manifest paths (434.5948ms)
+✔ a failed UPDATE/chapters transaction rolls back metadata and payload, then a retry succeeds (388.6315ms)
+✔ failed revision copy, final TXT preparation and commit all preserve old readable files (704.093ms)
+✔ EPUB flat and revision payloads are readable; replacing payload only clears rendered chapters after commit (268.9232ms)
+✔ the entire TXT file read stays in the queue until completed before an old revision is reclaimed (267.8726ms)
+✔ the entire bounded binary read holds the queue until close before reimport cleanup (255.952ms)
+✔ cross-book, traversal and mismatched TXT paths are rejected before filesystem access (326.8469ms)
+✔ cleanup after a committed reimport is best effort and never removes its active revision (261.1833ms)
+✔ a junction under the controlled revision path cannot redirect book reads to another book (267.5924ms)
+✔ concurrent reimports keep one original identity and one live complete revision (351.2896ms)
+✔ failed book deletion keeps both the database relationships and original payload readable (753.0109ms)
+✔ a committed book deletion remains successful if private-file cleanup fails (253.1924ms)
+✔ opening independent library search clears prior state without running an empty query and respects home navigation guards (10.8169ms)
+✔ library search drafts debounce for 300 ms, trim whitespace, submit immediately and cap both input and submitted queries at 256 characters (2.1207ms)
+✔ late library search success or failure cannot replace a later query result or release its in-flight loading state (3.1137ms)
+✔ library search retains separate books and grouped notes for each empty or populated result section (4.2075ms)
+✔ search note and bookmark results open the current book and exact CFI in EPUB and TXT, then close back to the unchanged search results (30.8111ms)
+✔ a book search result opens its saved position and returns to the same search query and results (13.3904ms)
+✔ search actions reject absent or mismatched results and use the current projected book rather than stale row arguments (1.4119ms)
+✔ clearing or leaving library search cancels debounce and ignores pending success and failure completions (6.4021ms)
+✔ library search failure releases the request and explicit retry replaces its error with successful results (1.1403ms)
+✔ global notes opens the notes route and populates actual book cards and total counts (1.3709ms)
+✔ opening one global notes card loads its book snapshot and keeps all three note types in the actual list (2.554ms)
+✔ note selection helpers use namespaced IDs, replace visible rows and keep only existing hidden selections (0.3342ms)
+✔ single-book selection retains filtered notes and bookmarks and select-all operates on visible rows only (2.7035ms)
+✔ selected export snapshots the unfiltered selected collection and copies no unselected notes (3.6337ms)
+✔ selected JSON export preserves bookmark type/progress and excludes unselected notes (2.2867ms)
+✔ selected note deletion requires two clicks, deletes sequentially and retains unprocessed rows after partial failure (1.9036ms)
+✔ Back first dismisses selection confirmation, then clears selection before leaving the single-book notes page (1.5145ms)
+✔ library note jumps start both EPUB and TXT with the exact CFI instead of the previous reading position (10.5936ms)
+✔ closing a library reader waits for both refreshes, returns to bookNotes and blocks a new jump until the closing gate releases (9.8043ms)
+✔ opened restores empty and 205-item annotation collections only in scoped reset/final batches (30.2534ms)
+✔ opening notes during a delayed opened restore still sends one complete final collection (12.7436ms)
+✔ selection bridge rejects stale and malformed data and saving covers both kinds with all five colors (26.3934ms)
+✔ saving a former selection cannot clear the new selection or its draft after delayed Web acknowledgement (6.4035ms)
+✔ a saved note survives Web sync failure and cannot be duplicated by retrying the same selection (6.7261ms)
+✔ saving or loading notes for a previous session never changes the next book (28.5611ms)
+✔ annotation tap edits the original ID, CFI and creation time, and delete requires confirmation (8.1ms)
+✔ note deletion failure keeps the note and confirmation open; successful persistence is not reported as lost (7.0978ms)
+✔ Anx import waits for identity confirmation, writes once atomically, then restores scoped batches (7.5852ms)
+✔ Anx import DB failure permits a clean retry; Web failure after commit cannot repeat the import (7.0765ms)
+✔ a late import picker cannot attach confirmation or notes to a different book (8.4092ms)
+✔ EPUB metadata refresh preserves the latest CFI and notes export reads the database with the real identity (7.5896ms)
+✔ same-selection draft edits during DB or Web acknowledgement remain pending and reuse the committed annotation (23.1207ms)
+✔ opened metadata and annotation restore window blocks mutations without leaving a loading lock (7.2065ms)
+✔ metadata persistence failure still restores annotations and releases the initial loading guard (5.396ms)
+✔ Anx export handles short UTF8 writes and rejects zero-progress writes without reporting success (11.8032ms)
+✔ a late export picker never opens a file or changes the next book (8.7901ms)
+✔ notes lazy data source retains unchanged row keys and replaces edited rows without relying on timestamp changes (0.8261ms)
+✔ notes mutations immediately rebuild the active filtered list while renderer restore retains hidden records (11.4035ms)
+✔ notes view starts in numeric CFI order and every sort click reverses direction with a global preference write (6.5113ms)
+✔ notes filters toggle independent type-color pairs, invert mixed rows and keep bookmarks separate (5.8002ms)
+✔ notes refresh and closing the filter sheet retain temporary filters while a new reader resets filters and keeps global sorting (11.0238ms)
+✔ filtered notes export still reads every supported annotation and list editing resolves the original stored annotation (6.4301ms)
+✔ delayed notes bookmark lookup cannot fill the next reader and filters remain usable after loading (9.195ms)
+✔ notes preference load failures preserve the library and old sort-save failures cannot disturb later clicks or readers (9.792ms)
+✔ annotation defaults load at startup, initialize each new selection and never auto-save while disabled (6.5074ms)
+✔ existing annotation and list editor use their own style, and list edits never change global defaults (17.7539ms)
+✔ manual styles persist the default type and keep the same-ID menu, while color persists the default color and closes (8.3753ms)
+✔ thought entry saves a base annotation and default color only, while closing discards the unsaved thought and keeps the mark (9.5459ms)
+✔ automatic mark uses current defaults exactly once per selection event and retains its saved-ID menu (6.035ms)
+✔ same-anchor auto marking reuses the latest annotation and protects its old thought, original anchor and creation time (5.892ms)
+✔ automatic marking waits for the initial restore and cannot create a duplicate during metadata or database loading (6.4713ms)
+✔ a newer automatic selection queues behind a pending save, while close and a different reader cancel only the queued selection (21.6754ms)
+✔ failed automatic or thought persistence releases the lock and permits an explicit retry without a hidden retry loop (12.6105ms)
+✔ a newly style-saved selection can really delete the returned ID and cannot resurrect from a stale editor (8.17ms)
+✔ preference write failure leaves the actual annotation saved, and a late preference failure cannot alter a different reader (12.8935ms)
+✔ a late database, renderer or default-preference failure for a former selection cannot report the new auto-saved selection as failed (19.9203ms)
+✔ selection default settings have both required routes and back levels, and failed default loading keeps the shelf usable (5.581ms)
+✔ search starts with scoped commands, replaces a query and ignores old request/session/book events (9.0012ms)
+✔ actual bridge accepts contiguous 20-result batches up to 200 and paginates every result (7.8456ms)
+✔ empty heartbeats and partial batches use result offsets rather than batch numbers (6.3788ms)
+▶ search rejects malformed batches at the actual bridge without unhandled field errors
+  ✔ out-of-order offset (8.3101ms)
+  ✔ fractional offset (7.0183ms)
+  ✔ non-array results (6.9648ms)
+  ✔ 21 results (6.7926ms)
+  ✔ negative total (7.0213ms)
+  ✔ too many sections (7.4153ms)
+  ✔ fractional total (7.4059ms)
+  ✔ negative scanned (7.5766ms)
+  ✔ scanned beyond total (7.7481ms)
+  ✔ fractional scanned (6.9415ms)
+  ✔ missing done (6.9047ms)
+  ✔ non-boolean done (8.416ms)
+  ✔ missing truncated (6.7233ms)
+  ✔ non-boolean truncated (7.2698ms)
+  ✔ null result (7.2872ms)
+  ✔ missing label (7.7906ms)
+  ✔ non-string label (10.2603ms)
+  ✔ non-string excerpt (8.3428ms)
+  ✔ non-string CFI (7.5429ms)
+  ✔ oversized label (7.1665ms)
+  ✔ empty excerpt (7.9377ms)
+  ✔ oversized excerpt (8.5886ms)
+  ✔ non-CFI target (6.9032ms)
+  ✔ oversized CFI (8.9373ms)
+✔ search rejects malformed batches at the actual bridge without unhandled field errors (189.7293ms)
+✔ search rejects a changing total, decreasing progress and more than 200 cumulative results (28.8181ms)
+✔ terminal search state rejects late batches, and truncated zero results never claim full-book absence (13.6454ms)
+✔ search heartbeats renew a 30-second inactivity deadline, while stale traffic does not (8.3843ms)
+✔ cancel, switching panels and clicking search again stop work and reject late events (28.2562ms)
+node.exe : [HarmonyReader] renderer exited
+所在位置 行:1 字符: 129
++ ... ew($false); & 'C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\d ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([HarmonyReader] renderer exited:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+✔ search error preserves valid results from its final batch and failure/retry clears its session (9.7936ms)
+✔ search waits for a usable reader and rejected or failed transport leaves no timer (44.6268ms)
+✔ selecting a search hit cancels the scanner and sends its exact scoped CFI (9.9049ms)
+✔ closing a searching reader cancels before snapshot and reopening rejects the old completed batch (16.2334ms)
+✔ cancelled chapter read failure does not show a stale native notice (14.5656ms)
+✔ real shelf derivation searches titles/authors, combines filters and never changes persisted book order (20.366ms)
+✔ shelf pagination exposes 50 books per page and refresh/query/filter reset to the first page (1.9387ms)
+✔ shelf group filtering composes with search, format, status and sort (1.5933ms)
+✔ moving one book replaces its old group, and ungrouping preserves the book (1.5041ms)
+✔ group create, rename and confirmed delete refreshes the shelf and preserves books (1.9222ms)
+✔ group assignment failure preserves membership and keeps selection open; duplicate async writes are blocked (1.3198ms)
+✔ creating a group then failing membership write reports partial success and refreshes the new group (1.3291ms)
+✔ Dock navigates shelf and settings both ways and refuses reader, import, deletion and group transitions (1.1428ms)
+✔ image preview events are scoped to the active book/session and system back closes only the preview (7.0235ms)
+[HarmonyReader] preview renderer exited
+✔ failed preview close leaves it open, and reader failure/retry/close reset preview state (10.4077ms)
+✔ page initialization loads persisted shelf settings through the real module and update failures remain visible (1.4477ms)
+✔ settings waits for runtime persistence before loading statistics and reports load failures (1.7969ms)
+[HarmonyReader] render process exited
+✔ page starts reading only for current opened and stops before close snapshot; late opened cannot resume it (12.8465ms)
+✔ batch import isolates each failure, imports sequentially and reports exact result counts (1.4749ms)
+✔ batch import cancellation finishes the active file then skips the rest, including a failed active import (1.9295ms)
+✔ batch import caps failure details while counting every failure and recovers for the next batch (1.2708ms)
+✔ document picker limits one batch to 50 and always clears its loading state (1.4563ms)
+✔ book removal is inert until confirmation, cancel preserves it and confirmed failure remains visible (1.3273ms)
+✔ removal confirmation blocks navigation and duplicate deletion until the active removal settles (1.1568ms)
+✔ 20,000 TOC items cross the actual bridge in 32-item batches and paginate by 100 (93.7933ms)
+✔ TOC rejects out-of-order/invalid batches and ignores old book or session events (11.3759ms)
+✔ snapshot callback requires matching session/request and confirms only after the native flush (23.9414ms)
+✔ adding a bookmark waits for a confirmed snapshot and reads the newly confirmed position (7.1199ms)
+✔ bookmark add and refresh completions cannot replace a later reader session (20.0575ms)
+✔ bookmark delete and refresh completions cannot mutate a later book and failures stay scoped (27.9216ms)
+✔ a delayed bookmark or annotation jump cannot close the next book panel (10.8089ms)
+✔ closing cancels a pending bookmark and concurrent close does not start another snapshot (8.1868ms)
+✔ replacing a reader, including reopening the same book, cannot save its pending old bookmark (19.8674ms)
+✔ snapshot timeout and failed Web transport return false and never create a bookmark (14.9429ms)
+✔ empty snapshot acknowledgement preserves the last valid position (5.9687ms)
+✔ boot probes tolerate a late controller/bridge and start a session only once (6.9058ms)
+[HarmonyReader] 阅读页面未能启动，请重试。
+[HarmonyReader] 阅读页面未能启动，请重试。
+✔ missing bootstrap/module or a hung JS probe reaches a bounded error and closes promptly (3.5072ms)
+[HarmonyReader] boot: Module MIME rejected
+[HarmonyReader] 阅读资源加载失败，请重试。
+✔ bootstrap dependency failure reports an error immediately (1.5125ms)
+[HarmonyReader] 打开失败：阅读引擎未接受命令（error）
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+[HarmonyReader] 书籍打开超时，请重试或选择其他书籍。
+✔ open command rejection and stalled book/chapter loading cannot leave a spinner running (9.1888ms)
+[HarmonyReader] first failure
+✔ retry creates a new session, resets failed TOC and ignores old asynchronous results (4.2273ms)
+[HarmonyReader] old open timed out
+[HarmonyReader] 阅读页面未能启动，请返回书架后重试。
+✔ late EPUB chunk acknowledgement cannot replace the retry startup deadline or status (1.7094ms)
+[HarmonyReader] old document error
+[HarmonyReader] 阅读页面加载失败，请重试。
+✔ retry cannot handshake the old document before the single new navigation commits (3.7865ms)
+[HarmonyReader] render process exited
+[HarmonyReader] 阅读页面无法重新加载，请返回书架后再打开。
+✔ refresh failure remains recoverable and a dead Web process cannot block returning to shelf (5.0622ms)
+✔ note import uses verified MD5 over metadata, refuses same-title conflict, and asks confirmation for an exact match (11.5702ms)
+✔ hash failure blocks note import and JSON export before confirmation or file picker (5.7594ms)
+✔ late fingerprint work cannot open an old picker or attach confirmation to a new reader (26.9909ms)
+✔ import confirmation rechecks identity instead of committing after the source changes (5.2088ms)
+✔ library file export closes descriptors on short/zero writes and preflights GBK failure before picker (3.9411ms)
+✔ library export cancellation and stale hash/picker results never open a destination (3.5299ms)
+✔ export preference failures roll back to the last successful value without touching a later book (1.5543ms)
+✔ late successful preference save updates a reopened panel only if no newer user change exists (2.3109ms)
+✔ mixed JSON import converts bookmarks once, preserves thoughts and restores both reader collections (6.7231ms)
+✔ invalid bookmark suffix cannot create confirmation or commit a valid annotation prefix (5.3729ms)
+✔ batch import counts new books, skipped duplicates and refreshed books independently (1.2733ms)
+✔ duplicate policy is captured once and a running import rejects another batch (1.1859ms)
+✔ Back and disappearing page stop later imports after the active file settles (2.1637ms)
+✔ late mixed import commit persists the original book without replacing the next reader state (9.4504ms)
+✔ Copy, Markdown, and Text match the pinned plain/markdown whitespace (0.3358ms)
+✔ chapter merging only combines adjacent exact chapter strings (0.2561ms)
+✔ CSV has exact header, CRLF separators, quoting, and no trailing line ending (0.1757ms)
+✔ JSON v1 retains ordered fields, nullable creation time, and bookmark progress color (0.2968ms)
+✔ view export preserves epoch timestamps while invalid creation times stay nullable (0.1974ms)
+✔ JSON export includes the original MD5 normalized to lowercase while keeping absent identities nullable (0.171ms)
+✔ export sort is independent, uses CFI/date keys, and does not mutate source order (0.2601ms)
+✔ filenames and format labels match the selected export type (0.1352ms)
+✔ pinned Anx notes v1 parses the fingerprint/note schema and round-trips it (1.8794ms)
+✔ v1 absent/null version and nullable optional fields retain upstream defaults (1.2227ms)
+✔ explicit unsupported versions are never silently treated as v1 (0.6468ms)
+✔ invalid JSON and every null/primitive/array root, book and note reject without TypeError (1.8673ms)
+✔ wrong field types are rejected before string operations or date conversion (2.485ms)
+✔ MD5 conflicts are authoritative and never fall back to matching title/author (0.2495ms)
+✔ CFI, selected text, thought text, chapter and palette share the store boundaries (2.274ms)
+✔ Dart ISO, local/SQLite, offset and microsecond timestamps normalize to valid store milliseconds (0.823ms)
+✔ 10,000 note count is accepted but the next entry is rejected before iteration (58.5762ms)
+✔ 10 MB JSON text budget counts actual UTF-8 bytes and also bounds serialized output (219.3138ms)
+✔ bookmark JSON accepts empty excerpts and preserves thought, chapter, progress and times across mixed roundtrip (0.6852ms)
+✔ bookmark progress accepts finite ratios including endpoints but rejects malformed or out-of-range imported values (1.0464ms)
+✔ tap classification selects edges and center, rejecting selection, controls, long press, drag and invalid input (1.5336ms)
+✖ paginated drag is stopped without blocking scrolled flow or an unmoved touch end (2.7866ms)
+✔ packaged reader allowlist contains only the exact tap policy module (0.4478ms)
+✔ reader bridge ignores stale book/session tap events and routes current taps (0.5738ms)
+✔ reader taps cannot navigate through loading, selection, images or import confirmation (0.2422ms)
+✔ native Back dismisses reader overlays before toolbar and only then closes the reader (0.3238ms)
+✔ UTF-8 BOM, CRLF normalization and Chinese / English chapter recognition (15.0202ms)
+✔ GBK bytes, including a non-UTF8 sequence after a 64 KiB ASCII prefix (16.2265ms)
+✔ UTF-16 little / big endian BOM and conservative BOM-less inference (14.0569ms)
+✔ UTF-8 sequence split across byte reads and long unbroken paragraphs keep every character (98.6034ms)
+✔ segmenter normalizes CR/LF across calls and preserves headings across decoded chunks (0.3232ms)
+✔ rejects empty, whitespace-only, binary and unsupported UTF-32 text (8.5848ms)
+✔ real SQLite stores import, bookmarks, CFI progress and settings across a simulated restart (357.7119ms)
+✔ ReaderRuntime coalesces rapid and in-flight position updates and restores the latest CFI (299.3309ms)
+✔ failed imports leave no library row and unsupported files/settings are handled (241.2771ms)
+✔ shelf preferences survive a restart independently of reading settings (207.358ms)
+✔ shelf preference writes normalize unknown values and persist only recognized choices (289.7041ms)
+✔ shelf preference reads normalize legacy or corrupt disk values on a fresh store (1068.4399ms)
+✔ global notes view sort survives SQLite reopen without changing reading, shelf, book data or DB version (278.9547ms)
+✔ canonical notes view keys fall back independently for missing, malformed and unrecognized values (2063.5648ms)
+✔ notes sort writes and reads share the store queue, flush waits, and caller mutations do not change pending writes (223.3326ms)
+✔ shelf groups persist across restart and deleting groups or books preserves unrelated reading data (389.4668ms)
+✔ group names normalize whitespace, reject invalid or duplicate names and bound the number of groups (1772.8402ms)
+✔ real SQLite rollback restores old membership after missing targets, injected inserts and failed group deletion (348.6618ms)
+✔ annotations v4 are isolated, idempotent, bounded, transactional and deleted with books (403.5251ms)
+✔ actual v2 schema gains group and annotation tables while keeping books, progress, bookmarks, statistics and legacy preferences (452.2598ms)
+✔ Anx annotation batch import preserves source dates and skips identical content including missing-date fallbacks (266.0155ms)
+✔ Anx annotation import validates all items and SQLite rolls back an injected second-row failure (362.1049ms)
+✔ Anx batch import respects existing capacity atomically and duplicate imports do not use a slot (634.55ms)
+✔ global annotation defaults survive real reopen and preserve old preferences, DB v4 and existing book records (279.9018ms)
+✔ canonical annotation preference fields fall back independently without parsing truthy or malformed disk values (2993.738ms)
+✔ annotation preference writes capture all fields before queueing and three puts plus flush cannot be interleaved (198.852ms)
+✔ global notes groups books by SQL count across annotations and bookmarks while excluding empty and removed books (394.602ms)
+✔ loadNotesBook returns one book snapshot with annotations and bookmarks, without changing any stored data (250.7412ms)
+✔ global notes reads serialize behind writes and return committed records without changing database version (225.8043ms)
+✔ library search trims empty queries without scanning and caps trimmed query text at 256 units (247.0297ms)
+✔ library search books match only title or author with the documented local time ordering (405.8546ms)
+✔ library search annotation text, thought and chapter match independently and retain original fields (275.0628ms)
+✔ library search includes bookmarks by label and excerpt with explicit v4 projection (258.2632ms)
+✔ library search preserves descending hit-time group order and group-internal order across books (334.9406ms)
+✔ library search excludes hard-deleted books and orphaned note rows without changing deletion behavior (340.8467ms)
+✔ library search binds quotes and preserves SQL LIKE percent and underscore wildcard semantics (245.0762ms)
+✔ library search is read-only, preserves DB v4 and queued writes are visible before a subsequent search (249.4735ms)
+✔ new book fingerprint uses every original byte before TXT decoding and survives reopen (268.9853ms)
+✔ hash failure or invalid native digest leaves no imported row or private copy (439.2772ms)
+✔ missing, resized, same-length changed, and mid-hash changed originals cannot replace an established identity (241.0188ms)
+✔ v4 additive migration preserves every existing relation and backfills identity only on demand (401.6742ms)
+✔ failed v5 version update rolls back the new column and can retry without losing the v4 book (346.0569ms)
+✔ mixed Anx highlight, underline and bookmarks export, re-import and preserve every field across SQLite reopen (332.0053ms)
+✔ mixed import distinguishes duplicates from bookmark conflicts, validates suffix before writes, and rolls back annotation prefix (301.0141ms)
+✔ v5 bookmark migration adds note and updated_at, seeds update time from creation, and survives reopen (332.2588ms)
+✔ failed v6 bookmark migration rolls back both columns and version, then retries without losing v5 rows (318.6881ms)
+ℹ tests 233
+ℹ suites 0
+ℹ pass 232
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28700.4304
+
+✖ failing tests:
+
+test at tests\reader-tap.test.cjs:114:1
+✖ paginated drag is stopped without blocking scrolled flow or an unmoved touch end (2.7866ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /doc\.addEventListener\('touchmove',[\s\S]*?event\.stopPropagation\(\);\s*\}, true\);/. Input:
+  
+  '// MIT. HarmonyOS-specific host adapter. No Flutter runtime or network server.\n' +
+    "import './vendor/foliate/view.js';\n" +
+    "import { EPUB } from './vendor/foliate/epub.js';\n" +
+    "import { makeZipLoader } from './zip-loader.js';\n" +
+    "import { makeTextBook, textSourceOf, textRange } from './text-book.js';\n" +
+    "import { restrictPublication, sanitizeDocument } from './security.js';\n" +
+    "import { searchDocument, searchTextBoundary } from './search.js';\n" +
+    "import { Overlayer } from './vendor/foliate/overlayer.js';\n" +
+    "import { classifyReaderTap, shouldStopPaginatedTouch } from './tap-policy.mjs';\n" +
+    '\n' +
+    '// API 12 devices may ship an older ArkWeb than the SDK compiler version.\n' +
+    'if (!Object.groupBy) Object.groupBy = (items, key) => {\n' +
+    '  const result = Object.create(null);\n' +
+    '  for (const [index, value] of Array.from(items).entries()) (result[key(value, index)] ??= []).push(value);\n' +
+    '  return result;\n' +
+    '};\n' +
+    'if (!Map.groupBy) Map.groupBy = (items, key) => {\n' +
+    '  const result = new Map();\n' +
+    '  for (const [index, value] of Array.from(items).entries()) {\n' +
+    '    const k = key(value, index);\n' +
+    '    if (!result.has(k)) result.set(k, []);\n' +
+    '    result.get(k).push(value);\n' +
+    '  }\n' +
+    '  return result;\n' +
+    '};\n' +
+    "const host = document.getElementById('reader');\n" +
+    "const status = document.getElementById('status');\n" +
+    "const note = document.getElementById('note');\n" +
+    "const noteContent = document.getElementById('note-content');\n" +
+    "document.getElementById('note-close').addEventListener('click', () => note.close());\n" +
+    "const imagePreview = document.getElementById('image-preview');\n" +
+    "const previewImage = document.getElementById('preview-image');\n" +
+    "const imageViewport = document.getElementById('image-viewport');\n" +
+    "const imageStatus = document.getElementById('image-status');\n" +
+    'let imageScale = 1;\n' +
+    "let previewURL = '';\n" +
+    'let previewOwner = null;\n' +
+    'function sizeImagePreview() {\n' +
+    '  if (!imagePreview.open || !previewImage.naturalWidth || !previewImage.naturalHeight) return;\n' +
+    '  const fit = Math.min(1, imageViewport.clientWidth / previewImage.naturalWidth,\n' +
+    '    imageViewport.clientHeight / previewImage.naturalHeight);\n' +
+    '  previewImage.style.width = `${Math.max(1, previewImage.naturalWidth * fit * imageScale)}px`;\n' +
+    '  previewImage.style.height = `${Math.max(1, previewImage.naturalHeight * fit * imageScale)}px`;\n' +
+    "  imageStatus.textContent = imageScale === 1 ? '适应窗口 · 可放大后滑动查看' : `放大 ${Math.round(imageScale * 100)}% · 滑动查看`;\n" +
+    '}\n' +
+    'function releaseImagePreview() {\n' +
+    "  previewImage.removeAttribute('src');\n" +
+    '  if (previewURL) URL.revokeObjectURL(previewURL);\n' +
+    "  previewURL = '';\n" +
+    '  imageScale = 1;\n' +
+    '  if (previewOwner) {\n' +
+    '    const owner = previewOwner;\n' +
+    '    previewOwner = null;\n' +
+    "    emit('imagePreview', { bookId: owner.bookId, sessionId: owner.sessionId, open: false });\n" +
+    '  }\n' +
+    '}\n' +
+    'function closeImagePreview() {\n' +
+    '  imagePreview.close();\n' +
+    '  releaseImagePreview();\n' +
+    '}\n' +
+    'const zoomImage = amount => { imageScale = Math.max(1, Math.min(4, imageScale + amount)); sizeImagePreview(); };\n' +
+    "document.getElementById('image-close').addEventListener('click', closeImagePreview);\n" +
+    "document.getElementById('image-zoom-in').addEventListener('click', () => zoomImage(.5));\n" +
+    "document.getElementById('image-zoom-out').addEventListener('click', () => zoomImage(-.5));\n" +
+    "document.getElementById('image-zoom-reset').addEventListener('click', () => { imageScale = 1; sizeImagePreview(); });\n" +
+    "imagePreview.addEventListener('close', () => { if (!imagePreview.open) releaseImagePreview(); });\n" +
+    "previewImage.addEventListener('load', sizeImagePreview);\n" +
+    "previewImage.addEventListener('error', () => { if (imagePreview.open) imageStatus.textContent = '这张图片暂时无法解码，请返回正文'; });\n" +
+    "addEventListener('resize', sizeImagePreview);\n" +
+    'function openImagePreview(element) {\n' +
+    '  if (!element) return false;\n' +
+    '  const tag = element.localName?.toLowerCase();\n' +
+    "  let src = '';\n" +
+    "  if (tag === 'img') {\n" +
+    '    if (!element.complete || !element.naturalWidth) return false;\n' +
+    "    src = element.currentSrc || element.getAttribute('src') || '';\n" +
+    "    if (!src.startsWith('blob:' + location.origin + '/') && !/^data:image\\/(?:png|jpeg|gif|webp|avif)[;,]/i.test(src)) return false;\n" +
+    "  } else if (tag === 'svg') {\n" +
+    "    const doc = element.ownerDocument.implementation.createDocument('http://www.w3.org/2000/svg', 'svg');\n" +
+    '    doc.replaceChild(doc.importNode(element, true), doc.documentElement);\n' +
+    '    const text = new XMLSerializer().serializeToString(sanitizeDocument(doc));\n' +
+    "    src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));\n" +
+    '  } else return false;\n' +
+    '  closeImagePreview();\n' +
+    "  if (tag === 'svg') previewURL = src;\n" +
+    "  previewImage.alt = (element.getAttribute('alt') || element.getAttribute('aria-label') || '书中图片').slice(0, 200);\n" +
+    "  imageStatus.textContent = '正在载入图片…';\n" +
+    '  previewImage.src = src;\n' +
+    '  imagePreview.showModal();\n' +
+    '  previewOwner = current;\n' +
+    "  if (previewOwner) emit('imagePreview', { open: true });\n" +
+    '  sizeImagePreview();\n' +
+    '  return true;\n' +
+    '}\n' +
+    '// Keep a private bound method. The publication cannot script its sandbox and\n' +
+    '// never receives this reference, application file paths, or a storage API.\n' +
+    'let nativePost = null;\n' +
+    'function connectNativeBridge() {\n' +
+    '  try {\n' +
+    '    const bridge = globalThis.NativeReader;\n' +
+    "    if (typeof bridge?.postMessage !== 'function') return false;\n" +
+    '    nativePost = bridge.postMessage.bind(bridge);\n' +
+    '    return true;\n' +
+    '  } catch { return false; }\n' +
+    '}\n' +
+    'connectNativeBridge();\n' +
+    'let current = null;\n' +
+    'let view = null;\n' +
+    'let book = null;\n' +
+    'let last = null;\n' +
+    'let transfer = null;\n' +
+    'let queue = Promise.resolve();\n' +
+    'let generation = 0;\n' +
+    "let settings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };\n" +
+    'let requestNumber = 0;\n' +
+    'const pendingChapters = new Map();\n' +
+    'const pendingSnapshots = new Set();\n' +
+    'let readyView = null;\n' +
+    'let activeSearch = null;\n' +
+    'let chapterSearch = null;\n' +
+    'let selectionTimer = null;\n' +
+    'let selectionOwner = null;\n' +
+    'let selectionSignature = null;\n' +
+    'let selectionNumber = 0;\n' +
+    'let annotations = new Map();\n' +
+    'let annotationBatch = null;\n' +
+    'let annotationsReady = false;\n' +
+    "const ANNOTATION_COLORS = new Set(['#66CCFF', '#FF0000', '#00FF00', '#EB3BFF', '#FFD700']);\n" +
+    'const MAX_ANNOTATIONS = 10000;\n' +
+    'const MAX_ANNOTATION_TEXT = 20000;\n' +
+    'const SEARCH_LIMIT = 200;\n' +
+    'const SEARCH_BATCH = 20;\n' +
+    'const SEARCH_CHARACTERS = 50 * 1024 * 1024;\n' +
+    'const MAX_BYTES = 100 * 1024 * 1024;\n' +
+    'const emit = (type, data = {}) => {\n' +
+    '  const event = { version: 1, type, ...(current ? { bookId: current.bookId, sessionId: current.sessionId } : {}), ...data };\n' +
+    '  if (nativePost) nativePost(JSON.stringify(event));\n' +
+    "  else document.dispatchEvent(new CustomEvent('reader-event', { detail: event }));\n" +
+    '};\n' +
+    "const showStatus = (text = '') => { status.textContent = text; status.hidden = !text; };\n" +
+    "const report = (error, code = 'READ_FAILED', recoverable = false) => {\n" +
+    '  const message = error instanceof Error ? error.message : String(error);\n' +
+    '  showStatus(message);\n' +
+    "  emit('error', { code, message, recoverable });\n" +
+    '};\n' +
+    'function cleanSettings(value = {}) {\n' +
+    '  const next = { ...settings };\n' +
+    '  if (Number.isFinite(value.fontSize)) next.fontSize = Math.max(12, Math.min(40, value.fontSize));\n' +
+    '  if (Number.isFinite(value.lineHeight)) next.lineHeight = Math.max(1.2, Math.min(2.6, value.lineHeight));\n' +
+    "  if (['paper', 'sepia', 'dark'].includes(value.theme)) next.theme = value.theme;\n" +
+    "  if (['paginated', 'scrolled'].includes(value.flow)) next.flow = value.flow;\n" +
+    '  return next;\n' +
+    '}\n' +
+    'function applySettings() {\n' +
+    "  const colors = settings.theme === 'dark' ? ['#1c2420', '#cdd8cd'] : settings.theme === 'sepia' ? ['#eee1c6', '#44382a'] : ['#f8f6ef', '#26382f'];\n" +
+    "  document.documentElement.style.setProperty('--paper', colors[0]);\n" +
+    "  document.documentElement.style.setProperty('--ink', colors[1]);\n" +
+    "  document.documentElement.style.colorScheme = settings.theme === 'dark' ? 'dark' : 'light';\n" +
+    '  if (!view?.renderer) return;\n' +
+    '  const renderer = view.renderer;\n' +
+    "  renderer.setAttribute('flow', settings.flow);\n" +
+    "  renderer.setAttribute('margin', '24');\n" +
+    "  renderer.setAttribute('gap', '8%');\n" +
+    "  renderer.setAttribute('max-inline-size', '720');\n" +
+    "  renderer.setAttribute('max-column-count', '1');\n" +
+    "  renderer.setAttribute('zoom', 'fit-page');\n" +
+    '  renderer.setStyles?.(`\n' +
+    "    :root { color-scheme: ${settings.theme === 'dark' ? 'dark' : 'light'}; background: ${colors[0]} !important; color: ${colors[1]} !important; font-size: ${settings.fontSize}px !important; }\n" +
+    '    html, body { background: ${colors[0]} !important; color: ${colors[1]} !important; }\n' +
+    '    body { font-size: 1rem !important; line-height: ${settings.lineHeight} !important; overflow-wrap: break-word; }\n' +
+    '    p, li, blockquote { font-size: 1em !important; line-height: inherit !important; }\n' +
+    '    p { text-align: justify; margin-block: .65em; }\n' +
+    "    a { color: ${settings.theme === 'dark' ? '#a9c9a6' : '#315f4b'} !important; }\n" +
+    '    img, svg { max-width: 100%; object-fit: contain; }\n' +
+    '  `);\n' +
+    '}\n' +
+    'const plainName = value => {\n' +
+    "  if (typeof value === 'string') return value;\n" +
+    "  if (Array.isArray(value)) return value.map(plainName).filter(Boolean).join('、');\n" +
+    '  if (value?.name) return plainName(value.name);\n' +
+    "  if (value && typeof value === 'object') return plainName(Object.values(value)[0]);\n" +
+    "  return '';\n" +
+    '};\n' +
+    'function flattenTOC(items, level = 0, output = []) {\n' +
+    "  if (level > 64) throw new Error('书籍目录层级过深');\n" +
+    '  for (const item of items || []) {\n' +
+    "    if (output.length >= 20000) throw new Error('书籍目录超过 20000 项');\n" +
+    '    let index = -1;\n' +
+    '    try { index = book.resolveHref(item.href)?.index ?? -1; } catch {}\n' +
+    "    output.push({ label: String(item.label || '未命名章节').slice(0, 512), href: String(item.href || '').slice(0, 8192), index, level });\n" +
+    '    if (item.subitems) flattenTOC(item.subitems, level + 1, output);\n' +
+    '  }\n' +
+    '  return output;\n' +
+    '}\n' +
+    'async function emitDirectory(toc, owner) {\n' +
+    '  // Even 32 maximum-length href/label pairs fit well below the native 1 MiB\n' +
+    '  // message guard. Yield between batches so a large directory cannot block\n' +
+    '  // rendering, closing, or a replacement book.\n' +
+    '  for (let offset = 0; offset < toc.length || offset === 0; offset += 32) {\n' +
+    '    if (current !== owner) return;\n' +
+    "    emit('toc', { toc: toc.slice(offset, offset + 32), offset, total: toc.length, final: offset + 32 >= toc.length });\n" +
+    '    if (offset + 32 < toc.length) await new Promise(resolve => setTimeout(resolve, 0));\n' +
+    '  }\n' +
+    '}\n' +
+    'function onRelocate({ '... 33393 more characters
+  
+      at TestContext.<anonymous> (F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\reader-tap.test.cjs:122:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "// MIT. HarmonyOS-specific host adapter. No Flutter runtime or network server.\nimport './vendor/foliate/view.js';\nimport { EPUB } from './vendor/foliate/epub.js';\nimport { makeZipLoader } from './zip-loader.js';\nimport { makeTextBook, textSourceOf, textRange } from './text-book.js';\nimport { restrictPublication, sanitizeDocument } from './security.js';\nimport { searchDocument, searchTextBoundary } from './search.js';\nimport { Overlayer } from './vendor/foliate/overlayer.js';\nimport { classifyReaderTap, shouldStopPaginatedTouch } from './tap-policy.mjs';\n\n...",
+    expected: /doc\.addEventListener\('touchmove',[\s\S]*?event\.stopPropagation\(\);\s*\}, true\);/,
+    operator: 'match',
+    diff: 'simple'
+  }

@@ -176,7 +176,7 @@ test('CFI, selected text, thought text, chapter and palette share the store boun
   for (const color of ['ffffff', '#000000', 'not-hex', '', 'ff66ccff', null]) {
     rejectsClearly(() => parse(payload([{ ...validNote(), color }])), /仅支持原版五色/);
   }
-  for (const type of ['', 'bookmark', 'strike', 'other']) {
+  for (const type of ['', 'strike', 'other']) {
     rejectsClearly(() => parse(payload([{ ...validNote(), type }])), /样式无效/);
   }
 });
@@ -230,4 +230,31 @@ test('10 MB JSON text budget counts actual UTF-8 bytes and also bounds serialize
   rejectsClearly(() => transfer.parseAnxNotesJson(JSON.stringify({ version: 1, book: { title: '中'.repeat(3500000) }, notes: [] })), /不能超过 10 MB/);
   const many = Array.from({ length: 530 }, () => ({ ...validNote(), content: 'x'.repeat(20000) }));
   rejectsClearly(() => transfer.serializeAnxNotesJson(payload(many)), /不能超过 10 MB/);
+});
+
+
+test('bookmark JSON accepts empty excerpts and preserves thought, chapter, progress and times across mixed roundtrip', () => {
+  const bookmark = { ...validNote(), type: 'bookmark', color: '0.625', content: '', readerNote: '书签想法' };
+  const mixed = parse(payload([validNote(), { ...validNote(), type: 'underline', color: 'ffd700' }, bookmark]));
+  assert.deepEqual(mixed.notes.map(note => note.type), ['highlight', 'underline', 'bookmark']);
+  assert.equal(mixed.notes[2].content, ''); assert.equal(mixed.notes[2].color, '0.625');
+  assert.equal(mixed.notes[2].readerNote, '书签想法');
+  assert.deepEqual(transfer.parseAnxNotesJson(transfer.serializeAnxNotesJson(mixed)), mixed);
+  for (const color of [null, undefined, '']) {
+    const decoded = parse(payload([{ ...bookmark, color, chapter: null, readerNote: null }]));
+    assert.equal(transfer.parseAnxBookmarkProgress(decoded.notes[0].color), 0);
+    assert.equal(decoded.notes[0].chapter, ''); assert.equal(decoded.notes[0].readerNote, '');
+  }
+});
+
+test('bookmark progress accepts finite ratios including endpoints but rejects malformed or out-of-range imported values', () => {
+  for (const [color, expected] of [['0', 0], ['1', 1], ['.5', .5], ['1e-3', .001], [' 0.25 ', .25]]) {
+    const note = parse(payload([{ ...validNote(), type: 'bookmark', color, content: '' }])).notes[0];
+    assert.equal(transfer.parseAnxBookmarkProgress(note.color), expected);
+  }
+  for (const color of ['-0.1', '1.001', 'NaN', 'Infinity', '1e999', '0x1', '25%', '0.5x', 'abc', '#ffd700']) {
+    rejectsClearly(() => parse(payload([{ ...validNote(), type: 'bookmark', color }])), /书签进度无效/);
+  }
+  rejectsClearly(() => parse(payload([validNote(), { ...validNote(), type: 'bookmark', color: 'NaN' }])), /书签进度无效/);
+  rejectsClearly(() => parse(payload([{ ...validNote(), type: 'bookmark', color: '0.5', content: 'x'.repeat(20001) }])), /选中文本过长/);
 });

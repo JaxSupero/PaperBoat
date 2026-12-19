@@ -1,0 +1,972 @@
+--- before/entry/src/main/ets/data/ReaderRuntime.ets
++++ entry/src/main/ets/data/ReaderRuntime.ets
+@@ -19,6 +19,7 @@
+   private flushing: Promise<void> | undefined = undefined;
+   private foreground: boolean = true;
+   private readingSession: string = '';
++  private readingBookId: string = '';
+   private readingSince: number | undefined = undefined;
+   private activity: ReadingActivityBatch[] = [];
+   private checkpointTimerId: number | undefined = undefined;
+@@ -33,11 +34,13 @@
+   }
+ 
+   /** 只在有效 opened 之后调用；重复 opened 不重置时钟或增加会话。 */
+-  startReading(sessionId: string): void {
++  startReading(sessionId: string, bookId: string = ''): void {
+     const next: string = sessionId.trim();
+-    if (next.length === 0 || next.length > 128 || next === this.readingSession) return;
++    if (next.length === 0 || next.length > 128 || (bookId.length > 0 && !/^[A-Za-z0-9_-]{1,80}$/.test(bookId))) return;
++    if (next === this.readingSession && bookId === this.readingBookId) return;
+     this.stopReading();
+     this.readingSession = next;
++    this.readingBookId = bookId;
+     this.resumeReading();
+   }
+ 
+@@ -46,6 +49,7 @@
+     this.captureReading();
+     this.readingSince = undefined;
+     this.readingSession = '';
++    this.readingBookId = '';
+     this.clearCheckpoint();
+     if (this.activity.length > 0) this.scheduleSave();
+   }
+@@ -74,7 +78,7 @@
+ 
+   private queueActivity(date: string, durationMs: number, lastReadAt: number): void {
+     this.activity.push({
+-      batchId: util.generateRandomUUID(false), sessionId: this.readingSession,
++      batchId: util.generateRandomUUID(false), sessionId: this.readingSession, bookId: this.readingBookId,
+       date: date, durationMs: durationMs, lastReadAt: lastReadAt
+     });
+   }
+--- before/entry/src/main/ets/data/ReaderStore.ets
++++ entry/src/main/ets/data/ReaderStore.ets
+@@ -20,6 +20,9 @@
+ import { boundedProgress, normalizeSettings } from './ReaderValidation';
+ import { prepareTxtImport } from '../workers/TxtImportWorker';
+ import { calculateBookMd5 } from './BookFingerprint';
++import { HomeNavigationPreferences, defaultHomeNavigationPreferences, normalizeHomeNavigationPreferences } from '../model/HomeNavigationModels';
++import { ReadingStatistics, StatisticsDay, StatisticsBook } from '../model/StatisticsModels';
++import { emptyReadingStatistics, isStatisticsDate } from './ReadingStatistics';
+ 
+ export interface BookBinaryChunk {
+   offset: number;
+@@ -62,7 +65,7 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 6) {
++    if (db.version > 7) {
+       await db.close();
+       throw new Error('阅读数据版本较新，请使用更新版本的应用');
+     }
+@@ -107,7 +110,7 @@
+       'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location)');
+-    // v5 adds original identity; v6 preserves bookmark thoughts and source update times.
++    // v5原文件身份、v6书签字段、v7统计书籍归属保持同一增量迁移事务。
+     db.beginTransaction();
+     try {
+       const columns: relationalStore.ResultSet = await db.querySql('PRAGMA table_info(books)');
+@@ -137,7 +140,19 @@
+         await db.executeSql('ALTER TABLE bookmarks ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0');
+         await db.executeSql('UPDATE bookmarks SET updated_at = created_at');
+       }
+-      db.version = 6;
++      const activityColumns: relationalStore.ResultSet = await db.querySql('PRAGMA table_info(reading_activity)');
++      let hasBookId: boolean = false;
++      try {
++        while (activityColumns.goToNextRow()) {
++          if (this.stringValue(activityColumns, 'name') === 'book_id') hasBookId = true;
++        }
++      } finally {
++        activityColumns.close();
++      }
++      // 无外键：移除书籍后保留历史时长；旧数据无法可靠推断归属。
++      if (!hasBookId) await db.executeSql("ALTER TABLE reading_activity ADD COLUMN book_id TEXT NOT NULL DEFAULT ''");
++      await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_book_date ON reading_activity(book_id, local_date)');
++      db.version = 7;
+       db.commit();
+     } catch (error) {
+       db.rollBack();
+@@ -1214,9 +1229,11 @@
+ 
+   /** 幂等写入不可变批次；提交成功但回执丢失时可以安全重试。 */
+   saveReadingActivity(batch: ReadingActivityBatch): Promise<void> {
+-    if (batch.batchId.trim().length === 0 || batch.batchId.length > 128 ||
++    const bookId: string = batch.bookId === undefined ? '' : batch.bookId;
++    if (typeof bookId !== 'string' || (bookId.length > 0 && !/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) ||
++      batch.batchId.trim().length === 0 || batch.batchId.length > 128 ||
+       batch.sessionId.trim().length === 0 || batch.sessionId.length > 128 ||
+-      !/^\d{4}-\d{2}-\d{2}$/.test(batch.date) ||
++      !isStatisticsDate(batch.date) ||
+       !Number.isSafeInteger(batch.durationMs) || batch.durationMs < 0 ||
+       !Number.isSafeInteger(batch.lastReadAt) || batch.lastReadAt < 0) {
+       return Promise.reject(new Error('无效的阅读统计批次'));
+@@ -1224,12 +1241,12 @@
+     // 复制字段，避免调用者在排队期间修改批次内容。
+     const saved: ReadingActivityBatch = {
+       batchId: batch.batchId, sessionId: batch.sessionId, date: batch.date,
+-      durationMs: batch.durationMs, lastReadAt: batch.lastReadAt
++      durationMs: batch.durationMs, lastReadAt: batch.lastReadAt, bookId: bookId
+     };
+     return this.enqueue(async (): Promise<void> => {
+       await this.database().executeSql('INSERT OR IGNORE INTO reading_activity ' +
+-        '(batch_id,session_id,local_date,duration_ms,last_read_at) VALUES (?,?,?,?,?)',
+-        [saved.batchId, saved.sessionId, saved.date, saved.durationMs, saved.lastReadAt]);
++        '(batch_id,session_id,local_date,duration_ms,last_read_at,book_id) VALUES (?,?,?,?,?,?)',
++        [saved.batchId, saved.sessionId, saved.date, saved.durationMs, saved.lastReadAt, saved.bookId ?? '']);
+     });
+   }
+ 
+@@ -1274,6 +1291,109 @@
+       stats.days = days;
+       stats.todaySeconds = days[6].seconds;
+       return stats;
++    });
++  }
++
++  /** 同一次队列读取日期汇总与逐书排行，保留毫秒，不逐批取整。 */
++  loadReadingStatistics(period: string, anchor: number, selectedDate: string = ''): Promise<ReadingStatistics> {
++    const value: ReadingStatistics = emptyReadingStatistics(period, anchor);
++    if (selectedDate.length > 0 && (!isStatisticsDate(selectedDate) ||
++      selectedDate < value.range.startDate || selectedDate > value.range.endDate)) {
++      return Promise.reject(new Error('统计所选日期无效'));
++    }
++    value.rankingDate = selectedDate;
++    return this.enqueue(async (): Promise<ReadingStatistics> => {
++      const db: relationalStore.RdbStore = this.database();
++      const args: relationalStore.ValueType[] = [value.range.startDate, value.range.endDate];
++      const summary: relationalStore.ResultSet = await db.querySql(
++        'SELECT COALESCE(SUM(duration_ms),0) AS total_ms, COUNT(DISTINCT session_id) AS sessions, ' +
++        "COUNT(DISTINCT CASE WHEN book_id <> '' THEN book_id END) AS book_count, " +
++        "COALESCE(SUM(CASE WHEN book_id = '' THEN duration_ms ELSE 0 END),0) AS unassigned_ms " +
++        'FROM reading_activity WHERE local_date >= ? AND local_date <= ?', args);
++      try {
++        if (summary.goToNextRow()) {
++          value.totalDurationMs = this.numberValue(summary, 'total_ms');
++          value.sessionCount = this.numberValue(summary, 'sessions');
++          value.bookCount = this.numberValue(summary, 'book_count');
++          value.unassignedDurationMs = this.numberValue(summary, 'unassigned_ms');
++        }
++      } finally {
++        summary.close();
++      }
++      const daily: relationalStore.ResultSet = await db.querySql(
++        'SELECT local_date, SUM(duration_ms) AS total_ms, COUNT(DISTINCT session_id) AS sessions ' +
++        'FROM reading_activity WHERE local_date >= ? AND local_date <= ? GROUP BY local_date', args);
++      try {
++        while (daily.goToNextRow()) {
++          const date: string = this.stringValue(daily, 'local_date');
++          const day: StatisticsDay | undefined = value.days.find((item: StatisticsDay): boolean => item.date === date);
++          if (day !== undefined) {
++            day.durationMs = this.numberValue(daily, 'total_ms');
++            day.sessionCount = this.numberValue(daily, 'sessions');
++          }
++        }
++      } finally {
++        daily.close();
++      }
++      value.activeDays = value.days.filter((day: StatisticsDay): boolean => day.durationMs > 0).length;
++      const rankingStart: string = selectedDate.length > 0 ? selectedDate : value.range.startDate;
++      const rankingEnd: string = selectedDate.length > 0 ? selectedDate : value.range.endDate;
++      const ranking: relationalStore.ResultSet = await db.querySql(
++        'SELECT a.book_id, b.title, b.author, CASE WHEN b.id IS NULL THEN 1 ELSE 0 END AS removed, ' +
++        'SUM(a.duration_ms) AS total_ms, COUNT(DISTINCT a.session_id) AS sessions, MAX(a.last_read_at) AS last_read_at ' +
++        'FROM reading_activity a LEFT JOIN books b ON b.id = a.book_id ' +
++        'WHERE a.local_date >= ? AND a.local_date <= ? GROUP BY a.book_id, b.id, b.title, b.author ' +
++        'ORDER BY total_ms DESC, a.book_id ASC', [rankingStart, rankingEnd]);
++      try {
++        while (ranking.goToNextRow()) {
++          const bookId: string = this.stringValue(ranking, 'book_id');
++          const removed: boolean = bookId.length > 0 && this.numberValue(ranking, 'removed') === 1;
++          const book: StatisticsBook = {
++            bookId: bookId, title: bookId.length === 0 ? '历史未关联书籍' : removed ? '已移除的书籍' : this.stringValue(ranking, 'title'),
++            author: this.stringValue(ranking, 'author'), removed: removed,
++            durationMs: this.numberValue(ranking, 'total_ms'), sessionCount: this.numberValue(ranking, 'sessions'),
++            lastReadAt: this.numberValue(ranking, 'last_read_at')
++          };
++          value.books.push(book);
++          value.rankingDurationMs += book.durationMs;
++        }
++      } finally {
++        ranking.close();
++      }
++      return value;
++    });
++  }
++
++  loadHomeNavigationPreferences(): Promise<HomeNavigationPreferences> {
++    return this.enqueue(async (): Promise<HomeNavigationPreferences> => {
++      const store: preferences.Preferences = this.preferenceStore();
++      const fallback: HomeNavigationPreferences = defaultHomeNavigationPreferences();
++      const statistics: preferences.ValueType = await store.get('bottomNavigatorShowStatistics', fallback.showStatistics);
++      const notes: preferences.ValueType = await store.get('bottomNavigatorShowNote', fallback.showNotes);
++      return { showStatistics: statistics !== false, showNotes: notes !== false };
++    });
++  }
++
++  saveHomeNavigationPreferences(value: HomeNavigationPreferences): Promise<void> {
++    const safe: HomeNavigationPreferences = normalizeHomeNavigationPreferences(value);
++    return this.enqueue(async (): Promise<void> => {
++      const store: preferences.Preferences = this.preferenceStore();
++      const previousStatistics: preferences.ValueType = await store.get('bottomNavigatorShowStatistics', true);
++      const previousNotes: preferences.ValueType = await store.get('bottomNavigatorShowNote', true);
++      try {
++        await store.put('bottomNavigatorShowStatistics', safe.showStatistics);
++        await store.put('bottomNavigatorShowNote', safe.showNotes);
++        await store.flush();
++      } catch (error) {
++        try {
++          await store.put('bottomNavigatorShowStatistics', previousStatistics);
++          await store.put('bottomNavigatorShowNote', previousNotes);
++          await store.flush();
++        } catch (_) {
++          throw new Error('导航偏好保存和恢复均失败，请重启后核对设置');
++        }
++        throw error instanceof Error ? error : new Error(String(error));
++      }
+     });
+   }
+ 
+--- before/entry/src/main/ets/model/ReaderModels.ets
++++ entry/src/main/ets/model/ReaderModels.ets
+@@ -81,6 +81,8 @@
+ 
+ /** 每个批次在生成后保持不变，重试时沿用相同 batchId。 */
+ export interface ReadingActivityBatch {
++  /** v6及更早记录没有书籍归属，保持为空，不推测旧数据。 */
++  bookId?: string;
+   batchId: string;
+   sessionId: string;
+   date: string;
+--- before/entry/src/main/ets/pages/Index.ets
++++ entry/src/main/ets/pages/Index.ets
+@@ -23,6 +23,9 @@
+ import { BookImportPolicy, BookImportResult } from '../model/BookImportModels';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+ import { readerRuntime } from '../data/ReaderRuntime';
++import { HomeNavigationPreferences, defaultHomeNavigationPreferences, visibleHomeRoute } from '../model/HomeNavigationModels';
++import { ReadingStatistics, StatisticsDay, StatisticsBook, StatisticsWeek, StatisticsMonth } from '../model/StatisticsModels';
++import { emptyReadingStatistics, statisticsRange, shiftStatisticsAnchor, statisticsHeatLevel, statisticsWeeks, statisticsMonths } from '../data/ReadingStatistics';
+ import { READER_PAGE_URL, readerPageUrlForSession, allowReaderNavigation, readerAssetPath, readerResourceResponse } from '../data/ReaderWebAssets';
+ 
+ interface ReaderBootState {
+@@ -153,6 +156,20 @@
+ @Component
+ struct Index {
+   @State private route: string = 'shelf';
++  @State private homeNavigation: HomeNavigationPreferences = defaultHomeNavigationPreferences();
++  @State private navigationSaving: boolean = false;
++  @State private homeWide: boolean = false;
++  @State private statistics: ReadingStatistics = emptyReadingStatistics();
++  @State private statisticsPeriod: string = 'week';
++  @State private statisticsAnchor: number = Date.now();
++  @State private statisticsSelectedDate: string = '';
++  @State private statisticsLoading: boolean = false;
++  @State private statisticsError: string = '';
++  @State private statisticsWeeks: StatisticsWeek[] = [];
++  @State private statisticsMonths: StatisticsMonth[] = [];
++  @State private statisticsBookPage: number = 0;
++  private statisticsLoadId: string = '';
++  private applicationVisible: boolean = false;
+   @State private books: Book[] = [];
+   @State private shelfBooks: Book[] = [];
+   @State private shelfQuery: string = '';
+@@ -292,11 +309,14 @@
+   private snapshotResolvers: Map<string, () => void> = new Map<string, () => void>();
+ 
+   aboutToAppear(): void {
+-    this.context = getContext(this) as common.UIAbilityContext;
++    this.applicationVisible = true;
++    this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+     this.loadApplication();
+   }
+ 
+   aboutToDisappear(): void {
++    this.applicationVisible = false;
++    this.statisticsLoadId = '';
+     this.importCancelRequested = true;
+     this.invalidateNotesNavigation();
+     this.resetAnnotationState();
+@@ -316,6 +336,12 @@
+       await readerRuntime.init(this.context);
+       this.settings = await this.store.loadSettings();
+       this.shelfSettings = await this.store.loadShelfSettings();
++      try {
++        this.homeNavigation = await this.store.loadHomeNavigationPreferences();
++        this.route = visibleHomeRoute(this.route, this.homeNavigation);
++      } catch (error) {
++        this.showNotice('导航偏好暂未载入：' + this.errorText(error));
++      }
+       try {
+         this.notesViewPreferences = await this.store.loadNotesViewPreferences();
+       } catch (error) {
+@@ -543,11 +569,13 @@
+   }
+ 
+   private canChangeHomePage(): boolean {
+-    return this.route !== 'reader' && !this.closingReader && this.pendingRemoval === null && !this.removingBook && !this.isLoading &&
++    return !this.navigationSaving && this.route !== 'reader' && !this.closingReader && this.pendingRemoval === null && !this.removingBook && !this.isLoading &&
+       !this.importingBooks && !this.groupBusy && !this.groupPanel && !this.libraryNotesSaving && !this.libraryNotesExporting;
+   }
+ 
+   private invalidateNotesNavigation(): void {
++    this.statisticsLoadId = '';
++    this.statisticsLoading = false;
+     this.cancelLibrarySearch();
+     this.readerOpenId = '';
+     this.globalNotesLoadId = '';
+@@ -569,7 +597,7 @@
+   }
+ 
+   private async openGlobalNotes(): Promise<void> {
+-    if (!this.canChangeHomePage()) return;
++    if (!this.canChangeHomePage() || !this.homeNavigation.showNotes) return;
+     this.invalidateNotesNavigation();
+     this.route = 'notes';
+     await this.reloadGlobalNotes();
+@@ -1061,6 +1089,124 @@
+     if (currentNote !== undefined) await this.openBook(currentGroup.book, currentNote.location, 'librarySearch');
+   }
+ 
++  private async updateHomeNavigation(showStatistics: boolean, showNotes: boolean): Promise<void> {
++    if (!this.canChangeHomePage()) return;
++    this.navigationSaving = true;
++    const next: HomeNavigationPreferences = { showStatistics: showStatistics, showNotes: showNotes };
++    try {
++      await this.store.saveHomeNavigationPreferences(next);
++      if (!this.applicationVisible) return;
++      this.homeNavigation = next;
++      const route: string = visibleHomeRoute(this.route, next);
++      if (route !== this.route) {
++        this.invalidateNotesNavigation();
++        this.route = route;
++      }
++    } catch (error) {
++      if (this.applicationVisible) this.showNotice('导航偏好未保存：' + this.errorText(error));
++    } finally {
++      this.navigationSaving = false;
++    }
++  }
++
++  private async openStatistics(): Promise<void> {
++    if (!this.canChangeHomePage() || !this.homeNavigation.showStatistics) return;
++    this.invalidateNotesNavigation();
++    this.route = 'statistics';
++    await this.reloadStatistics();
++  }
++
++  private async reloadStatistics(): Promise<void> {
++    if (this.route !== 'statistics') return;
++    const loadId: string = util.generateRandomUUID(false);
++    const period: string = this.statisticsPeriod;
++    const anchor: number = this.statisticsAnchor;
++    const selected: string = this.statisticsSelectedDate;
++    this.statisticsLoadId = loadId;
++    this.statisticsLoading = true;
++    this.statisticsError = '';
++    try {
++      await readerRuntime.flush();
++      if (this.route !== 'statistics' || this.statisticsLoadId !== loadId) return;
++      const data: ReadingStatistics = await this.store.loadReadingStatistics(period, anchor, selected);
++      if (this.route !== 'statistics' || this.statisticsLoadId !== loadId) return;
++      this.statistics = data;
++      this.statisticsWeeks = statisticsWeeks(data.days);
++      this.statisticsMonths = statisticsMonths(data.days);
++      this.statisticsBookPage = 0;
++    } catch (error) {
++      if (this.route === 'statistics' && this.statisticsLoadId === loadId) {
++        this.statisticsError = '统计暂未载入：' + this.errorText(error);
++      }
++    } finally {
++      if (this.statisticsLoadId === loadId) this.statisticsLoading = false;
++    }
++  }
++
++  private async changeStatisticsPeriod(period: string): Promise<void> {
++    if (this.route !== 'statistics' || !['day', 'week', 'month', 'year'].includes(period)) return;
++    this.statisticsPeriod = period;
++    this.statisticsSelectedDate = '';
++    await this.reloadStatistics();
++  }
++
++  private async moveStatistics(step: number): Promise<void> {
++    if (this.route !== 'statistics') return;
++    try {
++      this.statisticsAnchor = step === 0 ? Date.now() : shiftStatisticsAnchor(this.statisticsPeriod, this.statisticsAnchor, step);
++      this.statisticsSelectedDate = '';
++      await this.reloadStatistics();
++    } catch (error) {
++      this.showNotice(this.errorText(error));
++    }
++  }
++
++  private async chooseStatisticsDay(date: string): Promise<void> {
++    if (this.route !== 'statistics' || this.statisticsLoading || this.statisticsError.length > 0 ||
++      !this.statistics.days.some((day: StatisticsDay): boolean => day.date === date)) return;
++    this.statisticsSelectedDate = date === this.statisticsSelectedDate ? '' : date;
++    await this.reloadStatistics();
++  }
++
++  private statisticsRangeLabel(): string {
++    return statisticsRange(this.statisticsPeriod, this.statisticsAnchor).label;
++  }
++
++  private visibleStatisticsBooks(): StatisticsBook[] {
++    return this.statistics.books.slice(this.statisticsBookPage * 20, (this.statisticsBookPage + 1) * 20);
++  }
++
++  private statisticsColor(durationMs: number): string {
++    const colors: string[] = ['#E6EBE4', '#BDD5BC', '#89B797', '#56896E', '#315D53'];
++    return colors[statisticsHeatLevel(durationMs)];
++  }
++
++  private async chooseStatisticsMonth(month: string): Promise<void> {
++    if (this.route !== 'statistics' || this.statisticsPeriod !== 'year' || this.statisticsLoading ||
++      this.statisticsError.length > 0 || !this.statisticsMonths.some((value: StatisticsMonth): boolean => value.month === month)) return;
++    const date: Date = new Date(month + '-01T12:00:00');
++    this.statisticsAnchor = date.getTime();
++    await this.changeStatisticsPeriod('month');
++  }
++
++  private statisticsMonthBarTotal(): number {
++    let largest: number = 1000;
++    for (const month of this.statisticsMonths) largest = Math.max(largest, month.durationMs);
++    return largest;
++  }
++
++  private statisticsBarTotal(): number {
++    let largest: number = 1000;
++    for (const day of this.statistics.days) largest = Math.max(largest, day.durationMs);
++    return largest;
++  }
++
++  private async openStatisticsBook(item: StatisticsBook): Promise<void> {
++    if (this.route !== 'statistics' || this.statisticsLoading || this.statisticsError.length > 0 || item.removed || item.bookId.length === 0) return;
++    const book: Book | undefined = this.books.find((value: Book): boolean => value.id === item.bookId);
++    if (book !== undefined) await this.openBook(book, '', 'statistics');
++  }
++
+   private async openSettings(): Promise<void> {
+     if (!this.canChangeHomePage()) return;
+     this.invalidateNotesNavigation();
+@@ -1165,7 +1311,8 @@
+       if (this.readerOpenId !== openId || this.route !== origin) return;
+       if (!exists) throw new Error('书籍文件已丢失，请从系统文件中重新导入。书架记录已保留。');
+       this.readerReturnRoute = returnRoute === 'bookNotes' ? 'bookNotes' :
+-        returnRoute === 'librarySearch' && origin === 'librarySearch' ? 'librarySearch' : 'shelf';
++        returnRoute === 'librarySearch' && origin === 'librarySearch' ? 'librarySearch' :
++        returnRoute === 'statistics' && origin === 'statistics' ? 'statistics' : 'shelf';
+       this.readerStartLocation = location;
+       this.resetReaderStartup();
+       this.activeSessionId = util.generateRandomUUID(false);
+@@ -1902,7 +2049,7 @@
+       this.readerStartLocation = '';
+       this.annotationsInitializing = true;
+       this.clearReaderDeadline();
+-      readerRuntime.startReading(sessionId);
++      readerRuntime.startReading(sessionId, book.id);
+       this.readerLoading = false;
+       this.statusText = '';
+       try {
+@@ -2207,7 +2354,8 @@
+       this.readerOpenId = '';
+       this.readerStartLocation = '';
+       const returnRoute: string = this.readerReturnRoute === 'bookNotes' && this.libraryNotesSessionId.length > 0 ? 'bookNotes' :
+-        this.readerReturnRoute === 'librarySearch' ? 'librarySearch' : 'shelf';
++        this.readerReturnRoute === 'librarySearch' ? 'librarySearch' :
++        this.readerReturnRoute === 'statistics' && this.homeNavigation.showStatistics ? 'statistics' : 'shelf';
+       this.readerReturnRoute = 'shelf';
+       try {
+         await this.reloadBooks();
+@@ -2216,6 +2364,7 @@
+       }
+       this.route = returnRoute;
+       if (returnRoute === 'bookNotes') await this.reloadLibraryNotes();
++      if (returnRoute === 'statistics') await this.reloadStatistics();
+     } finally {
+       this.closingReader = false;
+     }
+@@ -2718,15 +2867,20 @@
+       } else if (this.route === 'librarySearch') {
+         this.librarySearchPage();
+       } else {
+-        Column() {
+-          if (this.route === 'notes') {
+-            this.globalNotesPage();
+-          } else if (this.route === 'settings') {
+-            this.settingsPage();
+-          } else {
+-            this.shelfPage();
+-          }
+-          this.bottomDock();
++        Row() {
++          if (this.homeWide) this.navigationRail();
++          Column() {
++            if (this.route === 'notes') {
++              this.globalNotesPage();
++            } else if (this.route === 'statistics') {
++              this.statisticsPage();
++            } else if (this.route === 'settings') {
++              this.settingsPage();
++            } else {
++              this.shelfPage();
++            }
++            if (!this.homeWide) this.bottomDock();
++          }.layoutWeight(1).height('100%');
+         }.width('100%').height('100%');
+       }
+       if (this.libraryExportOpen) this.libraryNotesExportPanel();
+@@ -2769,6 +2923,7 @@
+       }
+     }
+     .width('100%').height('100%').backgroundColor(this.themeBackground())
++    .onAreaChange((_previous: Area, area: Area): void => { this.homeWide = Number(area.width) > 600; });
+   }
+ 
+   @Builder
+@@ -2820,12 +2975,22 @@
+         .backgroundColor(this.route === 'shelf' ? '#E5ECE4' : '#00000000')
+         .borderRadius(18).layoutWeight(1).height(46)
+         .onClick((): void => { this.openShelf(); });
++      if (this.homeNavigation.showStatistics) {
++        Button(this.route === 'statistics' ? '▥  统计' : '统计')
++          .fontSize(14).fontWeight(this.route === 'statistics' ? FontWeight.Medium : FontWeight.Regular)
++          .fontColor(this.route === 'statistics' ? '#315D53' : '#7B887F')
++          .backgroundColor(this.route === 'statistics' ? '#E5ECE4' : '#00000000')
++          .borderRadius(18).layoutWeight(1).height(46)
++          .onClick((): void => { void this.openStatistics(); });
++      }
++      if (this.homeNavigation.showNotes) {
+       Button(this.route === 'notes' ? '▧  笔记' : '笔记')
+         .fontSize(14).fontWeight(this.route === 'notes' ? FontWeight.Medium : FontWeight.Regular)
+         .fontColor(this.route === 'notes' ? '#315D53' : '#7B887F')
+         .backgroundColor(this.route === 'notes' ? '#E5ECE4' : '#00000000')
+         .borderRadius(18).layoutWeight(1).height(46)
+         .onClick((): void => { void this.openGlobalNotes(); });
++      }
+       Button(this.route === 'settings' ? '⚙  设置' : '设置')
+         .fontSize(14).fontWeight(this.route === 'settings' ? FontWeight.Medium : FontWeight.Regular)
+         .fontColor(this.route === 'settings' ? '#315D53' : '#7B887F')
+@@ -2833,8 +2998,200 @@
+         .borderRadius(18).layoutWeight(1).height(46)
+         .onClick((): void => { void this.openSettings(); });
+     }
+-    .width('100%').height(68).padding({ left: 26, right: 26, top: 8, bottom: 10 })
+-    .backgroundColor('#FFFEFA');
++    .width('94%').height(64).padding(8).margin({ top: 4, bottom: 10 })
++    .backgroundColor('#EEFFFEFA').borderRadius(28).shadow({ radius: 14, color: '#18000000', offsetY: 3 });
++  }
++
++  @Builder
++  private navigationRail() {
++    Column({ space: 14 }) {
++      Text('纸舟').fontSize(19).fontWeight(FontWeight.Bold).fontColor('#315D53').margin({ top: 26, bottom: 16 });
++      Button('书架').fontSize(14).fontColor('#315D53').backgroundColor(this.route === 'shelf' ? '#DDE9DD' : '#00000000')
++        .borderRadius(16).width(80).height(48).onClick((): void => { this.openShelf(); });
++      if (this.homeNavigation.showStatistics) {
++        Button('统计').fontSize(14).fontColor('#315D53').backgroundColor(this.route === 'statistics' ? '#DDE9DD' : '#00000000')
++          .borderRadius(16).width(80).height(48).onClick((): void => { void this.openStatistics(); });
++      }
++      if (this.homeNavigation.showNotes) {
++        Button('笔记').fontSize(14).fontColor('#315D53').backgroundColor(this.route === 'notes' ? '#DDE9DD' : '#00000000')
++          .borderRadius(16).width(80).height(48).onClick((): void => { void this.openGlobalNotes(); });
++      }
++      Blank();
++      Button('设置').fontSize(14).fontColor('#315D53').backgroundColor(this.route === 'settings' ? '#DDE9DD' : '#00000000')
++        .borderRadius(16).width(80).height(48).margin({ bottom: 24 }).onClick((): void => { void this.openSettings(); });
++    }.width(104).height('100%').backgroundColor('#F0F2EA');
++  }
++
++  @Builder
++  private statisticsMetric(label: string, value: string) {
++    Column({ space: 6 }) {
++      Text(label).fontSize(12).fontColor('#718077');
++      Text(value).fontSize(20).fontWeight(FontWeight.Medium).fontColor('#315D53').maxLines(2);
++    }.layoutWeight(1).alignItems(HorizontalAlign.Start);
++  }
++
++  @Builder
++  private statisticsPage() {
++    Column({ space: 12 }) {
++      Row() {
++        Column({ space: 4 }) {
++          Text('PaperBoat').fontSize(12).fontColor('#769086');
++          Text('阅读统计').fontSize(28).fontWeight(FontWeight.Bold).fontColor('#273A32');
++        }.alignItems(HorizontalAlign.Start).layoutWeight(1);
++        Button('刷新').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(15)
++          .enabled(!this.statisticsLoading).onClick((): void => { void this.reloadStatistics(); });
++      }.width('100%');
++      Row({ space: 6 }) {
++        Button(this.statisticsPeriod === 'day' ? '日 ✓' : '日').layoutWeight(1).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.changeStatisticsPeriod('day'); });
++        Button(this.statisticsPeriod === 'week' ? '周 ✓' : '周').layoutWeight(1).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.changeStatisticsPeriod('week'); });
++        Button(this.statisticsPeriod === 'month' ? '月 ✓' : '月').layoutWeight(1).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.changeStatisticsPeriod('month'); });
++        Button(this.statisticsPeriod === 'year' ? '年 ✓' : '年').layoutWeight(1).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.changeStatisticsPeriod('year'); });
++      }.width('100%');
++      Row({ space: 5 }) {
++        Button('‹').fontSize(22).width(42).height(42).fontColor('#315D53').backgroundColor('#00000000')
++          .accessibilityText('上一个统计周期').onClick((): void => { void this.moveStatistics(-1); });
++        Text(this.statisticsRangeLabel()).fontSize(14).fontColor('#40534A').layoutWeight(1).textAlign(TextAlign.Center);
++        Button('›').fontSize(22).width(42).height(42).fontColor('#315D53').backgroundColor('#00000000')
++          .accessibilityText('下一个统计周期').onClick((): void => { void this.moveStatistics(1); });
++        Button('今天').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.moveStatistics(0); });
++      }.width('100%');
++      if (this.statisticsLoading) {
++        Column({ space: 12 }) {
++          LoadingProgress().color('#315D53').width(36).height(36);
++          Text('正在汇总阅读记录…').fontSize(14).fontColor('#718077');
++        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++      } else if (this.statisticsError.length > 0) {
++        Column({ space: 14 }) {
++          Text(this.statisticsError).fontSize(14).fontColor('#946750');
++          Button('重试').fontColor('#315D53').backgroundColor('#E5ECE4').onClick((): void => { void this.reloadStatistics(); });
++        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
++      } else {
++        Scroll() {
++          Column({ space: 18 }) {
++            Column({ space: 18 }) {
++              Row({ space: 12 }) {
++                this.statisticsMetric('阅读时长', this.formatReadingTime(this.statistics.totalDurationMs / 1000));
++                this.statisticsMetric('阅读会话', this.statistics.sessionCount.toString() + ' 次');
++              }.width('100%');
++              Row({ space: 12 }) {
++                this.statisticsMetric('阅读天数', this.statistics.activeDays.toString() + ' 天');
++                this.statisticsMetric('阅读书籍', this.statistics.bookCount.toString() + ' 本');
++              }.width('100%');
++              Text('仅记录前台已打开正文的时间，后台和加载期间暂停。').fontSize(12).lineHeight(20).fontColor('#76847B');
++              if (this.statistics.unassignedDurationMs > 0) {
++                Text('含历史未关联时长 ' + this.formatReadingTime(this.statistics.unassignedDurationMs / 1000) + '，已计入总量。')
++                  .fontSize(12).lineHeight(20).fontColor('#8A7562');
++              }
++            }.width('100%').padding(18).backgroundColor('#FFFEFA').borderRadius(20).alignItems(HorizontalAlign.Start);
++            Column({ space: 10 }) {
++              Text('阅读日历').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').width('100%');
++              Text('颜色随时长加深；点击日期查看当天排行，再点取消。').fontSize(12).fontColor('#718077').width('100%');
++              Row({ space: 4 }) {
++                ForEach(['一', '二', '三', '四', '五', '六', '日'], (label: string) => {
++                  Text(label).fontSize(11).fontColor('#87928A').layoutWeight(1).textAlign(TextAlign.Center);
++                }, (label: string): string => label);
++              }.width('100%');
++              ForEach(this.statisticsWeeks, (week: StatisticsWeek) => {
++                Row({ space: 4 }) {
++                  ForEach(week.days, (day: StatisticsDay, index: number) => {
++                    if (day.date.length === 0) {
++                      Text('').layoutWeight(1).height(34);
++                    } else {
++                      Text(day.date.endsWith('-01') ? day.date.substring(5).replace('-', '/') : day.date.substring(8)).fontSize(11)
++                        .fontColor(statisticsHeatLevel(day.durationMs) > 2 ? '#FFFFFF' : '#40534A')
++                        .layoutWeight(1).height(34).textAlign(TextAlign.Center)
++                        .backgroundColor(this.statisticsColor(day.durationMs)).borderRadius(7)
++                        .border({ width: this.statisticsSelectedDate === day.date ? 2 : 0, color: '#B08756' })
++                        .accessibilityText(day.date + '，阅读' + this.formatReadingTime(day.durationMs / 1000))
++                        .onClick((): void => { void this.chooseStatisticsDay(day.date); });
++                    }
++                  }, (day: StatisticsDay, index: number): string => day.date.length > 0 ? day.date : week.key + '-' + index.toString());
++                }.width('100%');
++              }, (week: StatisticsWeek): string => week.key);
++              Row({ space: 5 }) {
++                Text('少').fontSize(11).fontColor('#87928A');
++                ForEach([0, 1, 2, 3, 4], (level: number) => {
++                  Text('').width(17).height(13).borderRadius(3).backgroundColor(this.statisticsColor(level === 0 ? 0 : level === 1 ? 1000 : level === 2 ? 900000 : level === 3 ? 1800000 : 3600000));
++                }, (level: number): string => level.toString());
++                Text('多').fontSize(11).fontColor('#87928A');
++              }.width('100%').justifyContent(FlexAlign.End);
++            }.width('100%').padding(16).backgroundColor('#FFFEFA').borderRadius(20);
++            if (this.statisticsPeriod === 'year') {
++              Column({ space: 10 }) {
++                Text('每月时长').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').width('100%');
++                ForEach(this.statisticsMonths, (month: StatisticsMonth) => {
++                  Column({ space: 5 }) {
++                    Row() {
++                      Text(month.month.substring(5) + ' 月').fontSize(12).fontColor('#718077');
++                      Blank();
++                      Text(this.formatReadingTime(month.durationMs / 1000)).fontSize(12).fontColor('#40534A');
++                    }.width('100%');
++                    Progress({ value: month.durationMs, total: this.statisticsMonthBarTotal(), type: ProgressType.Linear })
++                      .color('#56896E').backgroundColor('#E6EBE4').width('100%');
++                  }.width('100%').onClick((): void => { void this.chooseStatisticsMonth(month.month); });
++                }, (month: StatisticsMonth): string => month.month);
++              }.width('100%').padding(16).backgroundColor('#FFFEFA').borderRadius(20);
++            }
++            if (this.statisticsPeriod !== 'year') {
++              Column({ space: 10 }) {
++                Text('每日时长').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').width('100%');
++                ForEach(this.statistics.days, (day: StatisticsDay) => {
++                  Column({ space: 5 }) {
++                    Row() {
++                      Text(day.date.substring(5)).fontSize(12).fontColor('#718077');
++                      Blank();
++                      Text(this.formatReadingTime(day.durationMs / 1000)).fontSize(12).fontColor('#40534A');
++                    }.width('100%');
++                    Progress({ value: day.durationMs, total: this.statisticsBarTotal(), type: ProgressType.Linear })
++                      .color('#56896E').backgroundColor('#E6EBE4').width('100%');
++                  }.width('100%').onClick((): void => { void this.chooseStatisticsDay(day.date); });
++                }, (day: StatisticsDay): string => day.date);
++              }.width('100%').padding(16).backgroundColor('#FFFEFA').borderRadius(20);
++            }
++            Column({ space: 12 }) {
++              Row() {
++                Text(this.statistics.rankingDate.length > 0 ? this.statistics.rankingDate + ' 排行' : '本周期阅读排行')
++                  .fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32').layoutWeight(1);
++                if (this.statisticsSelectedDate.length > 0) {
++                  Button('全部').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
++                    .onClick((): void => { void this.chooseStatisticsDay(this.statisticsSelectedDate); });
++                }
++              }.width('100%');
++              if (this.statistics.books.length === 0) Text('这个日期范围还没有阅读记录。').fontSize(14).fontColor('#87928A').width('100%');
++              ForEach(this.visibleStatisticsBooks(), (book: StatisticsBook) => {
++                Column({ space: 7 }) {
++                  Row({ space: 8 }) {
++                    Column({ space: 4 }) {
++                      Text(book.removed ? book.title + ' · ' + book.bookId.substring(0, 8) : book.title).fontSize(15).fontColor('#273A32').maxLines(2).width('100%');
++                      Text(book.removed ? '书籍已移除，历史时长保留 · ' + book.bookId : book.bookId.length === 0 ? '升级前记录未保存书籍归属' : book.author.length > 0 ? book.author : '未知作者')
++                        .fontSize(12).fontColor('#87928A').width('100%');
++                    }.layoutWeight(1).alignItems(HorizontalAlign.Start);
++                    Text(this.formatReadingTime(book.durationMs / 1000)).fontSize(13).fontColor('#315D53');
++                  }.width('100%');
++                  Progress({ value: book.durationMs, total: Math.max(1, this.statistics.rankingDurationMs), type: ProgressType.Linear })
++                    .width('100%').color('#89B797').backgroundColor('#E6EBE4');
++                  Text(book.sessionCount.toString() + ' 次阅读').fontSize(11).fontColor('#87928A').width('100%');
++                }.width('100%').padding(12).backgroundColor('#F5F6F0').borderRadius(12)
++                  .onClick((): void => { void this.openStatisticsBook(book); });
++              }, (book: StatisticsBook): string => 'statistics-' + book.bookId);
++              if (this.statistics.books.length > 20) {
++                Row({ space: 12 }) {
++                  Button('上一页').layoutWeight(1).enabled(this.statisticsBookPage > 0).onClick((): void => { this.statisticsBookPage--; });
++                  Text((this.statisticsBookPage + 1).toString()).fontSize(13).fontColor('#718077');
++                  Button('下一页').layoutWeight(1).enabled((this.statisticsBookPage + 1) * 20 < this.statistics.books.length)
++                    .onClick((): void => { this.statisticsBookPage++; });
++                }.width('100%');
++              }
++            }.width('100%').padding(16).backgroundColor('#FFFEFA').borderRadius(20);
++          }.width('100%').padding({ bottom: 16 });
++        }.width('100%').layoutWeight(1);
++      }
++    }.width('100%').layoutWeight(1).padding({ left: 18, right: 18, top: 22 });
+   }
+ 
+   @Builder
+@@ -3979,12 +4336,27 @@
+       Row() {
+         Button('‹').fontSize(27).fontColor('#273A32').backgroundColor('#00000000')
+           .onClick((): void => { this.route = 'shelf'; });
+-        Text('阅读设置与统计').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#273A32').margin({ left: 10 });
++        Text('设置').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#273A32').margin({ left: 10 });
+       }.width('100%').padding({ left: 12, top: 22, bottom: 18 });
+       Scroll() {
+       Column({ space: 20 }) {
+         Column({ space: 12 }) {
+-          Text('阅读统计').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#2D4238');
++          Text('外观与导航').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#2D4238');
++          Row() {
++            Text('显示统计入口').fontSize(14).fontColor('#40534A').layoutWeight(1);
++            Toggle({ type: ToggleType.Switch, isOn: this.homeNavigation.showStatistics }).selectedColor('#315D53')
++              .enabled(!this.navigationSaving).onChange((value: boolean): void => { void this.updateHomeNavigation(value, this.homeNavigation.showNotes); });
++          }.width('100%');
++          Row() {
++            Text('显示笔记入口').fontSize(14).fontColor('#40534A').layoutWeight(1);
++            Toggle({ type: ToggleType.Switch, isOn: this.homeNavigation.showNotes }).selectedColor('#315D53')
++              .enabled(!this.navigationSaving).onChange((value: boolean): void => { void this.updateHomeNavigation(this.homeNavigation.showStatistics, value); });
++          }.width('100%');
++          if (this.homeNavigation.showStatistics) {
++            Button('打开阅读统计').fontColor('#315D53').backgroundColor('#E5ECE4').width('100%')
++              .onClick((): void => { void this.openStatistics(); });
++          }
++          Text('阅读概览').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#2D4238');
+           Row({ space: 16 }) {
+             Column({ space: 5 }) {
+               Text('今日阅读').fontSize(12).fontColor('#718077');
+--- before/entry/src/main/ets/data/ReadingStatistics.ets
++++ entry/src/main/ets/data/ReadingStatistics.ets
+@@ -0,0 +1,110 @@
++import { readingDateKey } from '../model/ReaderModels';
++import { ReadingStatistics, StatisticsRange, StatisticsDay, StatisticsWeek, StatisticsMonth } from '../model/StatisticsModels';
++
++export function isStatisticsDate(value: string): boolean {
++  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
++  const year: number = Number(value.substring(0, 4));
++  const month: number = Number(value.substring(5, 7));
++  const day: number = Number(value.substring(8, 10));
++  if (year < 1900 || year > 9998 || month < 1 || month > 12 || day < 1 || day > 31) return false;
++  const date: Date = new Date(year, month - 1, day, 12, 0, 0, 0);
++  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
++}
++
++/** 使用本地日历推进，避免夏令时切换时重复或遗漏日期。 */
++export function statisticsRange(period: string, anchor: number): StatisticsRange {
++  if (!['day', 'week', 'month', 'year'].includes(period) || !Number.isSafeInteger(anchor)) {
++    throw new Error('统计日期范围无效');
++  }
++  const selected: Date = new Date(anchor);
++  if (!Number.isFinite(selected.getTime()) || selected.getFullYear() < 1900 || selected.getFullYear() > 9998) {
++    throw new Error('统计日期范围无效');
++  }
++  selected.setHours(12, 0, 0, 0);
++  const start: Date = new Date(selected.getTime());
++  const end: Date = new Date(selected.getTime());
++  if (period === 'week') {
++    start.setDate(start.getDate() - (start.getDay() + 6) % 7);
++    end.setTime(start.getTime());
++    end.setDate(end.getDate() + 6);
++  } else if (period === 'month') {
++    start.setDate(1);
++    end.setMonth(end.getMonth() + 1, 0);
++  } else if (period === 'year') {
++    start.setMonth(0, 1);
++    end.setMonth(11, 31);
++  }
++  const dates: string[] = [];
++  const cursor: Date = new Date(start.getTime());
++  while (cursor.getTime() <= end.getTime()) {
++    dates.push(readingDateKey(cursor.getTime()));
++    cursor.setDate(cursor.getDate() + 1);
++  }
++  const startDate: string = readingDateKey(start.getTime());
++  const endDate: string = readingDateKey(end.getTime());
++  if (!isStatisticsDate(startDate) || !isStatisticsDate(endDate)) throw new Error('统计日期范围无效');
++  const label: string = period === 'day' ? startDate : period === 'month' ? startDate.substring(0, 7) :
++    period === 'year' ? startDate.substring(0, 4) + ' 年' : startDate + ' — ' + endDate;
++  return { period: period, anchor: selected.getTime(), startDate: startDate, endDate: endDate, label: label, dates: dates };
++}
++
++export function shiftStatisticsAnchor(period: string, anchor: number, step: number): number {
++  const range: StatisticsRange = statisticsRange(period, anchor);
++  const date: Date = new Date(range.anchor);
++  if (step !== -1 && step !== 1) throw new Error('统计日期步长无效');
++  if (period === 'month') {
++    date.setDate(1);
++    date.setMonth(date.getMonth() + step);
++  } else if (period === 'year') {
++    date.setMonth(0, 1);
++    date.setFullYear(date.getFullYear() + step);
++  } else {
++    date.setDate(date.getDate() + step * (period === 'week' ? 7 : 1));
++  }
++  statisticsRange(period, date.getTime());
++  return date.getTime();
++}
++
++export function emptyReadingStatistics(period: string = 'week', anchor: number = Date.now()): ReadingStatistics {
++  const range: StatisticsRange = statisticsRange(period, anchor);
++  const days: StatisticsDay[] = range.dates.map((date: string): StatisticsDay => {
++    return { date: date, durationMs: 0, sessionCount: 0 };
++  });
++  return { range: range, totalDurationMs: 0, sessionCount: 0, activeDays: 0, bookCount: 0,
++    unassignedDurationMs: 0, days: days, books: [], rankingDate: '', rankingDurationMs: 0 };
++}
++
++/** 固定分档，空白天与短时阅读仍能清楚区分。 */
++export function statisticsHeatLevel(durationMs: number): number {
++  if (!Number.isFinite(durationMs) || durationMs <= 0) return 0;
++  if (durationMs < 15 * 60 * 1000) return 1;
++  if (durationMs < 30 * 60 * 1000) return 2;
++  if (durationMs < 60 * 60 * 1000) return 3;
++  return 4;
++}
++
++export function statisticsMonths(days: StatisticsDay[]): StatisticsMonth[] {
++  const months: StatisticsMonth[] = [];
++  for (const day of days) {
++    const month: string = day.date.substring(0, 7);
++    const previous: StatisticsMonth | undefined = months.find((item: StatisticsMonth): boolean => item.month === month);
++    if (previous === undefined) months.push({ month: month, durationMs: day.durationMs });
++    else previous.durationMs += day.durationMs;
++  }
++  return months;
++}
++
++export function statisticsWeeks(days: StatisticsDay[]): StatisticsWeek[] {
++  if (days.length === 0) return [];
++  const first: Date = new Date(days[0].date + 'T12:00:00');
++  const leading: number = (first.getDay() + 6) % 7;
++  const cells: StatisticsDay[] = [];
++  for (let index: number = 0; index < leading; index++) cells.push({ date: '', durationMs: 0, sessionCount: 0 });
++  for (const day of days) cells.push(day);
++  while (cells.length % 7 !== 0) cells.push({ date: '', durationMs: 0, sessionCount: 0 });
++  const weeks: StatisticsWeek[] = [];
++  for (let index: number = 0; index < cells.length; index += 7) {
++    weeks.push({ key: index.toString(), days: cells.slice(index, index + 7) });
++  }
++  return weeks;
++}
+--- before/entry/src/main/ets/model/StatisticsModels.ets
++++ entry/src/main/ets/model/StatisticsModels.ets
+@@ -0,0 +1,47 @@
++export interface StatisticsRange {
++  period: string;
++  anchor: number;
++  startDate: string;
++  endDate: string;
++  label: string;
++  dates: string[];
++}
++
++export interface StatisticsDay {
++  date: string;
++  durationMs: number;
++  sessionCount: number;
++}
++
++export interface StatisticsBook {
++  bookId: string;
++  title: string;
++  author: string;
++  removed: boolean;
++  durationMs: number;
++  sessionCount: number;
++  lastReadAt: number;
++}
++
++export interface ReadingStatistics {
++  range: StatisticsRange;
++  totalDurationMs: number;
++  sessionCount: number;
++  activeDays: number;
++  bookCount: number;
++  unassignedDurationMs: number;
++  days: StatisticsDay[];
++  books: StatisticsBook[];
++  rankingDate: string;
++  rankingDurationMs: number;
++}
++
++export interface StatisticsMonth {
++  month: string;
++  durationMs: number;
++}
++
++export interface StatisticsWeek {
++  key: string;
++  days: StatisticsDay[];
++}
+--- before/entry/src/main/ets/model/HomeNavigationModels.ets
++++ entry/src/main/ets/model/HomeNavigationModels.ets
+@@ -0,0 +1,19 @@
++export interface HomeNavigationPreferences {
++  showStatistics: boolean;
++  showNotes: boolean;
++}
++
++export function defaultHomeNavigationPreferences(): HomeNavigationPreferences {
++  return { showStatistics: true, showNotes: true };
++}
++
++export function normalizeHomeNavigationPreferences(value: HomeNavigationPreferences): HomeNavigationPreferences {
++  return { showStatistics: value.showStatistics !== false, showNotes: value.showNotes !== false };
++}
++
++/** 通过稳定标识保持选中页，隐藏当前入口时回到始终可用的书架。 */
++export function visibleHomeRoute(route: string, preferences: HomeNavigationPreferences): string {
++  if ((route === 'statistics' && !preferences.showStatistics) ||
++    ((route === 'notes' || route === 'bookNotes') && !preferences.showNotes)) return 'shelf';
++  return route;
++}

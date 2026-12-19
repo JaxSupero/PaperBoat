@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Offline TXT and EPUB reader" },
+    { "name": "EntryAbility_desc", "value": "PaperBoat offline reader" },
+    { "name": "EntryAbility_label", "value": "PaperBoat" }
+  ]
+}

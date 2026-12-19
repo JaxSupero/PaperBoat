@@ -143,6 +143,20 @@ function normalizeTime(value: string | null | undefined, label: string, fallback
   return new Date(timestamp).toISOString();
 }
 
+/** Missing bookmark progress follows Anx's zero fallback; malformed/non-finite ratios are refused locally. */
+export function parseAnxBookmarkProgress(value: string): number {
+  const text: string = value.trim();
+  if (text.length === 0) return 0;
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+    throw new Error('Anx 书签进度无效，必须在 0 到 1 之间');
+  }
+  const progress: number = Number(text);
+  if (!Number.isFinite(progress) || progress < 0 || progress > 1) {
+    throw new Error('Anx 书签进度无效，必须在 0 到 1 之间');
+  }
+  return progress;
+}
+
 function validateNote(source: AnxNotesRootNote, fallbackUpdateTime: string): AnxNotesNote {
   if (source === null || typeof source !== 'object' || Array.isArray(source)) {
     throw new Error('Anx 笔记列表中的每条笔记必须是对象');
@@ -156,12 +170,13 @@ function validateNote(source: AnxNotesRootNote, fallbackUpdateTime: string): Anx
   if (cfi.length < 10 || cfi.length > MAX_CFI_LENGTH || !cfi.startsWith('epubcfi(') || !cfi.endsWith(')')) {
     throw new Error('Anx 笔记位置无效');
   }
-  if (content.length === 0) throw new Error('Anx 笔记选中文本不能为空');
+  if (content.length === 0 && type !== 'bookmark') throw new Error('Anx 笔记选中文本不能为空');
   if (content.length > MAX_TEXT_LENGTH) throw new Error('Anx 笔记选中文本过长');
   if (readerNote.length > MAX_NOTE_LENGTH) throw new Error('Anx 笔记想法过长');
-  if (!ANNOTATION_KINDS.includes(type)) throw new Error('Anx 笔记样式无效');
-  // v1 can carry arbitrary colors; this implementation supports the original five-color palette only.
-  if (!ANNOTATION_COLORS.includes('#' + color)) throw new Error('Anx 笔记颜色无效，仅支持原版五色');
+  if (type !== 'bookmark' && !ANNOTATION_KINDS.includes(type)) throw new Error('Anx 笔记样式无效');
+  // Anx bookmarks store a progress ratio in color; local imports require a finite 0..1 value.
+  if (type === 'bookmark') parseAnxBookmarkProgress(color);
+  else if (!ANNOTATION_COLORS.includes('#' + color)) throw new Error('Anx 笔记颜色无效，仅支持原版五色');
   return {
     cfi: cfi,
     chapter: stringValue(source.chapter, '章节').substring(0, 512),

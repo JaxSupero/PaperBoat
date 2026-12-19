@@ -1,0 +1,20 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Annotation/selection commands wait for opened
++ actual - expected
+
++ 'accepted'
+- 'not-open'
+
+    at file:///F:/DSH/%E9%B8%BF%E8%92%99%E9%98%85%E8%AF%BB%E5%B7%A5%E4%BD%9C%E5%8C%BA/anx-harmony-reader/tests/engine-commands.mjs:200:44 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'accepted',
+  expected: 'not-open',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.21.0

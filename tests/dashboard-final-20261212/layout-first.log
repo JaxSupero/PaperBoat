@@ -1,0 +1,18 @@
+﻿✔ registers all thirteen fixed baseline tiles and the exact nine-tile default order (2.5773ms)
+✔ normalization drops unknown and duplicate identifiers while retaining the first occurrence order (0.2242ms)
+✔ empty or all-unknown layouts recover defaults as independent snapshots (0.2558ms)
+✔ normalized layouts remain independent of caller and previously returned working arrays (0.1675ms)
+✔ adding appends a registered missing tile once and never mutates the supplied working layout (0.2493ms)
+✔ removing preserves order and refuses to remove the final remaining tile (0.222ms)
+✔ moving swaps one adjacent tile in either direction without changing caller arrays (0.2112ms)
+✔ moving never wraps across edges and ignores unknown identifiers or invalid step values (0.2438ms)
+✔ editing operations normalize dirty layouts before applying changes and protect internal defaults (0.276ms)
+✔ every registered tile has a nonempty Chinese label and unknown identifiers have a readable fallback (0.4891ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 525.4294

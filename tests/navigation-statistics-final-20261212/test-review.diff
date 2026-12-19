@@ -1,0 +1,854 @@
+--- before/tests/native-page.test.cjs
++++ tests/native-page.test.cjs
+@@ -36,6 +36,14 @@
+ const modelPath = path.join(sourceRoot, 'model/ReaderModels.ets');
+ const modelModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(modelPath, 'utf8'), modelPath))(modelModule, modelModule.exports);
++const navigationPath = path.join(sourceRoot, 'model/HomeNavigationModels.ets');
++const navigationModule = { exports: {} };
++new Function('module', 'exports', transpile(fs.readFileSync(navigationPath, 'utf8'), navigationPath))(navigationModule, navigationModule.exports);
++const statisticsPath = path.join(sourceRoot, 'data/ReadingStatistics.ets');
++const statisticsModule = { exports: {} };
++new Function('require', 'module', 'exports', transpile(fs.readFileSync(statisticsPath, 'utf8'), statisticsPath))(name => {
++  assert.equal(name, '../model/ReaderModels'); return modelModule.exports;
++}, statisticsModule, statisticsModule.exports);
+ const assetsPath = path.join(sourceRoot, 'data/ReaderWebAssets.ets');
+ const assetsModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(assetsPath, 'utf8'), assetsPath))(assetsModule, assetsModule.exports);
+@@ -158,6 +166,17 @@
+   let now = 0;
+   const store = {
+     async loadSettings() { return clone(modelModule.exports.defaultReaderSettings()); },
++    async loadHomeNavigationPreferences() { return clone(hooks.homeNavigation ?? navigationModule.exports.defaultHomeNavigationPreferences()); },
++    async saveHomeNavigationPreferences(value) {
++      calls.push(['saveHomeNavigationPreferences', clone(value)]);
++      if (hooks.saveHomeNavigationPreferences) await hooks.saveHomeNavigationPreferences(value);
++      hooks.homeNavigation = clone(value);
++    },
++    async loadReadingStatistics(period, anchor, selected) {
++      calls.push(['loadReadingStatistics', period, anchor, selected]);
++      if (hooks.loadReadingStatistics) return clone(await hooks.loadReadingStatistics(period, anchor, selected));
++      return clone(statisticsModule.exports.emptyReadingStatistics(period, anchor));
++    },
+     async loadReadingStats() {
+       calls.push(['loadReadingStats']);
+       if (hooks.loadReadingStats) return hooks.loadReadingStats();
+@@ -367,7 +386,7 @@
+     store,
+     async init(context) { calls.push(['init', context]); },
+     remember(...args) { calls.push(['remember', ...args]); },
+-    startReading(sessionId) { calls.push(['startReading', sessionId]); },
++    startReading(sessionId, bookId) { calls.push(['startReading', sessionId, bookId]); },
+     stopReading() { calls.push(['stopReading']); },
+     async flush() { calls.push(['flush']); if (hooks.flush) await hooks.flush(); }
+   };
+@@ -427,6 +446,8 @@
+         if (hooks.pasteboardSet) await hooks.pasteboardSet(data); } }; }
+     } },
+     '../model/ReaderModels': modelModule.exports,
++    '../model/HomeNavigationModels': navigationModule.exports,
++    '../data/ReadingStatistics': statisticsModule.exports,
+     '../model/AnnotationModels': annotationModule.exports,
+     '../model/AnnotationPreferences': annotationPreferencesModule.exports,
+     '../data/AnnotationDefaults': annotationDefaultsModule.exports,
+@@ -461,7 +482,7 @@
+     () => ({})
+   );
+   const page = new module.exports.Index();
+-  page.getUIContext = () => ({ getPromptAction: () => kits['@kit.ArkUI'].promptAction });
++  page.getUIContext = () => ({ getPromptAction: () => kits['@kit.ArkUI'].promptAction, getHostContext: () => ({}) });
+   for (const name of ['handleReaderEvent', 'acceptTocBatch', 'visibleToc', 'requestSnapshot', 'toggleBookmark', 'closeReader']) {
+     assert.equal(typeof page[name], 'function', 'execute actual page method ' + name);
+   }
+@@ -2193,7 +2214,7 @@
+   assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0);
+   await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
+   const sessionId = h.page.activeSessionId;
+-  assert.deepEqual(h.calls.filter(call => call[0] === 'startReading'), [['startReading', sessionId]]);
++  assert.deepEqual(h.calls.filter(call => call[0] === 'startReading'), [['startReading', sessionId, book.id]]);
+   const late = eventFor(h.page, 'opened');
+   h.calls.length = 0;
+   const closing = h.page.closeReader();
+@@ -3025,3 +3046,168 @@
+   assert.deepEqual(h.page.bookmarks, previous); assert.equal(h.page.activeBook.id, 'later-mixed-book');
+   assert.equal(h.page.noticeText, ''); assert.equal(h.page.notesImporting, false);
+ });
++
++function statisticsPageData(period, anchor, selectedDate = '', durationMs = 120000) {
++  const result = statisticsModule.exports.emptyReadingStatistics(period, anchor);
++  result.days[0].durationMs = durationMs;
++  result.totalDurationMs = durationMs;
++  result.sessionCount = 1;
++  result.activeDays = 1;
++  result.bookCount = 1;
++  result.rankingDate = selectedDate;
++  result.rankingDurationMs = durationMs;
++  result.books = [{ bookId: 'statistics-book', title: '统计中的书', author: '作者', removed: false,
++    durationMs, sessionCount: 1, lastReadAt: anchor }];
++  return result;
++}
++
++test('statistics opens after durable flush and keeps real range data separate from settings overview', async () => {
++  const h = createHarness(); h.page.isLoading = false;
++  const gate = deferred(); h.hooks.flush = () => gate.promise;
++  h.page.statisticsAnchor = new Date(2026, 11, 12, 12).getTime();
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
++  const pending = h.page.openStatistics();
++  assert.equal(h.page.route, 'statistics'); assert.equal(h.page.statisticsLoading, true);
++  assert.equal(h.calls.some(call => call[0] === 'loadReadingStatistics'), false);
++  gate.resolve(); await pending;
++  assert.equal(h.page.statistics.range.startDate, '2026-12-07');
++  assert.equal(h.page.statistics.range.endDate, '2026-12-13');
++  assert.equal(h.page.statistics.totalDurationMs, 120000);
++  assert.equal(h.page.statisticsWeeks.length, 1); assert.equal(h.page.statisticsLoading, false);
++  assert.equal(h.page.readingStats.totalSeconds, 0, 'independent statistics view does not mutate the settings overview');
++});
++
++test('overlapping statistics date loads accept only the latest response and ignore stale failures', async () => {
++  for (const rejectOld of [false, true]) {
++    const h = createHarness(); h.page.isLoading = false;
++    const oldGate = deferred(); const newGate = deferred();
++    h.page.statisticsAnchor = new Date(2026, 11, 12, 12).getTime();
++    h.hooks.loadReadingStatistics = async (period, anchor, selected) => {
++      await (period === 'week' ? oldGate.promise : newGate.promise);
++      return statisticsPageData(period, anchor, selected, period === 'week' ? 1000 : 2000);
++    };
++    const old = h.page.openStatistics(); await turn();
++    const latest = h.page.changeStatisticsPeriod('month'); await turn();
++    newGate.resolve(); await latest;
++    assert.equal(h.page.statistics.range.period, 'month');
++    if (rejectOld) oldGate.reject(new Error('obsolete')); else oldGate.resolve();
++    await old;
++    assert.equal(h.page.statistics.totalDurationMs, 2000);
++    assert.equal(h.page.statisticsError, ''); assert.equal(h.page.statisticsLoading, false);
++  }
++});
++
++test('leaving or disappearing invalidates pending statistics reads without changing the next route', async () => {
++  for (const disappear of [false, true]) {
++    const h = createHarness(); h.page.isLoading = false;
++    const gate = deferred(); h.hooks.loadReadingStatistics = () => gate.promise;
++    const before = clone(h.page.statistics);
++    const pending = h.page.openStatistics(); await turn();
++    if (disappear) h.page.aboutToDisappear(); else h.page.openShelf();
++    gate.resolve(statisticsPageData('week', Date.now())); await pending;
++    assert.deepEqual(h.page.statistics, before);
++    assert.equal(h.page.statisticsError, '');
++    if (!disappear) assert.equal(h.page.route, 'shelf');
++  }
++});
++
++test('statistics error state retains confirmed data and retry reloads the requested month', async () => {
++  const h = createHarness(); h.page.isLoading = false;
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
++  await h.page.openStatistics(); const confirmed = clone(h.page.statistics);
++  h.hooks.loadReadingStatistics = () => { throw new Error('database offline'); };
++  await h.page.changeStatisticsPeriod('month');
++  assert.match(h.page.statisticsError, /database offline/); assert.deepEqual(h.page.statistics, confirmed);
++  assert.equal(h.page.statisticsLoading, false);
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected, 3000);
++  await h.page.reloadStatistics();
++  assert.equal(h.page.statistics.range.period, 'month'); assert.equal(h.page.statisticsError, '');
++});
++
++test('statistics day selection changes ranking scope while period remains; move and mode clear selection', async () => {
++  const h = createHarness(); h.page.isLoading = false;
++  h.page.statisticsAnchor = new Date(2026, 0, 31, 12).getTime();
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
++  await h.page.openStatistics(); const date = h.page.statistics.days[0].date;
++  await h.page.chooseStatisticsDay(date);
++  assert.equal(h.page.statisticsSelectedDate, date); assert.equal(h.page.statistics.rankingDate, date);
++  assert.equal(h.page.statistics.range.period, 'week'); assert.equal(h.page.statistics.days.length, 7);
++  const count = h.calls.filter(call => call[0] === 'loadReadingStatistics').length;
++  await h.page.chooseStatisticsDay('1999-01-01');
++  assert.equal(h.calls.filter(call => call[0] === 'loadReadingStatistics').length, count);
++  await h.page.chooseStatisticsDay(date); assert.equal(h.page.statisticsSelectedDate, '');
++  await h.page.changeStatisticsPeriod('month'); await h.page.moveStatistics(1);
++  assert.equal(h.page.statistics.range.startDate, '2026-02-01'); assert.equal(h.page.statistics.range.endDate, '2026-02-28');
++  assert.equal(h.page.statisticsSelectedDate, '');
++});
++
++test('navigation settings use durable confirmed choices, hide active pages and preserve stable route identifiers', async () => {
++  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true;
++  h.page.route = 'statistics'; const gate = deferred();
++  h.hooks.saveHomeNavigationPreferences = () => gate.promise;
++  const pending = h.page.updateHomeNavigation(false, true);
++  assert.equal(h.page.homeNavigation.showStatistics, true); assert.equal(h.page.navigationSaving, true);
++  h.page.openShelf(); assert.equal(h.page.route, 'statistics', 'navigation cannot race the preference commit');
++  gate.resolve(); await pending;
++  assert.deepEqual(h.page.homeNavigation, { showStatistics: false, showNotes: true });
++  assert.equal(h.page.route, 'shelf');
++  await h.page.openStatistics(); assert.equal(h.page.route, 'shelf', 'hidden destination cannot be opened by an old callback');
++  h.hooks.saveHomeNavigationPreferences = async () => { throw new Error('disk full'); };
++  await h.page.updateHomeNavigation(true, false);
++  assert.deepEqual(h.page.homeNavigation, { showStatistics: false, showNotes: true });
++  assert.match(h.page.noticeText, /导航偏好未保存.*disk full/); assert.equal(h.page.navigationSaving, false);
++  assert.equal(navigationModule.exports.visibleHomeRoute('notes', { showStatistics: false, showNotes: true }), 'notes');
++  assert.equal(navigationModule.exports.visibleHomeRoute('bookNotes', { showStatistics: true, showNotes: false }), 'shelf');
++  assert.equal(navigationModule.exports.visibleHomeRoute('settings', { showStatistics: false, showNotes: false }), 'settings');
++});
++
++test('statistics ranking opens only current available books and returns to statistics after snapshot persistence', async () => {
++  const h = createHarness(); h.page.isLoading = false;
++  const book = bookFixture('statistics-book'); h.hooks.books = [book]; h.page.books = [book];
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
++  await h.page.openStatistics();
++  await h.page.openStatisticsBook({ ...h.page.statistics.books[0], removed: true }); assert.equal(h.page.route, 'statistics');
++  await h.page.openStatisticsBook({ ...h.page.statistics.books[0], bookId: '' }); assert.equal(h.page.route, 'statistics');
++  await h.page.openStatisticsBook(h.page.statistics.books[0]); assert.equal(h.page.route, 'reader');
++  assert.equal(h.page.readerReturnRoute, 'statistics'); h.hooks.ready = true;
++  await h.page.probeReaderStartup(h.page.activeSessionId); await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
++  const closing = h.page.closeReader(); await turn();
++  const snapshot = h.commands.find(command => command.type === 'snapshot');
++  await h.page.handleReaderEvent(eventFor(h.page, 'snapshot', { requestId: snapshot.requestId })); await closing;
++  assert.equal(h.page.route, 'statistics'); assert.equal(h.page.statisticsError, '');
++  assert.ok(h.calls.filter(call => call[0] === 'loadReadingStatistics').length >= 2);
++});
++
++test('annual statistics zero-fill twelve month totals and selecting a month drills down without stale day filters', async () => {
++  const h = createHarness(); h.page.isLoading = false;
++  h.page.statisticsAnchor = new Date(2024, 1, 29, 12).getTime();
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => {
++    const value = statisticsPageData(period, anchor, selected, 0);
++    for (const day of value.days) {
++      if (day.date === '2024-02-28') day.durationMs = 250;
++      if (day.date === '2024-02-29') day.durationMs = 750;
++      if (day.date === '2024-12-31') day.durationMs = 2000;
++    }
++    return value;
++  };
++  await h.page.openStatistics(); await h.page.changeStatisticsPeriod('year');
++  assert.equal(h.page.statisticsMonths.length, 12);
++  assert.equal(h.page.statisticsMonths[0].durationMs, 0);
++  assert.deepEqual(h.page.statisticsMonths[1], { month: '2024-02', durationMs: 1000 });
++  assert.deepEqual(h.page.statisticsMonths[11], { month: '2024-12', durationMs: 2000 });
++  await h.page.chooseStatisticsMonth('2025-01'); assert.equal(h.page.statisticsPeriod, 'year');
++  await h.page.chooseStatisticsMonth('2024-02');
++  assert.equal(h.page.statisticsPeriod, 'month'); assert.equal(h.page.statistics.days.length, 29);
++  assert.equal(h.page.statistics.range.startDate, '2024-02-01'); assert.equal(h.page.statisticsSelectedDate, '');
++});
++
++test('late successful navigation preference write persists but does not navigate a released page', async () => {
++  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; h.page.route = 'statistics';
++  const gate = deferred(); h.hooks.saveHomeNavigationPreferences = () => gate.promise;
++  const pending = h.page.updateHomeNavigation(false, false); h.page.aboutToDisappear(); gate.resolve(); await pending;
++  assert.deepEqual(h.hooks.homeNavigation, { showStatistics: false, showNotes: false });
++  assert.equal(h.page.route, 'statistics'); assert.deepEqual(h.page.homeNavigation, { showStatistics: true, showNotes: true });
++  assert.equal(h.page.navigationSaving, false); assert.equal(h.page.noticeText, '');
++});
++
++
+--- before/tests/text-import.test.cjs
++++ tests/text-import.test.cjs
+@@ -441,7 +441,7 @@
+   assert.deepEqual(await store.loadSettings(), reading); assert.deepEqual(await store.loadShelfSettings(), shelf);
+   assert.deepEqual(await store.getBook(book.id), original);
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 6); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7); }
+   finally { raw.close(); }
+ });
+ 
+@@ -652,7 +652,7 @@
+   store = new ReaderStore(); await store.init({ filesDir });
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 6);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 7);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM reading_annotations').get().n, 0);
+   } finally { check.close(); }
+@@ -686,7 +686,7 @@
+   await store.setBookShelfGroup(book.id, group.id);
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 6);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 7);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { check.close(); }
+   assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
+@@ -832,7 +832,7 @@
+   assert.deepEqual(await store.getBookmarks(book.id), before.bookmarks); assert.deepEqual(await store.getAnnotations(book.id), before.annotations);
+   assert.deepEqual(fs.readFileSync(book.path), originalBytes, 'changing defaults never modifies the book file');
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 6); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7); }
+   finally { raw.close(); }
+ });
+ 
+@@ -984,7 +984,7 @@
+   assert.equal(loaded.annotations.length, 1); assert.equal(loaded.annotations[0].id, annotation.id);
+   assert.ok(trace.findIndex(item => item.type === 'executeSql' && item.sql.includes('INSERT INTO reading_annotations')) < trace.findIndex(item => item.type === 'querySql' && item.sql.includes('UNION ALL')));
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 6); }
++  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 7); }
+   finally { check.close(); }
+ });
+ 
+@@ -1124,7 +1124,7 @@
+     const first = await h.store.searchLibrary('QueueToken'); first.noteGroups[0].book.title = 'caller mutation'; first.noteGroups[0].notes[0].text = 'caller mutation';
+     const second = await h.store.searchLibrary('QueueToken');
+     assert.equal(second.noteGroups[0].book.title, book.title); assert.equal(second.noteGroups[0].notes[0].text, annotation.text);
+-    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 6);
++    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
+     assert.deepEqual(fs.readFileSync(book.path), fileBytes); assert.ok(h.trace.every(item => item.type === 'querySql'));
+   } finally { raw.close(); }
+ });
+@@ -1215,7 +1215,7 @@
+   assert.equal((await store.getBook(f.book.id)).fileMd5, f.book.fileMd5);
+   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
+   try {
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 6);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
+     assert.equal(raw.prepare('SELECT duration_ms FROM reading_activity').get().duration_ms, 1234);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+@@ -1224,7 +1224,7 @@
+ test('failed v5 version update rolls back the new column and can retry without losing the v4 book', async () => {
+   const f = await v4IdentityFixture('identity-migration-rollback');
+   const store = new ReaderStore();
+-  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 6) throw new Error('injected migration failure'); } }), /injected migration failure/);
++  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 7) throw new Error('injected migration failure'); } }), /injected migration failure/);
+   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
+   try {
+     assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4);
+@@ -1428,7 +1428,7 @@
+     assert.equal(row.note, '');
+     assert.equal(row.created_at, expected.createdAt);
+     assert.equal(row.updated_at, expected.createdAt);
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 6);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+   await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir: fixture.filesDir });
+@@ -1439,7 +1439,7 @@
+   const fixture = await v5BookmarkMigrationFixture('bookmark-v5-failure');
+   const store = new ReaderStore();
+   await assert.rejects(store.init({ filesDir: fixture.filesDir, beforeVersion: value => {
+-    if (value === 6) throw new Error('injected v6 bookmark migration failure');
++    if (value === 7) throw new Error('injected v6 bookmark migration failure');
+   } }), /injected v6 bookmark migration failure/);
+   const raw = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+   try {
+@@ -1454,7 +1454,7 @@
+   const retried = await store.getBookmarks(fixture.bookId);
+   assert.deepEqual(retried, [{ ...fixture.legacyBookmark, note: '', updatedAt: fixture.legacyBookmark.createdAt }]);
+   const verify = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+-  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 6); }
++  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 7); }
+   finally { verify.close(); }
+ });
+ 
+--- before/tests/reading-stats.test.cjs
++++ tests/reading-stats.test.cjs
+@@ -43,7 +43,7 @@
+ function harness(now = localTime(2026, 12, 10)) {
+   const filesDir = privatePath(path.join(temporary, 'case-' + (++sequence)));
+   fs.mkdirSync(filesDir);
+-  const state = { now, hooks: {}, timers: new Map(), nextTimer: 0, databases: [] };
++  const state = { now, hooks: {}, timers: new Map(), nextTimer: 0, databases: [], trace: [] };
+   class ClockDate extends Date {
+     constructor(...args) { super(...(args.length ? args : [state.now])); }
+     static now() { return state.now; }
+@@ -66,13 +66,23 @@
+           state.databases.push(db);
+           return {
+             get version() { return Number(db.prepare('PRAGMA user_version').get().user_version); },
+-            set version(value) { db.exec('PRAGMA user_version = ' + Number(value)); },
++            set version(value) {
++              state.trace.push({ type: 'version', value });
++              if (state.hooks.beforeVersion) state.hooks.beforeVersion(value, db);
++              db.exec('PRAGMA user_version = ' + Number(value));
++              if (state.hooks.afterVersion) state.hooks.afterVersion(value, db);
++            },
+             async executeSql(sql, args = []) {
++              state.trace.push({ type: 'executeSql', sql, args: args.slice() });
+               if (state.hooks.beforeSql) await state.hooks.beforeSql(sql, args, db);
+               db.prepare(sql).run(...args);
+               if (state.hooks.afterSql) await state.hooks.afterSql(sql, args, db);
+             },
+-            async querySql(sql, args = []) { return resultSet(db.prepare(sql), args); },
++            async querySql(sql, args = []) {
++              state.trace.push({ type: 'querySql', sql, args: args.slice() });
++              if (state.hooks.beforeQuery) await state.hooks.beforeQuery(sql, args, db);
++              return resultSet(db.prepare(sql), args);
++            },
+             beginTransaction() { db.exec('BEGIN'); },
+             commit() { db.exec('COMMIT'); },
+             rollBack() { db.exec('ROLLBACK'); },
+@@ -87,7 +97,11 @@
+           return {
+             async get(key, fallback) { return values[key] ?? fallback; },
+             async put(key, value) { values[key] = value; },
+-            async flush() { fs.writeFileSync(filename, JSON.stringify(values)); }
++            async flush() {
++              if (state.hooks.beforePreferenceFlush) await state.hooks.beforePreferenceFlush();
++              fs.writeFileSync(filename, JSON.stringify(values));
++              if (state.hooks.afterPreferenceFlush) await state.hooks.afterPreferenceFlush();
++            }
+           };
+         }
+       }
+@@ -125,8 +139,9 @@
+   const { ReaderRuntime, readerRuntime } = loadArkts(path.join(root, 'data/ReaderRuntime.ets'));
+   const { default: EntryAbility } = loadArkts(path.join(root, 'entryability/EntryAbility.ets'));
+   const { readingDateKey } = loadArkts(path.join(root, 'model/ReaderModels.ets'));
++  const statistics = loadArkts(path.join(root, 'data/ReadingStatistics.ets'));
+   return {
+-    state, filesDir, ReaderStore, ReaderRuntime, readerRuntime, EntryAbility, readingDateKey,
++    state, filesDir, ReaderStore, ReaderRuntime, readerRuntime, EntryAbility, readingDateKey, statistics,
+     async open() {
+       this.runtime = new ReaderRuntime();
+       await this.runtime.init({ filesDir });
+@@ -177,7 +192,7 @@
+   const reading = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
+   fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ reading: JSON.stringify(reading) }));
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 6);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 7);
+   assert.equal((await h.store.listBooks())[0].title, '旧书');
+   assert.equal((await h.store.getBookmarks('old-book'))[0].excerpt, '原文');
+   await h.store.saveProgress('old-book', 'new-cfi', 0.7, '第三章');
+@@ -508,6 +523,442 @@
+   h.close();
+ });
+ 
++function seedV6(h) {
++  const db = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++  seedBook(db);
++  db.exec(`ALTER TABLE books ADD COLUMN file_md5 TEXT NOT NULL DEFAULT '';
++    UPDATE books SET file_md5 = '0123456789abcdef0123456789abcdef';
++    ALTER TABLE bookmarks ADD COLUMN note TEXT NOT NULL DEFAULT '';
++    ALTER TABLE bookmarks ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
++    UPDATE bookmarks SET note = '保留书签想法', updated_at = 987;
++    CREATE TABLE chapters (book_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, id TEXT NOT NULL,
++      title TEXT NOT NULL, href TEXT NOT NULL, path TEXT NOT NULL DEFAULT '', char_count INTEGER NOT NULL DEFAULT 0,
++      PRIMARY KEY(book_id, chapter_index), FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE);
++    INSERT INTO chapters VALUES ('old-book',0,'old-chapter','保留章节','chapter.xhtml','',123);
++    CREATE TABLE shelf_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, created_at INTEGER NOT NULL);
++    INSERT INTO shelf_groups VALUES ('old-group','保留分组',100);
++    CREATE TABLE shelf_book_groups (book_id TEXT PRIMARY KEY, group_id TEXT NOT NULL,
++      FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE,
++      FOREIGN KEY(group_id) REFERENCES shelf_groups(id) ON DELETE CASCADE);
++    INSERT INTO shelf_book_groups VALUES ('old-book','old-group');
++    CREATE TABLE reading_annotations (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, location TEXT NOT NULL,
++      text TEXT NOT NULL, chapter TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, color TEXT NOT NULL,
++      note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
++      progress REAL NOT NULL, FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE);
++    INSERT INTO reading_annotations VALUES ('old-note','old-book','epubcfi(/6/2!/4/2/1:1)',
++      '保留原文','保留章节','highlight','#66ccff','保留批注想法',100,456,0.4);
++    CREATE TABLE reading_activity (batch_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, local_date TEXT NOT NULL,
++      duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0), last_read_at INTEGER NOT NULL);
++    PRAGMA user_version = 6;`);
++  db.prepare('INSERT INTO reading_activity VALUES (?,?,?,?,?)')
++    .run('old-batch-a', 'old-session', '2026-12-09', 1250, localTime(2026, 12, 9));
++  db.prepare('INSERT INTO reading_activity VALUES (?,?,?,?,?)')
++    .run('old-batch-b', 'old-session', '2026-12-10', 750, localTime(2026, 12, 10));
++  const before = Object.fromEntries(['books', 'bookmarks', 'chapters', 'shelf_groups', 'shelf_book_groups', 'reading_annotations', 'reading_activity']
++    .map(table => [table, db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()]));
++  db.close();
++  const preferences = { reading: JSON.stringify({ fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' }),
++    bottomNavigatorShowStatistics: false, bottomNavigatorShowNote: false, preserveUnrelated: 'untouched' };
++  fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify(preferences));
++  return { before, preferences };
++}
++
++function insertBook(h, id, title = id, author = '作者') {
++  h.sql('INSERT INTO books (id,title,author,format,path,size,created_at) VALUES (?,?,?,?,?,?,?)',
++    [id, title, author, 'epub', h.filesDir + '/books/' + id + '/original.epub', 128, 100]);
++}
++
++function plainRows(h, sql, args = []) {
++  return h.sql(sql, args).map(row => ({ ...row }));
++}
++
++test('calendar helpers validate real dates, zero-fill leap years and use Monday week boundaries', () => {
++  const h = harness();
++  const { isStatisticsDate, statisticsRange, shiftStatisticsAnchor, statisticsHeatLevel, statisticsWeeks } = h.statistics;
++  for (const date of ['1900-01-01', '2000-02-29', '2024-02-29', '9998-12-31']) assert.equal(isStatisticsDate(date), true, date);
++  for (const date of ['', '2026-2-01', '2026-02-30', '1900-02-29', '2023-02-29', '2026-04-31',
++    '2026-00-10', '2026-13-10', '2026-12-00', '1899-12-31', '9999-01-01', '2026-12-10Z', null, 20261210]) {
++    assert.equal(isStatisticsDate(date), false, String(date));
++  }
++  const day = statisticsRange('day', localTime(2024, 2, 29, 23, 59));
++  assert.deepEqual(day.dates, ['2024-02-29']);
++  assert.equal(day.startDate, day.endDate);
++  assert.equal(new Date(day.anchor).getHours(), 12);
++  const week = statisticsRange('week', localTime(2027, 1, 1));
++  assert.equal(week.startDate, '2026-12-28');
++  assert.equal(week.endDate, '2027-01-03');
++  assert.equal(week.dates.length, 7);
++  assert.equal(statisticsRange('month', localTime(2024, 2, 29)).dates.length, 29);
++  assert.equal(statisticsRange('year', localTime(2024, 6, 1)).dates.length, 366);
++  assert.equal(statisticsRange('year', localTime(2026, 6, 1)).dates.length, 365);
++  assert.equal(h.readingDateKey(shiftStatisticsAnchor('month', localTime(2026, 1, 31), 1)), '2026-02-01');
++  assert.equal(h.readingDateKey(shiftStatisticsAnchor('month', localTime(2024, 3, 31), -1)), '2024-02-01');
++  assert.equal(h.readingDateKey(shiftStatisticsAnchor('year', localTime(2024, 2, 29), 1)), '2025-01-01');
++  assert.equal(statisticsRange('week', shiftStatisticsAnchor('week', week.anchor, 1)).startDate, '2027-01-04');
++  for (const [period, anchor] of [['invalid', Date.now()], ['day', NaN], ['week', 0.5], ['month', Infinity], ['year', localTime(1899, 12, 31)]]) {
++    assert.throws(() => statisticsRange(period, anchor), /无效/);
++  }
++  assert.throws(() => shiftStatisticsAnchor('day', day.anchor, 0), /无效/);
++  assert.throws(() => shiftStatisticsAnchor('year', localTime(9998, 1, 1), 1), /无效/);
++  for (const [duration, level] of [[-1, 0], [NaN, 0], [Infinity, 0], [0, 0], [1, 1], [899999, 1],
++    [900000, 2], [1799999, 2], [1800000, 3], [3599999, 3], [3600000, 4]]) assert.equal(statisticsHeatLevel(duration), level);
++  const days = statisticsRange('month', localTime(2024, 2, 1)).dates.map(date => ({ date, durationMs: 0, sessionCount: 0 }));
++  const weeks = statisticsWeeks(days);
++  assert.equal(weeks.length, 5);
++  assert.ok(weeks.every(value => value.days.length === 7));
++  assert.deepEqual(weeks.flatMap(value => value.days).filter(value => value.date).map(value => value.date), days.map(value => value.date));
++  assert.equal(weeks[0].days[3].date, '2024-02-01');
++  assert.deepEqual(statisticsWeeks([]), []);
++  h.close();
++});
++
++test('calendar stepping across spring and autumn DST preserves one entry per local day', () => {
++  const previous = process.env.TZ;
++  process.env.TZ = 'America/New_York';
++  try {
++    const h = harness(localTime(2026, 3, 8));
++    const spring = h.statistics.statisticsRange('week', localTime(2026, 3, 8));
++    assert.deepEqual(spring.dates, ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08']);
++    const beforeSpring = localTime(2026, 3, 7);
++    const afterSpring = h.statistics.shiftStatisticsAnchor('day', beforeSpring, 1);
++    assert.equal(afterSpring - beforeSpring, 23 * 3600000);
++    assert.equal(h.readingDateKey(afterSpring), '2026-03-08');
++    const beforeAutumn = localTime(2026, 10, 31);
++    const afterAutumn = h.statistics.shiftStatisticsAnchor('day', beforeAutumn, 1);
++    assert.equal(afterAutumn - beforeAutumn, 25 * 3600000);
++    assert.equal(h.readingDateKey(afterAutumn), '2026-11-01');
++    const autumn = h.statistics.statisticsRange('week', localTime(2026, 11, 1));
++    assert.equal(autumn.dates.length, 7);
++    assert.equal(new Set(autumn.dates).size, 7);
++    h.close();
++  } finally {
++    if (previous === undefined) delete process.env.TZ;
++    else process.env.TZ = previous;
++  }
++});
++
++test('v6 to v7 keeps every old relation and preference and explicitly leaves legacy reading unassigned', async () => {
++  const h = harness();
++  const { before, preferences } = seedV6(h);
++  await h.open();
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 7);
++  for (const [table, rows] of Object.entries(before)) {
++    const expected = table === 'reading_activity' ? rows.map(row => Object.assign(Object.create(null), row, { book_id: '' })) : rows;
++    assert.deepEqual(h.sql('SELECT * FROM ' + table + ' ORDER BY rowid'), expected, table);
++  }
++  assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  assert.deepEqual(h.sql('PRAGMA foreign_key_list(reading_activity)'), [], 'reading history has no cascading book foreign key');
++  assert.ok(h.sql('PRAGMA index_list(reading_activity)').some(row => row.name === 'reading_activity_book_date'));
++  const stats = await h.store.loadReadingStatistics('week', h.state.now);
++  assert.equal(stats.totalDurationMs, 2000);
++  assert.equal(stats.sessionCount, 1);
++  assert.equal(stats.bookCount, 0);
++  assert.equal(stats.unassignedDurationMs, 2000);
++  assert.deepEqual(stats.books.map(({ bookId, title, removed, durationMs }) => ({ bookId, title, removed, durationMs })),
++    [{ bookId: '', title: '历史未关联书籍', removed: false, durationMs: 2000 }]);
++  assert.deepEqual(await h.store.loadSettings(), JSON.parse(preferences.reading));
++  assert.deepEqual(await h.store.loadHomeNavigationPreferences(), { showStatistics: false, showNotes: false });
++  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), preferences);
++  h.close();
++  const reopened = new h.ReaderStore();
++  await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.loadReadingStatistics('week', h.state.now), stats);
++  assert.equal((await reopened.getBook('old-book')).fileMd5, '0123456789abcdef0123456789abcdef');
++  assert.equal((await reopened.getBookmarks('old-book'))[0].note, '保留书签想法');
++  h.close();
++});
++
++for (const failureStage of ['beforeSql', 'afterSql', 'beforeVersion', 'afterVersion']) {
++  test('v7 ' + failureStage + ' migration failure rolls back the column, index and version before a clean retry', async () => {
++    const h = harness();
++    const { before, preferences } = seedV6(h);
++    h.state.hooks[failureStage] = value => {
++      if ((typeof value === 'string' && value.startsWith('ALTER TABLE reading_activity ADD COLUMN book_id')) || value === 7) {
++        throw new Error('injected v7 migration ' + failureStage);
++      }
++    };
++    await assert.rejects(h.open(), /injected v7 migration/);
++    assert.ok(h.state.databases.every(db => !connections.has(db)), 'failed initialization closes its database handle');
++    const raw = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++    try {
++      assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 6);
++      assert.equal(raw.prepare('PRAGMA table_info(reading_activity)').all().some(row => row.name === 'book_id'), false);
++      assert.equal(raw.prepare('PRAGMA index_list(reading_activity)').all().some(row => row.name === 'reading_activity_book_date'), false);
++      for (const [table, rows] of Object.entries(before)) assert.deepEqual(raw.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all(), rows, table);
++    } finally { raw.close(); }
++    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), preferences);
++    delete h.state.hooks[failureStage];
++    await h.open();
++    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 7);
++    assert.equal((await h.store.loadReadingStatistics('week', h.state.now)).unassignedDurationMs, 2000);
++    h.close();
++  });
++}
++
++test('future database version is rejected without executing schema or data SQL', async () => {
++  const h = harness();
++  const filename = privatePath(path.join(h.filesDir, 'reader.db'));
++  let raw = new DatabaseSync(filename);
++  raw.exec("CREATE TABLE future_payload (value TEXT); INSERT INTO future_payload VALUES ('preserve future data'); PRAGMA user_version = 8");
++  const schema = raw.prepare('SELECT * FROM sqlite_master ORDER BY name').all();
++  raw.close();
++  await assert.rejects(h.open(), /数据版本较新/);
++  assert.deepEqual(h.state.trace, []);
++  assert.ok(h.state.databases.every(db => !connections.has(db)));
++  raw = new DatabaseSync(filename);
++  try {
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.deepEqual(raw.prepare('SELECT * FROM sqlite_master ORDER BY name').all(), schema);
++    assert.equal(raw.prepare('SELECT value FROM future_payload').get().value, 'preserve future data');
++  } finally { raw.close(); }
++  h.close();
++});
++
++test('day, Monday week, leap month and year aggregate milliseconds and distinct sessions from SQLite', async () => {
++  const h = await harness(localTime(2024, 2, 29)).open();
++  for (const id of ['book-a', 'book-b', 'book-c', 'book-zero']) insertBook(h, id, '书 ' + id);
++  const batches = [
++    ['jan', 'session-a', '2024-01-31', 7000, 'book-a'],
++    ['legacy-month', 'legacy-month-session', '2024-02-01', 250, ''],
++    ['week-a', 'session-a', '2024-02-26', 350, 'book-a'],
++    ['week-a-later', 'session-a', '2024-02-28', 450, 'book-a'],
++    ['day-b', 'session-b', '2024-02-29', 800, 'book-b'],
++    ['day-c', 'session-c', '2024-02-29', 800, 'book-c'],
++    ['legacy-day', 'legacy-day-session', '2024-02-29', 300, ''],
++    ['march-b', 'session-b', '2024-03-01', 200, 'book-b'],
++    ['marker', 'zero-session', '2024-03-03', 0, 'book-zero'],
++    ['outside-week', 'session-a', '2024-03-04', 500, 'book-a']
++  ];
++  for (const [batchId, sessionId, date, durationMs, bookId] of batches) {
++    await h.store.saveReadingActivity({ batchId, sessionId, date, durationMs, bookId, lastReadAt: h.state.now });
++  }
++  const week = await h.store.loadReadingStatistics('week', h.state.now);
++  assert.equal(week.range.startDate, '2024-02-26');
++  assert.equal(week.range.endDate, '2024-03-03');
++  assert.equal(week.totalDurationMs, 2900);
++  assert.equal(week.sessionCount, 5);
++  assert.equal(week.activeDays, 4, 'zero markers count sessions but do not create an active reading day');
++  assert.equal(week.bookCount, 4, 'known book IDs count even when their only batch is an opened marker');
++  assert.equal(week.unassignedDurationMs, 300);
++  assert.deepEqual(week.days.map(day => [day.date, day.durationMs, day.sessionCount]), [
++    ['2024-02-26', 350, 1], ['2024-02-27', 0, 0], ['2024-02-28', 450, 1], ['2024-02-29', 1900, 3],
++    ['2024-03-01', 200, 1], ['2024-03-02', 0, 0], ['2024-03-03', 0, 1]
++  ]);
++  assert.ok(week.days.reduce((sum, day) => sum + day.sessionCount, 0) > week.sessionCount,
++    'the period session count deduplicates sessions across days');
++  assert.deepEqual(week.books.map(book => [book.bookId, book.durationMs, book.sessionCount]),
++    [['book-b', 1000, 1], ['book-a', 800, 1], ['book-c', 800, 1], ['', 300, 1], ['book-zero', 0, 1]]);
++  assert.equal(week.rankingDurationMs, week.totalDurationMs);
++  assert.equal(week.rankingDate, '');
++  const selected = await h.store.loadReadingStatistics('week', h.state.now, '2024-02-29');
++  assert.equal(selected.totalDurationMs, week.totalDurationMs);
++  assert.equal(selected.sessionCount, week.sessionCount);
++  assert.deepEqual(selected.days, week.days);
++  assert.equal(selected.rankingDate, '2024-02-29');
++  assert.equal(selected.rankingDurationMs, 1900);
++  assert.deepEqual(selected.books.map(book => book.bookId), ['book-b', 'book-c', '']);
++  const blank = await h.store.loadReadingStatistics('week', h.state.now, '2024-02-27');
++  assert.equal(blank.totalDurationMs, week.totalDurationMs);
++  assert.deepEqual(blank.books, []);
++  assert.equal(blank.rankingDurationMs, 0);
++  assert.equal((await h.store.loadReadingStatistics('day', h.state.now)).totalDurationMs, 1900);
++  const month = await h.store.loadReadingStatistics('month', h.state.now);
++  assert.equal(month.totalDurationMs, 2950);
++  assert.equal(month.days.length, 29);
++  assert.equal(month.unassignedDurationMs, 550);
++  assert.equal((await h.store.loadReadingStatistics('year', h.state.now)).totalDurationMs, 10650);
++  assert.equal((await h.store.loadReadingStatistics('year', h.state.now)).days.length, 366);
++  for (const invalid of ['2024-02-30', '2024-03-04', '2024-02-25', "2024-02-29' OR 1=1 --"]) {
++    await assert.rejects(async () => h.store.loadReadingStatistics('week', h.state.now, invalid), /无效/);
++  }
++  const before = h.sql('SELECT * FROM reading_activity ORDER BY batch_id');
++  h.state.trace.length = 0;
++  const first = await h.store.loadReadingStatistics('week', h.state.now);
++  first.books[0].title = 'caller changed title';
++  first.days[0].durationMs = -1;
++  const confirmed = await h.store.loadReadingStatistics('week', h.state.now);
++  assert.equal(confirmed.books[0].title, '书 book-b');
++  assert.equal(confirmed.days[0].durationMs, 350);
++  assert.ok(h.state.trace.every(operation => operation.type === 'querySql'), 'statistics queries issue no writes or version changes');
++  assert.deepEqual(h.sql('SELECT * FROM reading_activity ORDER BY batch_id'), before);
++  h.close();
++  const reopened = new h.ReaderStore();
++  await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.loadReadingStatistics('week', h.state.now), confirmed);
++  h.close();
++});
++
++test('removing a book retains its reading ID, duration and session ranking without an FK cascade', async () => {
++  const h = await harness().open();
++  insertBook(h, 'book-deleted', '删除前真实书名');
++  insertBook(h, 'book-live', '仍在书架');
++  for (const [bookId, durationMs] of [['book-deleted', 1500], ['book-live', 500], ['', 250]]) {
++    await h.store.saveReadingActivity({ batchId: 'delete-' + bookId, sessionId: 'session-' + bookId,
++      date: '2026-12-10', durationMs, lastReadAt: h.state.now, bookId });
++  }
++  const before = await h.store.loadReadingStatistics('day', h.state.now);
++  assert.equal(before.books[0].title, '删除前真实书名');
++  const rows = h.sql('SELECT * FROM reading_activity ORDER BY batch_id');
++  await h.store.removeBook('book-deleted');
++  await assert.rejects(h.store.getBook('book-deleted'), /移除/);
++  const stats = await h.store.loadReadingStatistics('day', h.state.now);
++  assert.equal(stats.totalDurationMs, 2250);
++  assert.equal(stats.sessionCount, 3);
++  assert.equal(stats.bookCount, 2, 'deleted IDs remain in the period book count');
++  assert.deepEqual(stats.books.map(book => [book.bookId, book.title, book.removed]),
++    [['book-deleted', '已移除的书籍', true], ['book-live', '仍在书架', false], ['', '历史未关联书籍', false]]);
++  assert.deepEqual(h.sql('SELECT * FROM reading_activity ORDER BY batch_id'), rows);
++  assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  h.close();
++});
++
++test('runtime preserves the old book at midnight and switches books while background time stays excluded', async () => {
++  const h = await harness(localTime(2026, 12, 9, 23, 59, 59, 200)).open();
++  h.runtime.startReading('session-a', 'book-a');
++  h.elapse(1200);
++  h.runtime.startReading('session-a', 'book-a');
++  h.runtime.startReading('session-b', 'book-b');
++  h.elapse(275);
++  h.runtime.setForeground(false);
++  h.elapse(10000);
++  h.runtime.startReading('session-c', 'book-c');
++  h.runtime.setForeground(true);
++  h.elapse(125);
++  h.runtime.stopReading();
++  await h.runtime.flush();
++  assert.deepEqual(plainRows(h, 'SELECT book_id, local_date, SUM(duration_ms) AS ms FROM reading_activity ' +
++    'GROUP BY book_id, local_date ORDER BY book_id, local_date'), [
++    { book_id: 'book-a', local_date: '2026-12-09', ms: 800 },
++    { book_id: 'book-a', local_date: '2026-12-10', ms: 400 },
++    { book_id: 'book-b', local_date: '2026-12-10', ms: 275 },
++    { book_id: 'book-c', local_date: '2026-12-10', ms: 125 }
++  ]);
++  const stats = await h.store.loadReadingStatistics('week', h.state.now);
++  assert.equal(stats.totalDurationMs, 1600);
++  assert.equal(stats.sessionCount, 3);
++  assert.equal(stats.unassignedDurationMs, 0);
++  assert.equal((await h.store.loadReadingStatistics('day', h.state.now)).totalDurationMs, 800);
++  assert.equal(h.sql("SELECT COUNT(*) AS n FROM reading_activity WHERE duration_ms = 0 AND book_id = 'book-a'")[0].n, 1,
++    'a duplicate opened callback does not create a second marker');
++  h.close();
++});
++
++for (const failureStage of ['beforeSql', 'afterSql']) {
++  test('book ownership survives ' + failureStage + ' retry, concurrent flushes and a later book switch', async () => {
++    const h = await harness().open();
++    const attempts = [];
++    let failed = false;
++    h.state.hooks[failureStage] = async (sql, args) => {
++      if (!sql.startsWith('INSERT OR IGNORE INTO reading_activity') || args[3] === 0) return;
++      attempts.push(args.slice());
++      if (!failed) { failed = true; throw new Error('injected book ownership failure'); }
++    };
++    h.runtime.startReading('retry-old-session', 'book-a');
++    h.elapse(1750);
++    h.runtime.stopReading();
++    await assert.rejects(h.runtime.flush(), /injected book ownership/);
++    h.runtime.startReading('next-session', 'book-b');
++    h.elapse(250);
++    h.runtime.stopReading();
++    await Promise.all([h.runtime.flush(), h.runtime.flush()]);
++    assert.equal(attempts.length, 3);
++    assert.deepEqual(attempts[1], attempts[0]);
++    assert.equal(attempts[0][5], 'book-a');
++    assert.equal(attempts[2][5], 'book-b');
++    assert.deepEqual(plainRows(h, 'SELECT book_id, SUM(duration_ms) AS ms FROM reading_activity GROUP BY book_id ORDER BY book_id'),
++      [{ book_id: 'book-a', ms: 1750 }, { book_id: 'book-b', ms: 250 }]);
++    assert.equal((await h.store.loadReadingStatistics('day', h.state.now)).sessionCount, 2);
++    h.close();
++  });
++}
++
++test('statistics queue waits for a pending write and snapshots the book ID before caller mutation', async () => {
++  const h = await harness().open();
++  let reached;
++  let release;
++  const entered = new Promise(resolve => { reached = resolve; });
++  const blocked = new Promise(resolve => { release = resolve; });
++  h.state.hooks.beforeSql = async sql => {
++    if (sql.startsWith('INSERT OR IGNORE INTO reading_activity')) { reached(); await blocked; }
++  };
++  const batch = { batchId: 'queued-book-batch', sessionId: 'queued-book-session', bookId: 'book-original',
++    date: '2026-12-10', durationMs: 750, lastReadAt: h.state.now };
++  const writing = h.store.saveReadingActivity(batch);
++  batch.bookId = 'book-mutated';
++  batch.durationMs = 9999;
++  await entered;
++  h.state.trace.length = 0;
++  const reading = h.store.loadReadingStatistics('day', h.state.now);
++  await turn();
++  assert.equal(h.state.trace.length, 0, 'queued statistics cannot overtake an in-flight write');
++  release();
++  await writing;
++  const stats = await reading;
++  assert.equal(stats.totalDurationMs, 750);
++  assert.equal(stats.books[0].bookId, 'book-original');
++  delete h.state.hooks.beforeSql;
++  await h.store.saveReadingActivity(batch);
++  assert.equal((await h.store.loadReadingStatistics('day', h.state.now)).books[0].bookId, 'book-original',
++    'a duplicate batch ID cannot change the first committed book ownership');
++  for (const invalid of ['2026-02-30', '2026-04-31', '1899-12-31', '9999-01-01']) {
++    await assert.rejects(h.store.saveReadingActivity({ ...batch, batchId: 'invalid-' + invalid, date: invalid }), /无效/);
++  }
++  for (const bookId of [null, 42, '../book', 'has space', 'x'.repeat(81)]) {
++    await assert.rejects(h.store.saveReadingActivity({ ...batch, batchId: 'invalid-book', bookId }), /无效/);
++  }
++  h.close();
++});
++
++test('home navigation preferences default to visible, snapshot inputs and survive SQLite reopen independently', async () => {
++  const h = await harness().open();
++  assert.deepEqual(await h.store.loadHomeNavigationPreferences(), { showStatistics: true, showNotes: true });
++  const value = { showStatistics: false, showNotes: true };
++  const saving = h.store.saveHomeNavigationPreferences(value);
++  value.showStatistics = true;
++  value.showNotes = false;
++  await saving;
++  assert.deepEqual(await h.store.loadHomeNavigationPreferences(), { showStatistics: false, showNotes: true });
++  const preferenceFile = privatePath(path.join(h.filesDir, 'reader_settings.json'));
++  const raw = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
++  assert.equal(raw.bottomNavigatorShowStatistics, false);
++  assert.equal(raw.bottomNavigatorShowNote, true);
++  h.close();
++  const reopened = new h.ReaderStore();
++  await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.loadHomeNavigationPreferences(), { showStatistics: false, showNotes: true });
++  assert.equal((await reopened.loadReadingStatistics('week', h.state.now)).totalDurationMs, 0);
++  h.close();
++});
++
++for (const stage of ['beforePreferenceFlush', 'afterPreferenceFlush']) {
++  test('failed ' + stage + ' navigation save durably restores prior preferences before reporting failure', async () => {
++    const h = await harness().open();
++    await h.store.saveHomeNavigationPreferences({ showStatistics: false, showNotes: true });
++    let attempts = 0;
++    h.state.hooks[stage] = () => { if (++attempts === 1) throw new Error('injected preference failure'); };
++    await assert.rejects(h.store.saveHomeNavigationPreferences({ showStatistics: true, showNotes: false }), /injected preference failure/);
++    assert.equal(attempts, 2, 'restoring the previous values must be flushed before rejecting');
++    const expected = { showStatistics: false, showNotes: true };
++    assert.deepEqual(await h.store.loadHomeNavigationPreferences(), expected);
++    const raw = JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8'));
++    assert.equal(raw.bottomNavigatorShowStatistics, false); assert.equal(raw.bottomNavigatorShowNote, true);
++    h.close();
++    const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++    assert.deepEqual(await reopened.loadHomeNavigationPreferences(), expected);
++    h.close();
++  });
++}
++
++test('failed navigation recovery reports uncertain durable state and releases the serialized queue', async () => {
++  const h = await harness().open();
++  h.state.hooks.beforePreferenceFlush = () => { throw new Error('disk remains unavailable'); };
++  await assert.rejects(h.store.saveHomeNavigationPreferences({ showStatistics: false, showNotes: false }), /保存和恢复均失败/);
++  delete h.state.hooks.beforePreferenceFlush;
++  await h.store.saveHomeNavigationPreferences({ showStatistics: true, showNotes: false });
++  assert.deepEqual(await h.store.loadHomeNavigationPreferences(), { showStatistics: true, showNotes: false });
++  h.close();
++});
++
+ after(() => {
+   for (const db of connections) db.close();
+   connections.clear();

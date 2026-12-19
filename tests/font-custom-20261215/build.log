@@ -1,0 +1,545 @@
+[PaperBoat] Source: F:\DSH\鸿蒙阅读工作区\anx-harmony-reader
+[PaperBoat] Build path: F:\DSH\.paperboat-build\paperboat-m0KU1h
+[PaperBoat] Verified build inputs: 80
+[32minstall completed in 0s 59ms[39m
+> hvigor [32mFinished :entry:clean... after 2 ms [39m
+> hvigor [33mWARN: The version number of the 'entry' module does not comply with the SemVer specification.
+               This will affect the installation and publication by ohpm.
+               Make sure the value of version in the oh-package.json5 file of the module complies with the SemVer specification.[39m
+> hvigor [32mFinished :entry:default@PreBuild... after 153 ms [39m
+> hvigor [32mFinished :entry:default@CreateModuleInfo... after 1 ms [39m
+> hvigor [32mFinished :entry:default@GenerateMetadata... after 4 ms [39m
+> hvigor [32mFinished :entry:default@ConfigureCmake... after 1 ms [39m
+> hvigor [32mFinished :entry:default@MergeProfile... after 5 ms [39m
+> hvigor [32mFinished :entry:default@CreateBuildProfile... after 3 ms [39m
+> hvigor [32mFinished :entry:default@PreCheckSyscap... after 1 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgContextInfo... after 11 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgSdkInfo... after 3 ms [39m
+> hvigor [32mFinished :entry:default@ProcessIntegratedHsp... after 1 ms [39m
+> hvigor [32mFinished :entry:default@BuildNativeWithCmake... after 1 ms [39m
+> hvigor [32mFinished :entry:default@MakePackInfo... after 4 ms [39m
+> hvigor [32mFinished :entry:default@SyscapTransform... after 2 ms [39m
+> hvigor [32mFinished :entry:default@ProcessProfile... after 197 ms [39m
+> hvigor [32mFinished :entry:default@ProcessRouterMap... after 4 ms [39m
+> hvigor [32mFinished :entry:default@ProcessShareConfig... after 4 ms [39m
+> hvigor [32mFinished :entry:default@ProcessStartupConfig... after 2 ms [39m
+> hvigor [32mFinished :entry:default@BuildNativeWithNinja... after 2 ms [39m
+> hvigor [32mFinished :entry:default@ProcessResource... after 4 ms [39m
+> hvigor [32mFinished :entry:default@GenerateLoaderJson... after 10 ms [39m
+> hvigor [32mFinished :entry:default@ProcessLibs... after 8 ms [39m
+> hvigor [32mFinished :entry:default@CompileResource... after 377 ms [39m
+> hvigor [32mFinished :entry:default@DoNativeStrip... after 4 ms [39m
+> hvigor [32mFinished :entry:default@BuildJS... after 5 ms [39m
+> hvigor [32mFinished :entry:default@CacheNativeLibs... after 9 ms [39m
+> hvigor [33mWARN: [33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:7:36
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:10:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:27:37
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:44:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:51:36
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:58:36
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/TxtEncoding.ets:65:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/workers/TxtImportWorker.ets:14:10
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/workers/TxtImportWorker.ets:35:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/workers/TxtImportWorker.ets:39:37
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/workers/TxtImportWorker.ets:53:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookFingerprint.ets:5:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookFingerprint.ets:6:15
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookFingerprint.ets:10:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookFingerprint.ets:11:43
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookFingerprint.ets:12:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:23:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:24:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:24:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:27:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:30:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:54:18
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:63:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:64:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:64:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/BookCover.ets:67:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:70:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:71:20
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:76:64
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:80:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:81:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:87:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:91:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:95:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:97:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:100:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:101:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:102:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:104:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:108:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:109:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:119:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:120:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:122:10
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:182:67
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:216:34
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:257:69
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:259:19
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:264:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:300:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:301:20
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:303:48
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:305:48
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:306:19
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:312:50
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:315:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:317:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:320:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:357:49
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:370:56
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:374:21
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:376:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:388:18
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:417:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:418:25
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:419:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:420:20
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:427:10
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:436:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:463:46
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:465:48
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:468:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:470:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:473:20
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:490:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:493:43
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:499:20
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:562:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:797:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:798:23
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1387:69
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1390:21
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1392:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1397:69
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1400:21
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1402:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1580:69
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1583:19
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1585:24
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1704:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1710:46
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1711:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1711:39
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1714:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:1717:18
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2241:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2242:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2242:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2246:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2247:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2247:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2321:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2321:30
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2325:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderStore.ets:2325:30
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:224:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:225:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:226:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:226:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:226:98
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:227:13
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:249:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:250:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:251:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:251:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:257:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:258:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:258:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:262:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:263:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:263:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:288:15
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:294:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:301:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:302:41
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:311:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:318:52
+ The system capacity of this api 'createMd' is not supported on all devices
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:318:52
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:319:14
+ The system capacity of this api 'update' is not supported on all devices
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:319:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:320:55
+ The system capacity of this api 'digest' is not supported on all devices
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:320:55
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:328:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:331:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:336:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:337:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:337:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:339:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:340:16
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:340:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:341:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:343:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:346:46
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:348:43
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:349:19
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:352:30
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:362:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:362:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:363:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:366:38
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:369:44
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:373:30
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:406:12
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:407:47
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:415:40
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:418:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:420:22
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:423:32
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:430:14
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:446:36
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:453:42
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:454:18
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:454:46
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:457:18
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/data/ReaderFontLibrary.ets:457:46
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[33mWARN: [33m[33mArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-m0KU1h/entry/src/main/ets/pages/Index.ets:3111:53
+ Function may throw exceptions. Special handling is required.
+[39m[39m
+[39m
+> hvigor [32mFinished :entry:default@CompileArkTS... after 15 s 868 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgModuleJson... after 3 ms [39m
+> hvigor [32mFinished :entry:default@ProcessCompiledResources... after 1 ms [39m
+> hvigor [32mFinished :entry:default@PackageHap... after 621 ms [39m
+> hvigor [32mFinished :entry:default@PackingCheck... after 7 ms [39m
+> hvigor [33mWARN: No signingConfig found for product default[39m
+> hvigor [32mFinished :entry:default@SignHap... after 2 ms [39m
+> hvigor [32mFinished :entry:default@CollectDebugSymbol... after 2 ms [39m
+> hvigor [32mFinished :entry:assembleHap... after 1 ms [39m
+> hvigor [32mBUILD SUCCESSFUL in 25 s 83 ms [39m
+
+34 tasks in total: 34 executed, 0 up-to-date
+[PaperBoat] Source hashes rechecked; HAP: 2495665 bytes, SHA-256 c09877b9e241ab487a7a93949591a6103b9fee5fbc035996f0b218984c009887

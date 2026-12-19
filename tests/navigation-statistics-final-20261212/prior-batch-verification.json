@@ -1,0 +1,22 @@
+{
+  "verifiedAt": "2026-12-12T06:59:23.083Z",
+  "sourceFiles": 69,
+  "buildInputs": 65,
+  "tests": [
+    {
+      "name": "host",
+      "passed": 274,
+      "tests": 274
+    },
+    {
+      "name": "statistics",
+      "passed": 14,
+      "tests": 14
+    }
+  ],
+  "hapBytes": 1573752,
+  "hapSha256": "dd13d4a40aefe401ca58ef610f607e548557dc8798e0e15acc672202002c3150",
+  "preservedHap": "F:\\DSH\\鸿蒙阅读工作区\\anx-harmony-reader\\deliverables\\PaperBoat-bookmark-tap-20261212-unsigned.hap",
+  "browserChecks": 42,
+  "originalClientRoundtrip": false
+}

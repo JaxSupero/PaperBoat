@@ -1,0 +1,660 @@
+--- before/entry/src/main/ets/data/ReaderStore.ets
++++ entry/src/main/ets/data/ReaderStore.ets
+@@ -25,6 +25,8 @@
+ import { emptyReadingStatistics, isStatisticsDate, statisticsRange } from './ReadingStatistics';
+ import { DashboardSummary, DashboardBook, DashboardHighlight } from '../model/DashboardModels';
+ import { normalizeDashboardTiles } from './DashboardLayout';
++import { BookTag, BookTagLink } from '../model/BookTagModels';
++import { normalizedTagName, normalizedTagColor, normalizedTagIds } from './BookTags';
+ import { emptyDashboardSummary, dashboardReadingStreak, trailingReadingDays, ReadingStreak } from './DashboardStatistics';
+ 
+ export interface BookBinaryChunk {
+@@ -68,7 +70,7 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 7) {
++    if (db.version > 8) {
+       await db.close();
+       throw new Error('阅读数据版本较新，请使用更新版本的应用');
+     }
+@@ -155,7 +157,15 @@
+       // 无外键：移除书籍后保留历史时长；旧数据无法可靠推断归属。
+       if (!hasBookId) await db.executeSql("ALTER TABLE reading_activity ADD COLUMN book_id TEXT NOT NULL DEFAULT ''");
+       await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_book_date ON reading_activity(book_id, local_date)');
+-      db.version = 7;
++      // v8独立多对多标签；不改写现有书籍、分组、笔记或阅读批次。
++      await db.executeSql('CREATE TABLE IF NOT EXISTS book_tags (' +
++        'id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, color TEXT NOT NULL, created_at INTEGER NOT NULL)');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS book_tag_links (' +
++        'book_id TEXT NOT NULL, tag_id TEXT NOT NULL, PRIMARY KEY(book_id,tag_id), ' +
++        'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE, ' +
++        'FOREIGN KEY(tag_id) REFERENCES book_tags(id) ON DELETE CASCADE)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS book_tag_links_tag ON book_tag_links(tag_id)');
++      db.version = 8;
+       db.commit();
+     } catch (error) {
+       db.rollBack();
+@@ -1185,6 +1195,156 @@
+     });
+   }
+ 
++  listBookTags(): Promise<BookTag[]> {
++    return this.enqueue(async (): Promise<BookTag[]> => {
++      const result: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT t.*, (SELECT COUNT(*) FROM book_tag_links WHERE tag_id = t.id) AS book_count FROM book_tags t ORDER BY t.rowid');
++      const tags: BookTag[] = [];
++      try { while (result.goToNextRow()) tags.push(this.tagFromRow(result)); }
++      finally { result.close(); }
++      return tags;
++    });
++  }
++
++  listBookTagLinks(): Promise<BookTagLink[]> {
++    return this.enqueue(async (): Promise<BookTagLink[]> => {
++      const result: relationalStore.ResultSet = await this.database().querySql('SELECT book_id,tag_id FROM book_tag_links ORDER BY book_id,tag_id');
++      const links: BookTagLink[] = [];
++      try { while (result.goToNextRow()) links.push({ bookId: this.stringValue(result, 'book_id'), tagId: this.stringValue(result, 'tag_id') }); }
++      finally { result.close(); }
++      return links;
++    });
++  }
++
++  private tagFromRow(row: relationalStore.ResultSet): BookTag {
++    return { id: this.stringValue(row, 'id'), name: this.stringValue(row, 'name'), color: this.stringValue(row, 'color'),
++      bookCount: this.numberValue(row, 'book_count') };
++  }
++
++  private async findTag(tagId: string): Promise<BookTag> {
++    const result: relationalStore.ResultSet = await this.database().querySql(
++      'SELECT t.*, (SELECT COUNT(*) FROM book_tag_links WHERE tag_id = t.id) AS book_count FROM book_tags t WHERE t.id = ?', [tagId]);
++    try {
++      if (!result.goToNextRow()) throw new Error('所选标签已不存在');
++      return this.tagFromRow(result);
++    } finally { result.close(); }
++  }
++
++  private tagError(error: Error | string, fallback: string): Error {
++    const message: string = error instanceof Error ? error.message : String(error);
++    return new Error(message === '所选标签已不存在' || message === '这本书已从书架移除' || message === '最多可创建200个标签' ? message : fallback);
++  }
++
++  async createBookTag(name: string, color: string): Promise<BookTag> {
++    const safeName: string = normalizedTagName(name);
++    const safeColor: string = normalizedTagColor(color);
++    return this.enqueue(async (): Promise<BookTag> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        const duplicate: relationalStore.ResultSet = await db.querySql(
++          'SELECT t.*, (SELECT COUNT(*) FROM book_tag_links WHERE tag_id = t.id) AS book_count FROM book_tags t ' +
++          'WHERE LOWER(name) = LOWER(?) ORDER BY t.rowid LIMIT 1', [safeName]);
++        let existing: BookTag | null = null;
++        try { if (duplicate.goToNextRow()) existing = this.tagFromRow(duplicate); }
++        finally { duplicate.close(); }
++        if (existing !== null) { db.commit(); return existing; }
++        const count: relationalStore.ResultSet = await db.querySql('SELECT COUNT(*) AS total FROM book_tags');
++        try { if (count.goToNextRow() && this.numberValue(count, 'total') >= 200) throw new Error('最多可创建200个标签'); }
++        finally { count.close(); }
++        const tag: BookTag = { id: util.generateRandomUUID(false), name: safeName, color: safeColor, bookCount: 0 };
++        await db.executeSql('INSERT INTO book_tags (id,name,color,created_at) VALUES (?,?,?,?)', [tag.id, tag.name, tag.color, Date.now()]);
++        db.commit();
++        return tag;
++      } catch (error) { db.rollBack(); throw this.tagError(error, '无法创建标签，请稍后重试'); }
++    });
++  }
++
++  async updateBookTag(tagId: string, name: string, color: string): Promise<void> {
++    normalizedTagIds([tagId]);
++    const safeName: string = normalizedTagName(name);
++    const safeColor: string = normalizedTagColor(color);
++    return this.enqueue(async (): Promise<void> => {
++      try {
++        await this.findTag(tagId);
++        // 固定原版允许重命名后同名；不合并关系，也不改书籍更新时间。
++        await this.database().executeSql('UPDATE book_tags SET name = ?, color = ? WHERE id = ?', [safeName, safeColor, tagId]);
++      } catch (error) { throw this.tagError(error, '无法修改标签，请稍后重试'); }
++    });
++  }
++
++  async renameBookTag(tagId: string, name: string): Promise<void> {
++    normalizedTagIds([tagId]);
++    const safeName: string = normalizedTagName(name);
++    return this.enqueue(async (): Promise<void> => {
++      try {
++        await this.findTag(tagId);
++        await this.database().executeSql('UPDATE book_tags SET name = ? WHERE id = ?', [safeName, tagId]);
++      } catch (error) { throw this.tagError(error, '无法修改标签名称，请稍后重试'); }
++    });
++  }
++
++  async recolorBookTag(tagId: string, color: string): Promise<void> {
++    normalizedTagIds([tagId]);
++    const safeColor: string = normalizedTagColor(color);
++    return this.enqueue(async (): Promise<void> => {
++      try {
++        await this.findTag(tagId);
++        await this.database().executeSql('UPDATE book_tags SET color = ? WHERE id = ?', [safeColor, tagId]);
++      } catch (error) { throw this.tagError(error, '无法修改标签颜色，请稍后重试'); }
++    });
++  }
++
++  async deleteBookTag(tagId: string): Promise<void> {
++    normalizedTagIds([tagId]);
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        await this.findTag(tagId);
++        await db.executeSql('DELETE FROM book_tag_links WHERE tag_id = ?', [tagId]);
++        await db.executeSql('DELETE FROM book_tags WHERE id = ?', [tagId]);
++        db.commit();
++      } catch (error) { db.rollBack(); throw this.tagError(error, '无法删除标签，请稍后重试'); }
++    });
++  }
++
++  async addBookTag(bookId: string, tagId: string): Promise<void> {
++    normalizedTagIds([bookId, tagId]);
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        await this.findBook(bookId); await this.findTag(tagId);
++        await db.executeSql('INSERT OR IGNORE INTO book_tag_links (book_id,tag_id) VALUES (?,?)', [bookId, tagId]);
++        db.commit();
++      } catch (error) { db.rollBack(); throw this.tagError(error, '无法添加书籍标签，请稍后重试'); }
++    });
++  }
++
++  async removeBookTag(bookId: string, tagId: string): Promise<void> {
++    normalizedTagIds([bookId, tagId]);
++    return this.enqueue(async (): Promise<void> => {
++      await this.database().executeSql('DELETE FROM book_tag_links WHERE book_id = ? AND tag_id = ?', [bookId, tagId]);
++    });
++  }
++
++  async setBookTags(bookId: string, tagIds: string[]): Promise<void> {
++    normalizedTagIds([bookId]);
++    const saved: string[] = normalizedTagIds(tagIds);
++    return this.enqueue(async (): Promise<void> => {
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        await this.findBook(bookId);
++        for (const id of saved) await this.findTag(id);
++        await db.executeSql('DELETE FROM book_tag_links WHERE book_id = ?', [bookId]);
++        for (const id of saved) await db.executeSql('INSERT INTO book_tag_links (book_id,tag_id) VALUES (?,?)', [bookId, id]);
++        db.commit();
++      } catch (error) { db.rollBack(); throw this.tagError(error, '无法保存书籍标签，请稍后重试'); }
++    });
++  }
++
+   private async removePrivateDirectory(directory: string): Promise<void> {
+     const names: string[] = await fileIo.listFile(directory);
+     for (const name of names) {
+--- before/entry/src/main/ets/pages/Index.ets
++++ entry/src/main/ets/pages/Index.ets
+@@ -20,6 +20,8 @@
+ import { prepareAnxNotesImport } from '../data/NotesImport';
+ import { NotesImportResult, PreparedNotesImport } from '../model/NotesImportModels';
+ import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
++import { BookTag, BookTagLink } from '../model/BookTagModels';
++import { TAG_COLORS, NO_TAG_FILTER, toggleBookTagFilter, filterTaggedBooks } from '../data/BookTags';
+ import { BookImportPolicy, BookImportResult } from '../model/BookImportModels';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+ import { readerRuntime } from '../data/ReaderRuntime';
+@@ -188,6 +190,17 @@
+   @State private shelfSettings: ShelfSettings = defaultShelfSettings();
+   @State private shelfGroups: ShelfGroup[] = [];
+   @State private shelfAssignments: ShelfBookGroup[] = [];
++  @State private bookTags: BookTag[] = [];
++  @State private bookTagLinks: BookTagLink[] = [];
++  @State private shelfTagFilter: string[] = [];
++  @State private tagPanel: boolean = false;
++  @State private tagBookTarget: Book | null = null;
++  @State private tagNameDraft: string = '';
++  @State private tagColorDraft: string = TAG_COLORS[0];
++  @State private editingTagId: string = '';
++  @State private confirmDeleteTagId: string = '';
++  @State private tagBusy: boolean = false;
++  private tagPanelId: string = '';
+   @State private groupPanel: boolean = false;
+   @State private groupBookTarget: Book | null = null;
+   @State private groupNameDraft: string = '';
+@@ -388,6 +401,8 @@
+     this.books = await this.store.listBooks();
+     this.shelfGroups = await this.store.listShelfGroups();
+     this.shelfAssignments = await this.store.listShelfBookGroups();
++    this.bookTags = await this.store.listBookTags();
++    this.bookTagLinks = await this.store.listBookTagLinks();
+     this.refreshShelf();
+   }
+ 
+@@ -397,12 +412,164 @@
+       this.shelfSettings = { sort: this.shelfSettings.sort, format: this.shelfSettings.format,
+         status: this.shelfSettings.status, group: 'all' };
+     }
+-    this.shelfBooks = filterShelf(this.books, this.shelfQuery, this.shelfSettings, this.shelfAssignments);
++    this.shelfTagFilter = this.bookTags.length === 0 ? [] : this.shelfTagFilter.filter((id: string): boolean =>
++      id === NO_TAG_FILTER || this.bookTags.some((tag: BookTag): boolean => tag.id === id));
++    this.shelfBooks = filterTaggedBooks(filterShelf(this.books, this.shelfQuery, this.shelfSettings, this.shelfAssignments), this.shelfTagFilter, this.bookTagLinks);
+     this.shelfPageIndex = 0;
+   }
+ 
+   private visibleShelf(): Book[] {
+     return this.shelfBooks.slice(this.shelfPageIndex * 50, (this.shelfPageIndex + 1) * 50);
++  }
++
++  private chooseTagFilter(id: string): void {
++    if (this.route !== 'shelf' || this.tagBusy || this.tagPanel || this.importingBooks || this.isLoading) return;
++    if (id.length > 0 && id !== NO_TAG_FILTER && !this.bookTags.some((tag: BookTag): boolean => tag.id === id)) return;
++    this.shelfTagFilter = id.length === 0 ? [] : toggleBookTagFilter(this.shelfTagFilter, id);
++    this.refreshShelf();
++  }
++
++  private tagsForBook(bookId: string): BookTag[] {
++    return this.bookTags.filter((tag: BookTag): boolean => this.bookTagLinks.some((link: BookTagLink): boolean => link.bookId === bookId && link.tagId === tag.id));
++  }
++
++  private tagAttached(tagId: string): boolean {
++    return this.tagBookTarget !== null && this.bookTagLinks.some((link: BookTagLink): boolean => link.bookId === this.tagBookTarget?.id && link.tagId === tagId);
++  }
++
++  private tagTextColor(color: string): string {
++    const red: number = parseInt(color.substring(1, 3), 16);
++    const green: number = parseInt(color.substring(3, 5), 16);
++    const blue: number = parseInt(color.substring(5, 7), 16);
++    return red * 0.299 + green * 0.587 + blue * 0.114 > 156 ? '#22382D' : '#FFFFFF';
++  }
++
++  private openTagPanel(book: Book | null = null): void {
++    if (!this.canChangeHomePage() || this.route !== 'shelf') return;
++    if (book !== null && !this.books.some((item: Book): boolean => item.id === book.id)) return;
++    this.tagPanelId = util.generateRandomUUID(false);
++    this.tagBookTarget = book;
++    this.tagNameDraft = '';
++    this.tagColorDraft = TAG_COLORS[0];
++    this.editingTagId = '';
++    this.confirmDeleteTagId = '';
++    this.tagPanel = true;
++  }
++
++  private closeTagPanel(): void {
++    if (this.tagBusy) return;
++    this.tagPanel = false;
++    this.tagPanelId = '';
++    this.tagBookTarget = null;
++    this.tagNameDraft = '';
++    this.editingTagId = '';
++    this.confirmDeleteTagId = '';
++  }
++
++  private tagPanelCurrent(id: string): boolean {
++    return this.applicationVisible && this.route === 'shelf' && this.tagPanel && this.tagPanelId === id;
++  }
++
++  private async refreshTagLibrary(id: string): Promise<boolean> {
++    const tags: BookTag[] = await this.store.listBookTags();
++    const links: BookTagLink[] = await this.store.listBookTagLinks();
++    if (!this.tagPanelCurrent(id)) return false;
++    this.bookTags = tags; this.bookTagLinks = links;
++    this.refreshShelf();
++    return true;
++  }
++
++  private editPanelTag(tag: BookTag): void {
++    if (!this.tagPanel || this.tagBusy) return;
++    const current: BookTag | undefined = this.bookTags.find((item: BookTag): boolean => item.id === tag.id);
++    if (current === undefined) return;
++    this.editingTagId = current.id; this.tagNameDraft = current.name; this.tagColorDraft = current.color;
++    this.confirmDeleteTagId = '';
++  }
++
++  private async togglePanelBookTag(tag: BookTag): Promise<void> {
++    const book: Book | null = this.tagBookTarget;
++    if (!this.tagPanel || this.tagBusy || book === null) return;
++    const id: string = this.tagPanelId; const attached: boolean = this.tagAttached(tag.id);
++    let committed: boolean = false;
++    this.tagBusy = true;
++    try {
++      if (attached) await this.store.removeBookTag(book.id, tag.id);
++      else await this.store.addBookTag(book.id, tag.id);
++      committed = true;
++      await this.refreshTagLibrary(id);
++    } catch (error) {
++      if (this.tagPanelCurrent(id)) this.showNotice((committed ? '书籍标签已保存，列表刷新失败，请刷新核对：' : '书籍标签未保存：') + this.errorText(error));
++    } finally { this.tagBusy = false; }
++  }
++
++  private async savePanelTag(): Promise<void> {
++    if (!this.tagPanel || this.tagBusy) return;
++    const id: string = this.tagPanelId; const editing: string = this.editingTagId;
++    const target: Book | null = this.tagBookTarget; const name: string = this.tagNameDraft; const color: string = this.tagColorDraft;
++    let created: BookTag | null = null;
++    let committed: boolean = false;
++    this.tagBusy = true;
++    try {
++      if (editing.length === 0) {
++        created = await this.store.createBookTag(name, color);
++        if (target !== null) await this.store.addBookTag(target.id, created.id);
++      } else {
++        const previous: BookTag | undefined = this.bookTags.find((tag: BookTag): boolean => tag.id === editing);
++        if (previous === undefined) throw new Error('所选标签已不存在');
++        await this.store.renameBookTag(editing, name);
++      }
++      committed = true;
++      if (await this.refreshTagLibrary(id)) { this.tagNameDraft = ''; this.editingTagId = ''; this.tagColorDraft = TAG_COLORS[0]; this.clearNotice(); }
++    } catch (error) {
++      if (this.tagPanelCurrent(id)) {
++        if (created !== null) { try { await this.refreshTagLibrary(id); } catch (_) {} }
++        if (this.tagPanelCurrent(id)) this.showNotice((committed ? '标签已保存，列表刷新失败，请刷新核对：' : created === null ? '标签未保存：' : '标签已准备好，添加到书籍失败：') + this.errorText(error));
++      }
++    } finally { this.tagBusy = false; }
++  }
++
++  private async choosePanelTagColor(color: string): Promise<void> {
++    if (!this.tagPanel || this.tagBusy) return;
++    if (this.editingTagId.length === 0) { this.tagColorDraft = color; return; }
++    const tag: BookTag | undefined = this.bookTags.find((item: BookTag): boolean => item.id === this.editingTagId);
++    if (tag === undefined) return;
++    const id: string = this.tagPanelId;
++    let committed: boolean = false;
++    this.tagBusy = true;
++    try {
++      await this.store.recolorBookTag(tag.id, color);
++      committed = true;
++      if (await this.refreshTagLibrary(id)) { this.tagColorDraft = color; this.clearNotice(); }
++    } catch (error) {
++      if (this.tagPanelCurrent(id)) { this.tagColorDraft = committed ? color : tag.color; this.showNotice((committed ? '标签颜色已保存，列表刷新失败，请刷新核对：' : '标签颜色未保存：') + this.errorText(error)); }
++    } finally { this.tagBusy = false; }
++  }
++
++  private async deletePanelTag(tag: BookTag): Promise<void> {
++    if (!this.tagPanel || this.tagBusy) return;
++    if (this.confirmDeleteTagId !== tag.id) { this.confirmDeleteTagId = tag.id; return; }
++    const id: string = this.tagPanelId;
++    let committed: boolean = false;
++    this.tagBusy = true;
++    try {
++      await this.store.deleteBookTag(tag.id);
++      committed = true;
++      if (await this.refreshTagLibrary(id)) {
++        this.confirmDeleteTagId = '';
++        if (this.editingTagId === tag.id) { this.editingTagId = ''; this.tagNameDraft = ''; this.tagColorDraft = TAG_COLORS[0]; }
++      }
++    } catch (error) { if (this.tagPanelCurrent(id)) this.showNotice((committed ? '标签已删除，列表刷新失败，请刷新核对：' : '标签未删除：') + this.errorText(error)); }
++    finally { this.tagBusy = false; }
++  }
++
++  private async reloadPanelTags(): Promise<void> {
++    if (!this.tagPanel || this.tagBusy) return;
++    const id: string = this.tagPanelId;
++    this.tagBusy = true;
++    try { if (await this.refreshTagLibrary(id)) this.clearNotice(); }
++    catch (error) { if (this.tagPanelCurrent(id)) this.showNotice('标签列表刷新失败：' + this.errorText(error)); }
++    finally { this.tagBusy = false; }
+   }
+ 
+   private changeShelfQuery(value: string): void {
+@@ -461,7 +628,7 @@
+   }
+ 
+   private openGroupPanel(): void {
+-    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy) return;
++    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.tagBusy || this.tagPanel) return;
+     this.groupBookTarget = null;
+     this.groupNameDraft = '';
+     this.renamingGroupId = '';
+@@ -470,7 +637,7 @@
+   }
+ 
+   private openBookGroup(book: Book): void {
+-    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy) return;
++    if (this.route !== 'shelf' || this.isLoading || this.importingBooks || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.tagBusy || this.tagPanel) return;
+     this.groupBookTarget = book;
+     this.groupNameDraft = '';
+     this.renamingGroupId = '';
+@@ -588,7 +755,7 @@
+ 
+   private canChangeHomePage(): boolean {
+     return !this.dashboardSaving && !this.navigationSaving && this.route !== 'reader' && !this.closingReader && this.pendingRemoval === null && !this.removingBook && !this.isLoading &&
+-      !this.importingBooks && !this.groupBusy && !this.groupPanel && !this.libraryNotesSaving && !this.libraryNotesExporting;
++      !this.importingBooks && !this.groupBusy && !this.groupPanel && !this.tagBusy && !this.tagPanel && !this.libraryNotesSaving && !this.libraryNotesExporting;
+   }
+ 
+   private invalidateNotesNavigation(): void {
+@@ -598,6 +765,9 @@
+     this.dashboardAddOpen = false;
+     this.dashboardDraggedId = '';
+     this.dashboardTiles = this.savedDashboardTiles.slice();
++    this.tagPanelId = '';
++    this.tagPanel = false;
++    this.tagBookTarget = null;
+     this.cancelLibrarySearch();
+     this.readerOpenId = '';
+     this.globalNotesLoadId = '';
+@@ -1392,7 +1562,7 @@
+   }
+ 
+   private async pickAndImport(): Promise<void> {
+-    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel) return;
++    if (this.context === null || this.isLoading || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.tagBusy || this.tagPanel) return;
+     this.isLoading = true;
+     try {
+       const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
+@@ -1453,7 +1623,7 @@
+   }
+ 
+   private async openBook(book: Book, location: string = '', returnRoute: string = 'shelf'): Promise<void> {
+-    if (this.closingReader || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.importingBooks) return;
++    if (this.closingReader || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.tagBusy || this.tagPanel || this.importingBooks) return;
+     this.cancelLibrarySearch();
+     const openId: string = util.generateRandomUUID(false);
+     const origin: string = this.route;
+@@ -2856,7 +3026,7 @@
+   }
+ 
+   private requestRemoveBook(book: Book): void {
+-    if (this.route !== 'shelf' || this.isLoading || this.removingBook || this.importingBooks || this.groupBusy || this.groupPanel) return;
++    if (this.route !== 'shelf' || this.isLoading || this.removingBook || this.importingBooks || this.groupBusy || this.groupPanel || this.tagBusy || this.tagPanel) return;
+     this.pendingRemoval = book;
+   }
+ 
+@@ -2945,6 +3115,7 @@
+       if (!this.removingBook) this.pendingRemoval = null;
+       return true;
+     }
++    if (this.tagPanel) { this.closeTagPanel(); return true; }
+     if (this.groupPanel) {
+       this.closeGroupPanel();
+       return true;
+@@ -3048,6 +3219,7 @@
+       if (this.libraryEditingAnnotation !== null) this.libraryAnnotationEditor();
+       if (this.libraryPendingRemoval !== null) this.libraryNoteRemovalPanel();
+       if (this.groupPanel) this.shelfGroupPanel();
++      if (this.tagPanel) this.shelfTagPanel();
+       if (this.pendingRemoval !== null) {
+         Column() {
+           Column({ space: 14 }) {
+@@ -3928,6 +4100,67 @@
+   }
+ 
+   @Builder
++  private shelfTagPanel() {
++    Column() {
++      Column({ space: 14 }) {
++      Row() {
++        Text(this.tagBookTarget === null ? '管理标签' : '《' + this.tagBookTarget.title + '》的标签')
++          .fontSize(20).fontWeight(FontWeight.Medium).fontColor('#273A32').maxLines(2).layoutWeight(1);
++        Button('刷新').fontSize(12).enabled(!this.tagBusy).onClick((): void => { void this.reloadPanelTags(); });
++        Button('完成').fontSize(13).enabled(!this.tagBusy).onClick((): void => { this.closeTagPanel(); });
++      }.width('100%');
++      Text(this.tagBookTarget === null ? '名称点击保存；已有标签的颜色立即保存。删除标签会移除所有书籍上的该标签，保留书籍和笔记。' :
++        '点击添加或移除，立即保存；一本书可有多个标签，与分组独立。').fontSize(12).lineHeight(20).fontColor('#718077').width('100%');
++      Scroll() {
++        Column({ space: 10 }) {
++          if (this.bookTags.length === 0) Text('还没有标签，在下方新建一个。').fontSize(14).fontColor('#87928A');
++          ForEach(this.bookTags, (tag: BookTag) => {
++            Column({ space: 6 }) {
++              Row({ space: 6 }) {
++                Button(tag.name + (this.tagBookTarget !== null && this.tagAttached(tag.id) ? ' ✓' : '')).fontSize(13)
++                  .fontColor(this.tagTextColor(tag.color)).backgroundColor(tag.color).layoutWeight(1).enabled(!this.tagBusy)
++                  .onClick((): void => { if (this.tagBookTarget !== null) void this.togglePanelBookTag(tag); else this.editPanelTag(tag); });
++                Text(tag.bookCount.toString() + ' 本').fontSize(11).fontColor('#718077');
++                Button('编辑').fontSize(11).enabled(!this.tagBusy).onClick((): void => { this.editPanelTag(tag); });
++                Button(this.confirmDeleteTagId === tag.id ? '确认删除' : '删除').fontSize(11).fontColor('#975A4B').enabled(!this.tagBusy)
++                  .onClick((): void => { void this.deletePanelTag(tag); });
++              }.width('100%');
++              if (this.confirmDeleteTagId === tag.id) {
++                Text('从所有书籍移除此标签，书籍与笔记仍保留。').fontSize(12).fontColor('#975A4B').width('100%');
++                Button('取消删除').fontSize(11).enabled(!this.tagBusy).onClick((): void => { this.confirmDeleteTagId = ''; });
++              }
++            }.width('100%');
++          }, (tag: BookTag): string => tag.id + ':' + tag.name + ':' + tag.color + ':' + tag.bookCount.toString());
++        }.width('100%');
++      }.width('100%').layoutWeight(1).scrollBar(BarState.Auto);
++      Text(this.editingTagId.length === 0 ? '新建标签' : '编辑标签').fontSize(15).fontWeight(FontWeight.Medium).fontColor('#315D53').width('100%');
++      TextInput({ placeholder: '标签名称（最多40个字符）', text: this.tagNameDraft }).maxLength(40).enabled(!this.tagBusy)
++        .onChange((value: string): void => { this.tagNameDraft = value; });
++      Flex({ wrap: FlexWrap.Wrap }) {
++        ForEach(TAG_COLORS, (color: string) => {
++          Button(this.tagColorDraft === color ? '✓' : '').width(32).height(32).fontColor(this.tagTextColor(color)).backgroundColor(color).margin(4)
++            .enabled(!this.tagBusy).accessibilityText('标签颜色' + color).onClick((): void => { void this.choosePanelTagColor(color); });
++        }, (color: string): string => color);
++      }.width('100%');
++      Row({ space: 8 }) {
++        TextInput({ placeholder: '#RRGGBB', text: this.tagColorDraft }).maxLength(7).fontSize(13).layoutWeight(1).enabled(!this.tagBusy)
++          .onChange((value: string): void => { this.tagColorDraft = value; });
++        if (this.editingTagId.length > 0) Button('应用颜色').fontSize(12).enabled(!this.tagBusy)
++          .onClick((): void => { void this.choosePanelTagColor(this.tagColorDraft); });
++      }.width('100%');
++      Row({ space: 8 }) {
++        if (this.editingTagId.length > 0) Button('放弃改名').fontSize(12).enabled(!this.tagBusy)
++          .onClick((): void => { this.editingTagId = ''; this.tagNameDraft = ''; this.tagColorDraft = TAG_COLORS[0]; });
++        Button(this.tagBusy ? '保存中…' : this.editingTagId.length === 0 ? (this.tagBookTarget === null ? '新建标签' : '新建并添加') : '保存名称')
++          .fontSize(14).fontColor('#FFFFFF').backgroundColor('#315D53').layoutWeight(1).enabled(!this.tagBusy)
++          .onClick((): void => { void this.savePanelTag(); });
++      }.width('100%');
++    }.width('94%').height('88%').padding(20).backgroundColor('#FFFEFA').borderRadius(22)
++      .shadow({ radius: 24, color: '#33000000' });
++    }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#55000000').onClick((): void => {});
++  }
++
++  @Builder
+   private shelfPage() {
+     Column() {
+       Row({ space: 8 }) {
+@@ -3994,6 +4227,19 @@
+           }, (group: ShelfGroup): string => group.id);
+         }.padding({ left: 22, right: 22, bottom: 8 });
+       }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').height(40);
++      Scroll() {
++        Row({ space: 6 }) {
++          Button('标签管理').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4').onClick((): void => { this.openTagPanel(); });
++          Button(this.shelfTagFilter.length === 0 ? '全部标签 ✓' : '全部标签').fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4')
++            .onClick((): void => { this.chooseTagFilter(''); });
++          if (this.bookTags.length > 0) Button(this.shelfTagFilter.includes(NO_TAG_FILTER) ? '无标签 ✓' : '无标签').fontSize(11)
++            .fontColor('#315D53').backgroundColor('#E5ECE4').onClick((): void => { this.chooseTagFilter(NO_TAG_FILTER); });
++          ForEach(this.bookTags, (tag: BookTag) => {
++            Button(tag.name + (this.shelfTagFilter.includes(tag.id) ? ' ✓' : '')).fontSize(11)
++              .fontColor(this.tagTextColor(tag.color)).backgroundColor(tag.color).onClick((): void => { this.chooseTagFilter(tag.id); });
++          }, (tag: BookTag): string => tag.id + ':' + tag.name + ':' + tag.color + ':' + tag.bookCount.toString());
++        }.padding({ left: 22, right: 22, bottom: 8 });
++      }.width('100%').height(40).scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off);
+       if (this.isLoading) {
+         Column({ space: 12 }) {
+           LoadingProgress().color('#315D53').width(38).height(38);
+@@ -4014,7 +4260,7 @@
+           Text('没有匹配的书籍').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#35473E');
+           Text('试试清空搜索词或切换格式、进度筛选。').fontSize(13).fontColor('#819087');
+           Button('清除筛选').fontSize(13).fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(16)
+-            .onClick((): void => { this.shelfQuery = ''; void this.updateShelf(this.shelfSettings.sort, 'all', 'all', 'all'); });
++            .onClick((): void => { this.shelfQuery = ''; this.shelfTagFilter = []; void this.updateShelf(this.shelfSettings.sort, 'all', 'all', 'all'); });
+         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+       } else {
+         List({ space: 12 }) {
+@@ -4037,6 +4283,15 @@
+                       .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
+                     Button('调整分组').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4')
+                       .borderRadius(11).height(28).onClick((): void => { this.openBookGroup(book); });
++                  }.width('100%');
++                  Row({ space: 5 }) {
++                    ForEach(this.tagsForBook(book.id).slice(0, 3), (tag: BookTag) => {
++                      Text(tag.name).fontSize(10).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).padding(4).borderRadius(7)
++                        .backgroundColor(tag.color).fontColor(this.tagTextColor(tag.color)).constraintSize({ maxWidth: 70 });
++                    }, (tag: BookTag): string => tag.id + ':' + tag.name + ':' + tag.color + ':' + tag.bookCount.toString());
++                    Blank();
++                    Button('标签').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4').height(26)
++                      .onClick((): void => { this.openTagPanel(book); });
+                   }.width('100%');
+                   Row({ space: 8 }) {
+                     Progress({ value: book.progress * 100, total: 100, type: ProgressType.Linear })
+--- before/entry/src/main/ets/data/BookTags.ets
++++ entry/src/main/ets/data/BookTags.ets
+@@ -0,0 +1,52 @@
++import { Book } from '../model/ReaderModels';
++import { BookTagLink } from '../model/BookTagModels';
++
++export const TAG_COLORS: string[] = ['#315d53', '#56896e', '#b67b51', '#5c7cba', '#ad5e7b', '#8062a2', '#bd8936', '#637580'];
++
++export function normalizedTagName(value: string): string {
++  if (typeof value !== 'string') throw new Error('标签名称无效');
++  const name: string = value.trim();
++  if (name.length === 0) throw new Error('请输入标签名称');
++  if (name.length > 40) throw new Error('标签名称不能超过40个字符');
++  if (/[\u0000-\u001F\u007F]/.test(name)) throw new Error('标签名称包含无效字符');
++  return name;
++}
++
++export function normalizedTagColor(value: string): string {
++  if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) throw new Error('标签颜色需为#加六位十六进制色值');
++  return value.toLowerCase();
++}
++
++export const NO_TAG_FILTER: string = '__no_tag__';
++
++/** 普通多选取交集，“无标签”与普通标签互斥；筛选仅存内存。 */
++export function toggleBookTagFilter(current: string[], id: string): string[] {
++  if (id === NO_TAG_FILTER) return current.includes(NO_TAG_FILTER) ? [] : [NO_TAG_FILTER];
++  const selected: string[] = current.filter((value: string): boolean => value !== NO_TAG_FILTER && value !== id);
++  if (!current.includes(id)) selected.push(id);
++  return selected;
++}
++
++export function filterTaggedBooks(books: Book[], selected: string[], links: BookTagLink[]): Book[] {
++  if (selected.length === 0) return books.slice();
++  const tagsByBook: Map<string, string[]> = new Map<string, string[]>();
++  for (const link of links) {
++    const tags: string[] = tagsByBook.get(link.bookId) ?? [];
++    tags.push(link.tagId);
++    tagsByBook.set(link.bookId, tags);
++  }
++  return books.filter((book: Book): boolean => {
++    const tags: string[] = tagsByBook.get(book.id) ?? [];
++    return selected.includes(NO_TAG_FILTER) ? tags.length === 0 : selected.every((id: string): boolean => tags.includes(id));
++  });
++}
++
++export function normalizedTagIds(value: string[]): string[] {
++  if (!Array.isArray(value) || value.length > 200) throw new Error('所选标签数量无效');
++  const ids: string[] = [];
++  for (const id of value) {
++    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('标签标识无效');
++    if (!ids.includes(id)) ids.push(id);
++  }
++  return ids;
++}
+--- before/entry/src/main/ets/model/BookTagModels.ets
++++ entry/src/main/ets/model/BookTagModels.ets
+@@ -0,0 +1,11 @@
++export interface BookTag {
++  id: string;
++  name: string;
++  color: string;
++  bookCount: number;
++}
++
++export interface BookTagLink {
++  bookId: string;
++  tagId: string;
++}

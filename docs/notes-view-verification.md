@@ -34,7 +34,7 @@
 
 ## 产物与构建
 
-[本批未签名HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)：**1,135,514字节**。
+[本批未签名HAP](<../deliverables/PaperBoat-notes-view-20261211-unsigned.hap>)：**1,135,514字节**。
 
 ```text
 SHA-256 59ba694a737526e65eb5d93fedfe5231ccaf3ce164dabb618bd2e7a0354ea1b8
@@ -42,7 +42,7 @@ SHA-256 59ba694a737526e65eb5d93fedfe5231ccaf3ce164dabb618bd2e7a0354ea1b8
 
 [构建输入证明](<../tests/notes-view-final-20261211/build-workspace.json>)采用隔离目录 `F:\DSH\.paperboat-build\paperboat-nqy8k9`；构建前后均校验源码并将产物回写工程。[独立日志副本](<../deliverables/build-notes-view-20261211.log>)随包保留。目标26.0.1/API26、最低兼容声明API12；旧设备行为未验证。构建仍有可抛异常、弃用、模块SemVer和签名配置警告，不称零警告。
 
-[上一批批注HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)、[历史冻结交付](<../../PaperBoat-alignment-20261210/README.md>)及历史GitHub预发布均保留；本批没有上传或发布GitHub。
+[上一批批注HAP](<../deliverables/PaperBoat-notes-20261211-unsigned.hap>)、[历史冻结交付](<../../PaperBoat-alignment-20261210/README.md>)及历史GitHub预发布均保留；本批没有上传或发布GitHub。
 
 ## 边界与后续
 

@@ -1,0 +1,68 @@
+{
+  "verifiedAt": "2026-12-15T05:36:40.198Z",
+  "purpose": "Book cover POSIX path alias hardening on the v9 detail implementation",
+  "upstreamCommit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "databaseVersion": 9,
+  "fix": "Reject backslashes in controlled cover paths when the actual HarmonyOS root is POSIX; add two path-alias regression assertions.",
+  "regression": {
+    "node": "v24.22.3",
+    "hostTests": 354,
+    "hostPassed": 354,
+    "statisticsTests": 75,
+    "statisticsPassed": 75,
+    "commandsExitCode": 0,
+    "zipExitCode": 0,
+    "sourceHashesStable": true,
+    "runs": [
+      {
+        "name": "host",
+        "exitCode": 0,
+        "tests": 354,
+        "passed": 354,
+        "logSha256": "66fef6aed0988104dc2477be561d1ae934142b3b1dac25a452711cd8815a7352"
+      },
+      {
+        "name": "statistics",
+        "exitCode": 0,
+        "tests": 75,
+        "passed": 75,
+        "logSha256": "c50041e376e75eb9417a90a1567e10ca82eedc2ab6430ef08eb35010f1e1eaae"
+      },
+      {
+        "name": "commands",
+        "exitCode": 0,
+        "logSha256": "ac692740b2fec66e9473c29dd611cc18eeb5ab8e43366a2cbee840c70adae98e"
+      },
+      {
+        "name": "zip",
+        "exitCode": 0,
+        "logSha256": "b393f21f80235b26a4a3d429d7737fa77df228641b25a85f69d1eb845fe1075f"
+      }
+    ],
+    "receiptSha256": "65fc67cfad13c614736d0448c0b7c24eccce8a0351ce537802cdc866f122ec3b"
+  },
+  "build": {
+    "mode": "verified-input-snapshot",
+    "inputCount": 77,
+    "tasksTotal": 34,
+    "tasksExecuted": 34,
+    "buildLog": "deliverables/build-details-hardening-20261215.log",
+    "buildLogSha256": "b0c4f3497bdbdbb5a58961ab14cc058851b251eb3c4f022076d66b978392ec2b",
+    "hapBytes": 2134992,
+    "hapSha256": "274589ada3f7e5b48f2fd2d005aa9dd8d062f98fae3ada75cbdb132df8cd3a4b",
+    "compiledArktsBytes": 1233432,
+    "readerAssets": 21,
+    "packageEntries": 29,
+    "zipCrcVerified": true,
+    "noInternetPermission": true,
+    "signed": false
+  },
+  "artifact": "deliverables/PaperBoat-details-hardening-20261215-unsigned.hap",
+  "device": {
+    "hdcTargets": "[Empty]",
+    "harmonyDeviceAcceptance": false,
+    "imageKitDeviceVerified": false,
+    "originalClientRoundtrip": false,
+    "servicesVerified": false
+  }
+}

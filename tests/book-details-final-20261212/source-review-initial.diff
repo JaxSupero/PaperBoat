@@ -1,0 +1,1338 @@
+--- /dev/null
++++ b/entry/src/main/ets/components/ShelfCover.ets
+@@ -0,0 +1,52 @@
++// [API 12+] 书架只解码进入可视区域的缩略图。外层按书籍和封面路径生成列表键。
++import { image } from '@kit.ImageKit';
++import { loadBookCoverPixelMap } from '../data/BookCover';
++
++@Component
++export struct ShelfCover {
++  @Prop coverPath: string = '';
++  @Prop format: string = '';
++  @State private pixels: image.PixelMap | null = null;
++  private generation: number = 0;
++  private visible: boolean = false;
++
++  aboutToDisappear(): void {
++    this.setVisible(false);
++  }
++
++  private setVisible(value: boolean): void {
++    if (value === this.visible) return;
++    this.visible = value;
++    this.generation++;
++    if (!value) {
++      const old: image.PixelMap | null = this.pixels;
++      this.pixels = null;
++      if (old !== null) void old.release().catch((): void => {});
++    } else if (this.coverPath.length > 0) {
++      void this.load(this.coverPath, this.generation);
++    }
++  }
++
++  private async load(path: string, generation: number): Promise<void> {
++    try {
++      const next: image.PixelMap = await loadBookCoverPixelMap(path, true);
++      if (this.generation !== generation || this.coverPath !== path || !this.visible) {
++        await next.release();
++        return;
++      }
++      this.pixels = next;
++    } catch (_) { /* 文件不可用时仍可从占位封面打开本书。 */ }
++  }
++
++  build() {
++    Stack() {
++      if (this.pixels !== null) {
++        Image(this.pixels).width(62).height(82).objectFit(ImageFit.Cover);
++      } else {
++        Text('读').fontSize(27).fontWeight(FontWeight.Bold).fontColor('#EFF3E8');
++      }
++    }.width(62).height(82).borderRadius(8).clip(true)
++    .backgroundColor(this.format === 'epub' ? '#54786A' : '#B67B51')
++    .onVisibleAreaChange([0], (visible: boolean): void => { this.setVisible(visible); });
++  }
++}
+--- /dev/null
++++ b/entry/src/main/ets/data/BookCover.ets
+@@ -0,0 +1,88 @@
++import { image } from '@kit.ImageKit';
++import { fileIo } from '@kit.CoreFileKit';
++
++const MAX_COVER_BYTES: number = 12 * 1024 * 1024;
++const MAX_COVER_DIMENSION: number = 1600;
++
++/** The store supplies a canonical path under books/<bookId>/covers. */
++export function isControlledBookCoverPath(path: string, root: string, bookId: string): boolean {
++  const canonicalPath: string = path.replace(/\\/g, '/');
++  const canonicalRoot: string = root.replace(/\\/g, '/').replace(/\/$/, '');
++  if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId) || canonicalPath.indexOf('..') >= 0) return false;
++  const prefix: string = canonicalRoot + '/' + bookId + '/covers/';
++  if (!canonicalPath.startsWith(prefix)) return false;
++  const filename: string = canonicalPath.substring(prefix.length);
++  return /^[A-Za-z0-9_-]{1,80}\.png$/.test(filename);
++}
++
++/** 封面文件来自应用自己的编码器，提交前仍需拒绝空文件、截断和伪装的图片。 */
++export async function verifyPackedCover(path: string): Promise<void> {
++  const stat: fileIo.Stat = await fileIo.lstat(path);
++  if (stat.isSymbolicLink() || !stat.isFile() || stat.size < 58 || stat.size > MAX_COVER_BYTES) {
++    throw new Error('压缩后的封面大小无效');
++  }
++  const file: fileIo.File = await fileIo.open(path, fileIo.OpenMode.READ_ONLY | fileIo.OpenMode.NOFOLLOW);
++  try {
++    const data: ArrayBuffer = new ArrayBuffer(stat.size);
++    if (await fileIo.read(file.fd, data) !== stat.size) throw new Error('封面编码结果不完整');
++    const bytes: DataView = new DataView(data);
++    if (bytes.getUint32(0) !== 0x89504e47 || bytes.getUint32(4) !== 0x0d0a1a0a ||
++      bytes.getUint32(8) !== 13 || bytes.getUint32(12) !== 0x49484452 ||
++      !validDimensions(bytes.getUint32(16), bytes.getUint32(20)) ||
++      Math.max(bytes.getUint32(16), bytes.getUint32(20)) > MAX_COVER_DIMENSION) {
++      throw new Error('封面编码结果不是有效PNG');
++    }
++    // 跳过 IHDR，沿块长度寻找实际的图像数据和完整 IEND，不接受只有 PNG 魔数的短写。
++    let offset: number = 33;
++    let hasData: boolean = false;
++    while (offset <= stat.size - 12) {
++      const length: number = bytes.getUint32(offset);
++      const type: number = bytes.getUint32(offset + 4);
++      if (length > stat.size - offset - 12) break;
++      if (type === 0x49444154 && length > 0) hasData = true;
++      if (type === 0x49454e44) {
++        if (hasData && length === 0 && offset === stat.size - 12 && bytes.getUint32(offset + 8) === 0xae426082) return;
++        break;
++      }
++      offset += 12 + length;
++    }
++    throw new Error('封面编码结果不完整');
++  } finally {
++    await fileIo.close(file);
++  }
++}
++
++/** 详情与书架各自拥有独立的 PixelMap，退出对应视图时释放。 */
++export async function loadBookCoverPixelMap(path: string, thumbnail: boolean = false): Promise<image.PixelMap> {
++  if (!/^[A-Za-z0-9_-]{1,80}\.png$/.test(path.substring(path.lastIndexOf('/') + 1)) || path.indexOf('..') >= 0) {
++    throw new Error('封面缓存路径无效');
++  }
++  const stat: fileIo.Stat = await fileIo.lstat(path);
++  if (stat.isSymbolicLink() || !stat.isFile() || stat.size <= 0 || stat.size > MAX_COVER_BYTES) {
++    throw new Error('封面文件不可用');
++  }
++  const file: fileIo.File = await fileIo.open(path, fileIo.OpenMode.READ_ONLY | fileIo.OpenMode.NOFOLLOW);
++  let source: image.ImageSource | undefined = undefined;
++  try {
++    source = image.createImageSource(file.fd);
++    const info: image.ImageInfo = await source.getImageInfo();
++    if (!validDimensions(info.size.width, info.size.height)) throw new Error('封面尺寸无效');
++    const bounded: image.Size = boundedSize(info.size.width, info.size.height, thumbnail ? 256 : MAX_COVER_DIMENSION);
++    return await source.createPixelMap({ desiredSize: bounded });
++  } finally {
++    if (source !== undefined) {
++      try { await source.release(); } catch (_) { /* 不覆盖解码结果。 */ }
++    }
++    try { await fileIo.close(file); } catch (_) { /* 独立释放，保留原始错误或已返回的 PixelMap。 */ }
++  }
++}
++
++function validDimensions(width: number, height: number): boolean {
++  return Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0 &&
++    width <= 16000 && height <= 16000 && width * height <= 40000000;
++}
++
++function boundedSize(width: number, height: number, limit: number): image.Size {
++  const ratio: number = Math.min(1, limit / Math.max(width, height));
++  return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
++}
+--- /dev/null
++++ b/entry/src/main/ets/data/BookDetails.ets
+@@ -0,0 +1,24 @@
++const MAX_BOOK_TEXT_LENGTH: number = 512;
++const BOOK_CONTROL_CHARACTERS: RegExp = /[\u0000-\u001f\u007f]/;
++
++export function normalizedBookTitle(value: string): string {
++  const normalized: string = value.replace(/[\r\n]+/g, ' ').trim();
++  if (normalized.length === 0) throw new Error('书名不能为空');
++  if (normalized.length > MAX_BOOK_TEXT_LENGTH) throw new Error('书名不能超过 512 个字符');
++  if (BOOK_CONTROL_CHARACTERS.test(normalized)) throw new Error('书名包含不可用控制字符');
++  return normalized;
++}
++
++export function normalizedBookAuthor(value: string): string {
++  const normalized: string = value.trim();
++  if (normalized.length > MAX_BOOK_TEXT_LENGTH) throw new Error('作者不能超过 512 个字符');
++  if (BOOK_CONTROL_CHARACTERS.test(normalized)) throw new Error('作者包含不可用控制字符');
++  return normalized;
++}
++
++export function normalizedBookRating(value: number): number {
++  if (!Number.isFinite(value) || value < 0 || value > 5 || !Number.isInteger(value * 2)) {
++    throw new Error('评分必须是 0 到 5 之间的半星值');
++  }
++  return value;
++}
+--- a/entry/src/main/ets/data/ReaderStore.ets
++++ b/entry/src/main/ets/data/ReaderStore.ets
+@@ -26,7 +26,11 @@
+ import { DashboardSummary, DashboardBook, DashboardHighlight } from '../model/DashboardModels';
+ import { normalizeDashboardTiles } from './DashboardLayout';
+ import { BookTag, BookTagLink } from '../model/BookTagModels';
++import { BookReadingDay, BookDetails, BookCover } from '../model/BookDetailModels';
+ import { normalizedTagName, normalizedTagColor, normalizedTagIds } from './BookTags';
++import { normalizedBookAuthor, normalizedBookRating, normalizedBookTitle } from './BookDetails';
++import { isControlledBookCoverPath, verifyPackedCover } from './BookCover';
++import { image } from '@kit.ImageKit';
+ import { emptyDashboardSummary, dashboardReadingStreak, trailingReadingDays, ReadingStreak } from './DashboardStatistics';
+ 
+ export interface BookBinaryChunk {
+@@ -70,54 +74,53 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 8) {
+-      await db.close();
+-      throw new Error('阅读数据版本较新，请使用更新版本的应用');
+-    }
+-    await db.executeSql('PRAGMA foreign_keys = ON');
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS books (' +
+-      'id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, format TEXT NOT NULL, ' +
+-      'path TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, ' +
+-      'last_read_at INTEGER NOT NULL DEFAULT 0, progress REAL NOT NULL DEFAULT 0, ' +
+-      'location TEXT NOT NULL DEFAULT \'\', chapter_label TEXT NOT NULL DEFAULT \'\', ' +
+-      'encoding TEXT NOT NULL DEFAULT \'\', manifest_path TEXT NOT NULL DEFAULT \'\')');
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS chapters (' +
+-      'book_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, ' +
+-      'href TEXT NOT NULL, path TEXT NOT NULL DEFAULT \'\', char_count INTEGER NOT NULL DEFAULT 0, ' +
+-      'PRIMARY KEY(book_id, chapter_index), FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS bookmarks (' +
+-      'id TEXT PRIMARY KEY, book_id TEXT NOT NULL, location TEXT NOT NULL, label TEXT NOT NULL, ' +
+-      'excerpt TEXT NOT NULL DEFAULT \'\', progress REAL NOT NULL, created_at INTEGER NOT NULL, ' +
+-      'UNIQUE(book_id, location), FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
+-    await db.executeSql('CREATE INDEX IF NOT EXISTS bookmarks_book ON bookmarks(book_id, created_at DESC)');
+-    // 版本 1 的书架、章节和书签原样保留，统计是独立的增量表。
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS reading_activity (' +
+-      'batch_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, local_date TEXT NOT NULL, ' +
+-      'duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0), last_read_at INTEGER NOT NULL)');
+-    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_date ON reading_activity(local_date)');
+-    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_session ON reading_activity(session_id)');
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_groups (' +
+-      'id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, created_at INTEGER NOT NULL)');
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_book_groups (' +
+-      'book_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, ' +
+-      'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE, ' +
+-      'FOREIGN KEY(group_id) REFERENCES shelf_groups(id) ON DELETE CASCADE)');
+-    await db.executeSql('CREATE INDEX IF NOT EXISTS shelf_book_groups_group ON shelf_book_groups(group_id)');
+-    await db.executeSql('CREATE TABLE IF NOT EXISTS reading_annotations (' +
+-      'id TEXT PRIMARY KEY, book_id TEXT NOT NULL, location TEXT NOT NULL, text TEXT NOT NULL, ' +
+-      'chapter TEXT NOT NULL DEFAULT \'\', kind TEXT NOT NULL CHECK(kind IN (\'highlight\',\'underline\')), ' +
+-      'color TEXT NOT NULL CHECK(color IN (\'#66ccff\',\'#ff0000\',\'#00ff00\',\'#eb3bff\',\'#ffd700\')), ' +
+-      'note TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, ' +
+-      'progress REAL NOT NULL CHECK(progress >= 0 AND progress <= 1), ' +
+-      'CHECK(length(id) BETWEEN 1 AND 128), CHECK(length(book_id) BETWEEN 1 AND 80), ' +
+-      'CHECK(length(location) BETWEEN 10 AND 16384 AND location LIKE \'epubcfi(%\'), ' +
+-      'CHECK(length(text) BETWEEN 1 AND 20000), CHECK(length(note) <= 10000), ' +
+-      'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
+-    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC)');
+-    await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location)');
+-    // v5原文件身份、v6书签字段、v7统计书籍归属保持同一增量迁移事务。
+-    db.beginTransaction();
++    let openSucceeded: boolean = false;
+     try {
++      if (db.version > 9) throw new Error('阅读数据版本较新，请使用更新版本的应用');
++      await db.executeSql('PRAGMA foreign_keys = ON');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS books (' +
++        'id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, format TEXT NOT NULL, ' +
++        'path TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, ' +
++        'last_read_at INTEGER NOT NULL DEFAULT 0, progress REAL NOT NULL DEFAULT 0, ' +
++        'location TEXT NOT NULL DEFAULT \'\', chapter_label TEXT NOT NULL DEFAULT \'\', ' +
++        'encoding TEXT NOT NULL DEFAULT \'\', manifest_path TEXT NOT NULL DEFAULT \'\')');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS chapters (' +
++        'book_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, ' +
++        'href TEXT NOT NULL, path TEXT NOT NULL DEFAULT \'\', char_count INTEGER NOT NULL DEFAULT 0, ' +
++        'PRIMARY KEY(book_id, chapter_index), FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS bookmarks (' +
++        'id TEXT PRIMARY KEY, book_id TEXT NOT NULL, location TEXT NOT NULL, label TEXT NOT NULL, ' +
++        'excerpt TEXT NOT NULL DEFAULT \'\', progress REAL NOT NULL, created_at INTEGER NOT NULL, ' +
++        'UNIQUE(book_id, location), FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS bookmarks_book ON bookmarks(book_id, created_at DESC)');
++      // 版本 1 的书架、章节和书签原样保留，统计是独立的增量表。
++      await db.executeSql('CREATE TABLE IF NOT EXISTS reading_activity (' +
++        'batch_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, local_date TEXT NOT NULL, ' +
++        'duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0), last_read_at INTEGER NOT NULL)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_date ON reading_activity(local_date)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS reading_activity_session ON reading_activity(session_id)');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_groups (' +
++        'id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, created_at INTEGER NOT NULL)');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS shelf_book_groups (' +
++        'book_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, ' +
++        'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE, ' +
++        'FOREIGN KEY(group_id) REFERENCES shelf_groups(id) ON DELETE CASCADE)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS shelf_book_groups_group ON shelf_book_groups(group_id)');
++      await db.executeSql('CREATE TABLE IF NOT EXISTS reading_annotations (' +
++        'id TEXT PRIMARY KEY, book_id TEXT NOT NULL, location TEXT NOT NULL, text TEXT NOT NULL, ' +
++        'chapter TEXT NOT NULL DEFAULT \'\', kind TEXT NOT NULL CHECK(kind IN (\'highlight\',\'underline\')), ' +
++        'color TEXT NOT NULL CHECK(color IN (\'#66ccff\',\'#ff0000\',\'#00ff00\',\'#eb3bff\',\'#ffd700\')), ' +
++        'note TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, ' +
++        'progress REAL NOT NULL CHECK(progress >= 0 AND progress <= 1), ' +
++        'CHECK(length(id) BETWEEN 1 AND 128), CHECK(length(book_id) BETWEEN 1 AND 80), ' +
++        'CHECK(length(location) BETWEEN 10 AND 16384 AND location LIKE \'epubcfi(%\'), ' +
++        'CHECK(length(text) BETWEEN 1 AND 20000), CHECK(length(note) <= 10000), ' +
++        'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC)');
++      await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location)');
++      // v5原文件身份、v6书签字段、v7统计书籍归属保持同一增量迁移事务。
++      db.beginTransaction();
++      try {
+       const columns: relationalStore.ResultSet = await db.querySql('PRAGMA table_info(books)');
+       let hasMd5: boolean = false;
+       try {
+@@ -165,16 +168,26 @@
+         'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE, ' +
+         'FOREIGN KEY(tag_id) REFERENCES book_tags(id) ON DELETE CASCADE)');
+       await db.executeSql('CREATE INDEX IF NOT EXISTS book_tag_links_tag ON book_tag_links(tag_id)');
+-      db.version = 8;
++      // v9详情字段与原书数据分表，评分和封面不会扩展或改写Book契约。
++      await db.executeSql('CREATE TABLE IF NOT EXISTS book_details (' +
++        'book_id TEXT PRIMARY KEY, rating REAL NOT NULL DEFAULT 0 CHECK(rating >= 0 AND rating <= 5), ' +
++        'cover_path TEXT NOT NULL DEFAULT \'\', metadata_edited INTEGER NOT NULL DEFAULT 0, ' +
++        'updated_at INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
++      db.version = 9;
+       db.commit();
+-    } catch (error) {
+-      db.rollBack();
+-      await db.close();
+-      throw error instanceof Error ? error : new Error(String(error));
+-    }
+-    const settings: preferences.Preferences = await preferences.getPreferences(context, { name: 'reader_settings' });
+-    this.db = db;
+-    this.settings = settings;
++      } catch (error) {
++        try { db.rollBack(); } catch (_) { /* The initial SQL error remains authoritative. */ }
++        throw error instanceof Error ? error : new Error(String(error));
++      }
++      const settings: preferences.Preferences = await preferences.getPreferences(context, { name: 'reader_settings' });
++      this.db = db;
++      this.settings = settings;
++      openSucceeded = true;
++    } finally {
++      if (!openSucceeded) {
++        try { await db.close(); } catch (_) { /* Keep the initialization or migration error. */ }
++      }
++    }
+   }
+ 
+   private database(): relationalStore.RdbStore {
+@@ -627,12 +640,290 @@
+     });
+   }
+ 
+-  updateMetadata(bookId: string, title: string, author: string): Promise<void> {
+-    return this.enqueue(async (): Promise<void> => {
+-      const safeTitle: string = title.trim().substring(0, 512);
++  updateMetadata(bookId: string, title: string, author: string): Promise<boolean> {
++    return this.enqueue(async (): Promise<boolean> => {
++      const book: Book = await this.findBook(bookId);
++      const detail: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT metadata_edited FROM book_details WHERE book_id = ?', [bookId]);
++      let edited: boolean = false;
++      try {
++        edited = detail.goToNextRow() && this.numberValue(detail, 'metadata_edited') !== 0;
++      } finally {
++        detail.close();
++      }
++      if (edited) return false;
++      const safeTitle: string = title.replace(/[\r\n]+/g, ' ').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
++        .trim().substring(0, 512);
++      const safeAuthor: string = author.replace(/[\r\n]+/g, ' ').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
++        .trim().substring(0, 512);
+       await this.database().executeSql('UPDATE books SET title = CASE WHEN ? = \'\' THEN title ELSE ? END, ' +
+-        'author = ? WHERE id = ?', [safeTitle, safeTitle, author.substring(0, 512), bookId]);
+-    });
++        'author = ? WHERE id = ?', [safeTitle, safeTitle, safeAuthor, book.id]);
++      return true;
++    });
++  }
++
++  saveBookMetadata(bookId: string, title: string, author: string): Promise<void> {
++    let safeTitle: string;
++    let safeAuthor: string;
++    try {
++      safeTitle = normalizedBookTitle(title);
++      safeAuthor = normalizedBookAuthor(author);
++    } catch (error) {
++      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
++    }
++    return this.enqueue(async (): Promise<void> => {
++      await this.findBook(bookId);
++      const db: relationalStore.RdbStore = this.database();
++      const now: number = Date.now();
++      db.beginTransaction();
++      try {
++        await db.executeSql('UPDATE books SET title = ?, author = ? WHERE id = ?', [safeTitle, safeAuthor, bookId]);
++        await db.executeSql('INSERT INTO book_details (book_id,metadata_edited,updated_at) VALUES (?,1,?) ' +
++          'ON CONFLICT(book_id) DO UPDATE SET metadata_edited = 1, updated_at = excluded.updated_at', [bookId, now]);
++        db.commit();
++      } catch (error) {
++        db.rollBack();
++        throw error instanceof Error ? error : new Error(String(error));
++      }
++    });
++  }
++
++  setBookRating(bookId: string, rating: number): Promise<void> {
++    let safeRating: number;
++    try {
++      safeRating = normalizedBookRating(rating);
++    } catch (error) {
++      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
++    }
++    return this.enqueue(async (): Promise<void> => {
++      await this.findBook(bookId);
++      const now: number = Date.now();
++      await this.database().executeSql('INSERT INTO book_details (book_id,rating,updated_at) VALUES (?,?,?) ' +
++        'ON CONFLICT(book_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at',
++        [bookId, safeRating, now]);
++    });
++  }
++
++  loadBookDetails(bookId: string, offset: number = 0): Promise<BookDetails> {
++    if (!Number.isSafeInteger(offset) || offset < 0) return Promise.reject(new Error('阅读历史分页位置无效'));
++    return this.enqueue(async (): Promise<BookDetails> => {
++      const db: relationalStore.RdbStore = this.database();
++      const detailsResult: relationalStore.ResultSet = await db.querySql(
++        'SELECT b.*, COALESCE(d.rating,0) AS detail_rating, COALESCE(d.cover_path,\'\') AS detail_cover_path, ' +
++        'COALESCE(d.metadata_edited,0) AS detail_metadata_edited, COALESCE(d.updated_at,0) AS detail_updated_at ' +
++        'FROM books b LEFT JOIN book_details d ON d.book_id = b.id WHERE b.id = ?', [bookId]);
++      let book: Book;
++      let rating: number = 0;
++      let coverPath: string = '';
++      let metadataEdited: boolean = false;
++      let updatedAt: number = 0;
++      try {
++        if (!detailsResult.goToNextRow()) throw new Error('这本书已从书架移除');
++        book = this.bookFromRow(detailsResult);
++        rating = this.numberValue(detailsResult, 'detail_rating');
++        coverPath = this.stringValue(detailsResult, 'detail_cover_path');
++        metadataEdited = this.numberValue(detailsResult, 'detail_metadata_edited') !== 0;
++        updatedAt = this.numberValue(detailsResult, 'detail_updated_at');
++      } finally {
++        detailsResult.close();
++      }
++      if (coverPath.length > 0) coverPath = await this.checkedBookCoverPath(bookId, coverPath);
++      const aggregate: relationalStore.ResultSet = await db.querySql(
++        'SELECT COALESCE(SUM(duration_ms),0) AS total_ms, COUNT(DISTINCT session_id) AS sessions, ' +
++        'COUNT(DISTINCT local_date) AS days FROM reading_activity WHERE book_id = ?', [bookId]);
++      let totalDurationMs: number = 0;
++      let sessionCount: number = 0;
++      let dayCount: number = 0;
++      try {
++        if (aggregate.goToNextRow()) {
++          totalDurationMs = this.numberValue(aggregate, 'total_ms');
++          sessionCount = this.numberValue(aggregate, 'sessions');
++          dayCount = this.numberValue(aggregate, 'days');
++        }
++      } finally {
++        aggregate.close();
++      }
++      const pageSize: number = 50;
++      const maxPageOffset: number = Math.floor(Math.max(0, dayCount - 1) / pageSize) * pageSize;
++      const dayOffset: number = Math.min(offset, maxPageOffset);
++      const dayResult: relationalStore.ResultSet = await db.querySql(
++        'SELECT local_date, SUM(duration_ms) AS duration_ms, COUNT(DISTINCT session_id) AS sessions ' +
++        'FROM reading_activity WHERE book_id = ? GROUP BY local_date ORDER BY local_date DESC LIMIT ? OFFSET ?',
++        [bookId, pageSize, dayOffset]);
++      const days: BookReadingDay[] = [];
++      try {
++        while (dayResult.goToNextRow()) {
++          days.push({ date: this.stringValue(dayResult, 'local_date'),
++            durationMs: this.numberValue(dayResult, 'duration_ms'), sessionCount: this.numberValue(dayResult, 'sessions') });
++        }
++      } finally {
++        dayResult.close();
++      }
++      return { book: book, rating: rating, coverPath: coverPath, metadataEdited: metadataEdited, updatedAt: updatedAt,
++        totalDurationMs: totalDurationMs, sessionCount: sessionCount, days: days, dayCount: dayCount, dayOffset: dayOffset };
++    });
++  }
++
++  listBookCovers(): Promise<BookCover[]> {
++    return this.enqueue(async (): Promise<BookCover[]> => {
++      const rows: relationalStore.ResultSet = await this.database().querySql(
++        'SELECT b.id AS book_id, d.cover_path AS cover_path FROM books b ' +
++        'JOIN book_details d ON d.book_id = b.id WHERE d.cover_path <> \'\' ORDER BY b.id');
++      const covers: BookCover[] = [];
++      try {
++        while (rows.goToNextRow()) {
++          const bookId: string = this.stringValue(rows, 'book_id');
++          const coverPath: string = this.stringValue(rows, 'cover_path');
++          const safePath: string = await this.checkedBookCoverPath(bookId, coverPath);
++          if (safePath.length > 0) covers.push({ bookId: bookId, coverPath: safePath });
++        }
++      } finally {
++        rows.close();
++      }
++      return covers;
++    });
++  }
++
++  replaceBookCover(bookId: string, uri: string): Promise<void> {
++    return this.enqueue(async (): Promise<void> => this.replaceBookCoverInsideQueue(bookId, uri));
++  }
++
++  private async replaceBookCoverInsideQueue(bookId: string, uri: string): Promise<void> {
++    await this.findBook(bookId);
++    const directory: string = this.bookDirectory(bookId);
++    const coversDirectory: string = directory + '/covers';
++    await this.checkedDirectory(this.root);
++    await this.checkedDirectory(directory);
++    if (await fileIo.access(coversDirectory)) await this.checkedDirectory(coversDirectory);
++    else await fileIo.mkdir(coversDirectory, false);
++    const coverId: string = util.generateRandomUUID(false);
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(coverId)) throw new Error('封面缓存标识无效');
++    const claimDirectory: string = coversDirectory + '/.claim-' + coverId;
++    let sourceFile: fileIo.File | undefined = undefined;
++    let source: image.ImageSource | undefined = undefined;
++    let pixelMap: image.PixelMap | undefined = undefined;
++    let packer: image.ImagePacker | undefined = undefined;
++    let targetFile: fileIo.File | undefined = undefined;
++    let committed: boolean = false;
++    let ownsClaim: boolean = false;
++    let ownsTarget: boolean = false;
++    let oldCover: string = '';
++    const targetPath: string = coversDirectory + '/' + coverId + '.png';
++    try {
++      // A private claim directory atomically reserves this generated name between Store instances.
++      await fileIo.mkdir(claimDirectory, false);
++      ownsClaim = true;
++      if (await fileIo.access(targetPath)) throw new Error('封面缓存已存在，请重试');
++      sourceFile = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
++      const inputFile: fileIo.File = sourceFile;
++      const sourceStat: fileIo.Stat = await fileIo.stat(inputFile.fd);
++      if (!sourceStat.isFile() || sourceStat.size <= 0 || sourceStat.size > 20 * 1024 * 1024) {
++        throw new Error('封面文件必须是 20 MB 以内的普通图片');
++      }
++      source = image.createImageSource(inputFile.fd);
++      const info: image.ImageInfo = await source.getImageInfo();
++      if (!Number.isInteger(info.size.width) || !Number.isInteger(info.size.height) || info.size.width <= 0 ||
++        info.size.height <= 0 || info.size.width > 16000 || info.size.height > 16000 ||
++        info.size.width * info.size.height > 40000000) throw new Error('封面图片尺寸超出限制');
++      const ratio: number = Math.min(1, 1600 / Math.max(info.size.width, info.size.height));
++      const desired: image.Size = {
++        width: Math.max(1, Math.round(info.size.width * ratio)),
++        height: Math.max(1, Math.round(info.size.height * ratio))
++      };
++      pixelMap = await source.createPixelMap({ desiredSize: desired });
++      packer = image.createImagePacker();
++      if (await fileIo.access(targetPath)) throw new Error('封面缓存已存在，请重试');
++      targetFile = await fileIo.open(targetPath, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.NOFOLLOW);
++      ownsTarget = true;
++      await packer.packToFile(pixelMap, targetFile.fd, { format: 'image/png', quality: 100 });
++      await fileIo.fsync(targetFile.fd);
++      await fileIo.close(targetFile);
++      targetFile = undefined;
++      await verifyPackedCover(targetPath);
++      const db: relationalStore.RdbStore = this.database();
++      const previous: relationalStore.ResultSet = await db.querySql(
++        'SELECT cover_path FROM book_details WHERE book_id = ?', [bookId]);
++      try {
++        if (previous.goToNextRow()) oldCover = this.stringValue(previous, 'cover_path');
++      } finally {
++        previous.close();
++      }
++      const now: number = Date.now();
++      db.beginTransaction();
++      try {
++        await db.executeSql('INSERT INTO book_details (book_id,cover_path,updated_at) VALUES (?,?,?) ' +
++          'ON CONFLICT(book_id) DO UPDATE SET cover_path = excluded.cover_path, updated_at = excluded.updated_at',
++          [bookId, targetPath, now]);
++        db.commit();
++        committed = true;
++      } catch (error) {
++        db.rollBack();
++        throw error instanceof Error ? error : new Error(String(error));
++      }
++    } catch (error) {
++      throw error instanceof Error ? error : new Error(String(error));
++    } finally {
++      if (targetFile !== undefined) {
++        try { await fileIo.close(targetFile); } catch (_) { /* Keep the primary file or SQLite error. */ }
++      }
++      if (source !== undefined) {
++        try { await source.release(); } catch (_) { /* Do not replace the operation result. */ }
++      }
++      if (pixelMap !== undefined) {
++        try { await pixelMap.release(); } catch (_) { /* Do not replace the operation result. */ }
++      }
++      if (packer !== undefined) {
++        try { await packer.release(); } catch (_) { /* Do not replace the operation result. */ }
++      }
++      if (sourceFile !== undefined) {
++        try { await fileIo.close(sourceFile); } catch (_) { /* Do not replace the operation result. */ }
++      }
++      if (committed) {
++        if (oldCover.length > 0 && isControlledBookCoverPath(oldCover, this.root, bookId) && oldCover !== targetPath) {
++          try {
++            await this.checkedDirectory(this.root);
++            await this.checkedDirectory(directory);
++            await this.checkedDirectory(coversDirectory);
++            await this.checkedFile(oldCover);
++            await fileIo.unlink(oldCover);
++          } catch (_) {
++            // A committed replacement remains successful when old-file cleanup fails.
++          }
++        }
++      } else if (ownsTarget) {
++        try {
++          await this.checkedDirectory(this.root);
++          await this.checkedDirectory(directory);
++          await this.checkedDirectory(coversDirectory);
++          if (await fileIo.access(targetPath)) {
++            const owned: fileIo.Stat = await fileIo.lstat(targetPath);
++            if (!owned.isSymbolicLink() && owned.isFile()) await fileIo.unlink(targetPath);
++          }
++        } catch (_) {
++          // Never remove an unowned path or mask the original replacement error.
++        }
++      }
++      if (ownsClaim) {
++        try { await fileIo.rmdir(claimDirectory); } catch (_) { /* A stale claim cannot invalidate the cover result. */ }
++      }
++    }
++  }
++
++  private async checkedBookCoverPath(bookId: string, path: string): Promise<string> {
++    if (!isControlledBookCoverPath(path, this.root, bookId)) return '';
++    try {
++      const directory: string = this.bookDirectory(bookId);
++      await this.checkedDirectory(this.root);
++      await this.checkedDirectory(directory);
++      await this.checkedDirectory(directory + '/covers');
++      await this.checkedFile(path);
++      const stat: fileIo.Stat = await fileIo.lstat(path);
++      if (stat.size <= 0 || stat.size > 12 * 1024 * 1024) return '';
++      return path;
++    } catch (_) {
++      // Stale, missing, or symlinked paths are presented as no cover.
++      return '';
++    }
+   }
+ 
+   getBookmarks(bookId: string): Promise<Bookmark[]> {
+--- a/entry/src/main/ets/data/ShelfLibrary.ets
++++ b/entry/src/main/ets/data/ShelfLibrary.ets
+@@ -5,12 +5,20 @@
+ }
+ 
+ export function normalizeShelfSettings(value: ShelfSettings): ShelfSettings {
+-  return {
+-    sort: value.sort === 'imported' || value.sort === 'title' || value.sort === 'progress' ? value.sort : 'recent',
++  const settings: ShelfSettings = {
++    sort: value.sort === 'imported' || value.sort === 'title' || value.sort === 'author' || value.sort === 'progress' ? value.sort : 'recent',
+     format: value.format === 'txt' || value.format === 'epub' ? value.format : 'all',
+     status: value.status === 'unread' || value.status === 'reading' || value.status === 'finished' ? value.status : 'all',
+     group: typeof value.group === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value.group) ? value.group : 'all'
+   };
++  if (value.direction === 'asc' || value.direction === 'desc') settings.direction = value.direction;
++  return settings;
++}
++
++/** 旧书架没有方向键。保留旧书名升序、时间和进度降序，直到用户显式选择方向。 */
++export function shelfAscending(settings: ShelfSettings): boolean {
++  if (settings.direction === 'asc' || settings.direction === 'desc') return settings.direction === 'asc';
++  return settings.sort === 'title' || settings.sort === 'author';
+ }
+ 
+ export function readingStatus(book: Book): string {
+@@ -33,13 +41,15 @@
+       (safe.status === 'all' || safe.status === readingStatus(book)) &&
+       (needle.length === 0 || book.title.toLocaleLowerCase().includes(needle) || book.author.toLocaleLowerCase().includes(needle));
+   });
++  const sign: number = shelfAscending(safe) ? 1 : -1;
+   return visible.sort((left: Book, right: Book): number => {
+     let order: number = 0;
+     if (safe.sort === 'title') order = left.title.localeCompare(right.title);
+-    else if (safe.sort === 'progress') order = right.progress - left.progress;
+-    else if (safe.sort === 'imported') order = right.createdAt - left.createdAt;
+-    else order = right.lastReadAt - left.lastReadAt;
+-    if (order !== 0) return order;
++    else if (safe.sort === 'author') order = left.author.localeCompare(right.author);
++    else if (safe.sort === 'progress') order = left.progress - right.progress;
++    else if (safe.sort === 'imported') order = left.createdAt - right.createdAt;
++    else order = left.lastReadAt - right.lastReadAt;
++    if (order !== 0) return order * sign;
+     if (right.createdAt !== left.createdAt) return right.createdAt - left.createdAt;
+     return left.id.localeCompare(right.id);
+   });
+--- /dev/null
++++ b/entry/src/main/ets/model/BookDetailModels.ets
+@@ -0,0 +1,25 @@
++import { Book } from './ReaderModels';
++
++export interface BookReadingDay {
++  date: string;
++  durationMs: number;
++  sessionCount: number;
++}
++
++export interface BookDetails {
++  book: Book;
++  rating: number;
++  coverPath: string;
++  metadataEdited: boolean;
++  updatedAt: number;
++  totalDurationMs: number;
++  sessionCount: number;
++  days: BookReadingDay[];
++  dayCount: number;
++  dayOffset: number;
++}
++
++export interface BookCover {
++  bookId: string;
++  coverPath: string;
++}
+--- a/entry/src/main/ets/model/ReaderModels.ets
++++ b/entry/src/main/ets/model/ReaderModels.ets
+@@ -43,6 +43,7 @@
+ 
+ export interface ShelfSettings {
+   sort: string;
++  direction?: string;
+   format: string;
+   status: string;
+   group: string;
+--- a/entry/src/main/ets/pages/Index.ets
++++ b/entry/src/main/ets/pages/Index.ets
+@@ -1,6 +1,7 @@
+ import { common } from '@kit.AbilityKit';
+ import { util } from '@kit.ArkTS';
+ import { picker, fileIo } from '@kit.CoreFileKit';
++import { image } from '@kit.ImageKit';
+ import { pasteboard } from '@kit.BasicServicesKit';
+ import { webview } from '@kit.ArkWeb';
+ import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, ShelfGroup, ShelfBookGroup, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
+@@ -19,8 +20,11 @@
+ import { AnxNotesBookFingerprint, AnxNotesNote, AnxNotesPayload, matchAnxNotesFingerprint, parseAnxNotesJson, serializeAnxNotesJson } from '../data/NoteTransfer';
+ import { prepareAnxNotesImport } from '../data/NotesImport';
+ import { NotesImportResult, PreparedNotesImport } from '../model/NotesImportModels';
+-import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
++import { defaultShelfSettings, filterShelf, shelfAscending } from '../data/ShelfLibrary';
+ import { BookTag, BookTagLink } from '../model/BookTagModels';
++import { BookDetails, BookReadingDay, BookCover } from '../model/BookDetailModels';
++import { ShelfCover } from '../components/ShelfCover';
++import { loadBookCoverPixelMap } from '../data/BookCover';
+ import { TAG_COLORS, NO_TAG_FILTER, toggleBookTagFilter, filterTaggedBooks } from '../data/BookTags';
+ import { BookImportPolicy, BookImportResult } from '../model/BookImportModels';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+@@ -201,6 +205,25 @@
+   @State private confirmDeleteTagId: string = '';
+   @State private tagBusy: boolean = false;
+   private tagPanelId: string = '';
++  private tagOwnerRoute: string = 'shelf';
++  private tagOwnerDetailSessionId: string = '';
++  @State private bookCovers: BookCover[] = [];
++  private readerDetailSessionId: string = '';
++  private detailShelfPage: number = 0;
++  @State private bookDetails: BookDetails | null = null;
++  @State private detailCoverPixelMap: image.PixelMap | null = null;
++  private detailCoverPath: string = '';
++  @State private detailBookId: string = '';
++  @State private detailLoading: boolean = false;
++  @State private detailBusy: boolean = false;
++  @State private detailEditing: boolean = false;
++  @State private detailTitleDraft: string = '';
++  @State private detailAuthorDraft: string = '';
++  @State private detailRatingValue: number = 0;
++  @State private detailError: string = '';
++  @State private detailCoverUnavailable: boolean = false;
++  private detailSessionId: string = '';
++  private detailLoadId: string = '';
+   @State private groupPanel: boolean = false;
+   @State private groupBookTarget: Book | null = null;
+   @State private groupNameDraft: string = '';
+@@ -403,6 +426,11 @@
+     this.shelfAssignments = await this.store.listShelfBookGroups();
+     this.bookTags = await this.store.listBookTags();
+     this.bookTagLinks = await this.store.listBookTagLinks();
++    try {
++      this.bookCovers = await this.store.listBookCovers();
++    } catch (_) {
++      this.bookCovers = [];
++    }
+     this.refreshShelf();
+   }
+ 
+@@ -410,7 +438,7 @@
+     const selected: string = this.shelfSettings.group;
+     if (selected !== 'all' && selected !== 'ungrouped' && !this.shelfGroups.some((group: ShelfGroup): boolean => group.id === selected)) {
+       this.shelfSettings = { sort: this.shelfSettings.sort, format: this.shelfSettings.format,
+-        status: this.shelfSettings.status, group: 'all' };
++        status: this.shelfSettings.status, group: 'all', direction: this.shelfSettings.direction };
+     }
+     this.shelfTagFilter = this.bookTags.length === 0 ? [] : this.shelfTagFilter.filter((id: string): boolean =>
+       id === NO_TAG_FILTER || this.bookTags.some((tag: BookTag): boolean => tag.id === id));
+@@ -445,8 +473,12 @@
+   }
+ 
+   private openTagPanel(book: Book | null = null): void {
+-    if (!this.canChangeHomePage() || this.route !== 'shelf') return;
++    const fromDetail: boolean = this.route === 'bookDetail' && book !== null && book.id === this.detailBookId &&
++      this.detailEditing && this.detailActionReady();
++    if (!fromDetail && (!this.canChangeHomePage() || this.route !== 'shelf')) return;
+     if (book !== null && !this.books.some((item: Book): boolean => item.id === book.id)) return;
++    this.tagOwnerRoute = this.route;
++    this.tagOwnerDetailSessionId = fromDetail ? this.detailSessionId : '';
+     this.tagPanelId = util.generateRandomUUID(false);
+     this.tagBookTarget = book;
+     this.tagNameDraft = '';
+@@ -467,7 +499,9 @@
+   }
+ 
+   private tagPanelCurrent(id: string): boolean {
+-    return this.applicationVisible && this.route === 'shelf' && this.tagPanel && this.tagPanelId === id;
++    return this.applicationVisible && this.route === this.tagOwnerRoute && this.tagPanel && this.tagPanelId === id &&
++      (this.route === 'shelf' || (this.route === 'bookDetail' && this.detailSessionId === this.tagOwnerDetailSessionId &&
++        this.tagBookTarget !== null && this.tagBookTarget.id === this.detailBookId));
+   }
+ 
+   private async refreshTagLibrary(id: string): Promise<boolean> {
+@@ -572,13 +606,211 @@
+     finally { this.tagBusy = false; }
+   }
+ 
++  private detailCurrent(bookId: string, sessionId: string): boolean {
++    return this.applicationVisible && this.route === 'bookDetail' && this.detailBookId === bookId &&
++      sessionId.length > 0 && this.detailSessionId === sessionId;
++  }
++
++  private detailActionReady(): boolean {
++    return this.bookDetails !== null && this.bookDetails.book.id === this.detailBookId &&
++      this.detailCurrent(this.detailBookId, this.detailSessionId) && !this.detailBusy && !this.detailLoading && !this.tagBusy && !this.tagPanel;
++  }
++
++  private async loadBookDetailCover(path: string, bookId: string, sessionId: string, loadId: string): Promise<void> {
++    let next: image.PixelMap | null = null;
++    if (path.length > 0) {
++      try { next = await loadBookCoverPixelMap(path); } catch (_) { next = null; }
++    }
++    if (!this.detailCurrent(bookId, sessionId) || this.detailLoadId !== loadId) {
++      if (next !== null) { try { await next.release(); } catch (_) {} }
++      return;
++    }
++    const previous: image.PixelMap | null = this.detailCoverPixelMap;
++    this.detailCoverPixelMap = next;
++    this.detailCoverPath = path;
++    this.detailCoverUnavailable = path.length > 0 && next === null;
++    if (previous !== null) { try { await previous.release(); } catch (_) {} }
++  }
++
++  private async releaseDetailCoverPixelMap(): Promise<void> {
++    const previous: image.PixelMap | null = this.detailCoverPixelMap;
++    this.detailCoverPixelMap = null;
++    this.detailCoverPath = '';
++    this.detailCoverUnavailable = false;
++    if (previous !== null) { try { await previous.release(); } catch (_) {} }
++  }
++
++  private async openBookDetail(book: Book): Promise<void> {
++    if (!this.applicationVisible || this.route !== 'shelf' || !this.canChangeHomePage() ||
++      !this.books.some((item: Book): boolean => item.id === book.id)) return;
++    this.invalidateNotesNavigation();
++    this.detailShelfPage = this.shelfPageIndex;
++    this.detailBookId = book.id;
++    this.detailSessionId = util.generateRandomUUID(false);
++    this.route = 'bookDetail';
++    await this.reloadBookDetail(0);
++  }
++
++  private async fetchBookDetail(bookId: string, sessionId: string, offset: number): Promise<boolean> {
++    if (!this.detailCurrent(bookId, sessionId)) return false;
++    const loadId: string = util.generateRandomUUID(false);
++    this.detailLoadId = loadId;
++    this.detailLoading = true;
++    this.detailError = '';
++    try {
++      await readerRuntime.flush();
++      if (!this.detailCurrent(bookId, sessionId) || this.detailLoadId !== loadId) return false;
++      const data: BookDetails = await this.store.loadBookDetails(bookId, offset);
++      if (!this.detailCurrent(bookId, sessionId) || this.detailLoadId !== loadId) return false;
++      if (data.book.id !== bookId) throw new Error('书籍详情与当前书籍不匹配，请刷新重试');
++      if (data.coverPath !== this.detailCoverPath || (data.coverPath.length > 0 && this.detailCoverPixelMap === null)) {
++        await this.loadBookDetailCover(data.coverPath, bookId, sessionId, loadId);
++      }
++      if (!this.detailCurrent(bookId, sessionId) || this.detailLoadId !== loadId) return false;
++      this.bookDetails = data;
++      this.detailRatingValue = data.rating;
++      const covers: BookCover[] = this.bookCovers.filter((cover: BookCover): boolean => cover.bookId !== bookId);
++      if (data.coverPath.length > 0) covers.push({ bookId: bookId, coverPath: data.coverPath });
++      this.bookCovers = covers;
++      this.books = this.books.map((book: Book): Book => book.id === bookId ? data.book : book);
++      this.refreshShelf();
++      return true;
++    } catch (error) {
++      if (!this.detailCurrent(bookId, sessionId) || this.detailLoadId !== loadId) return false;
++      throw error instanceof Error ? error : new Error(String(error));
++    } finally {
++      if (this.detailLoadId === loadId) this.detailLoading = false;
++    }
++  }
++
++  private async reloadBookDetail(offset: number = -1): Promise<void> {
++    if (this.detailBusy || this.tagPanel) return;
++    const bookId: string = this.detailBookId;
++    const sessionId: string = this.detailSessionId;
++    try { await this.fetchBookDetail(bookId, sessionId, offset < 0 ? this.bookDetails?.dayOffset ?? 0 : offset); }
++    catch (error) { if (this.detailCurrent(bookId, sessionId)) this.detailError = '书籍详情暂未载入：' + this.errorText(error); }
++  }
++
++  private editBookDetail(): void {
++    if (!this.detailActionReady() || this.detailEditing || this.bookDetails === null) return;
++    this.detailTitleDraft = this.bookDetails.book.title;
++    this.detailAuthorDraft = this.bookDetails.book.author;
++    this.detailEditing = true;
++  }
++
++  private cancelBookDetailEdit(): void {
++    if (this.detailBusy || this.tagPanel) return;
++    this.clearDetailDraft();
++  }
++
++  private closeBookDetail(): void {
++    if (this.route !== 'bookDetail' || this.detailBusy || this.tagPanel) return;
++    if (this.detailEditing) { this.cancelBookDetailEdit(); return; }
++    this.openShelf();
++    this.shelfPageIndex = Math.min(this.detailShelfPage, Math.max(0, Math.ceil(this.shelfBooks.length / 50) - 1));
++  }
++
++  private async saveBookDetail(): Promise<void> {
++    if (!this.detailActionReady() || !this.detailEditing) return;
++    const bookId: string = this.detailBookId;
++    const sessionId: string = this.detailSessionId;
++    const title: string = this.detailTitleDraft;
++    const author: string = this.detailAuthorDraft;
++    const offset: number = this.bookDetails?.dayOffset ?? 0;
++    let committed: boolean = false;
++    this.detailBusy = true;
++    try {
++      await this.store.saveBookMetadata(bookId, title, author);
++      committed = true;
++      if (await this.fetchBookDetail(bookId, sessionId, offset)) {
++        if (this.detailTitleDraft === title && this.detailAuthorDraft === author) this.clearDetailDraft();
++        this.clearNotice();
++      }
++    } catch (error) {
++      if (this.detailCurrent(bookId, sessionId)) this.showNotice((committed ? '书籍信息已保存，详情刷新失败，请刷新核对：' : '书籍信息未保存：') + this.errorText(error));
++    } finally { if (this.detailSessionId === sessionId) this.detailBusy = false; }
++  }
++
++  private clearDetailDraft(): void {
++    this.detailEditing = false;
++    this.detailTitleDraft = '';
++    this.detailAuthorDraft = '';
++  }
++
++  private async changeBookRating(value: number): Promise<void> {
++    if (!this.detailActionReady()) return;
++    const bookId: string = this.detailBookId;
++    const sessionId: string = this.detailSessionId;
++    const previous: number = this.detailRatingValue;
++    this.detailRatingValue = value;
++    const offset: number = this.bookDetails?.dayOffset ?? 0;
++    let committed: boolean = false;
++    this.detailBusy = true;
++    try {
++      await this.store.setBookRating(bookId, value);
++      committed = true;
++      if (this.detailCurrent(bookId, sessionId)) this.detailRatingValue = value;
++      if (await this.fetchBookDetail(bookId, sessionId, offset)) this.clearNotice();
++    } catch (error) {
++      if (this.detailCurrent(bookId, sessionId)) {
++        this.detailRatingValue = committed ? value : previous;
++        this.showNotice((committed ? '评分已保存，详情刷新失败，请刷新核对：' : '评分未保存：') + this.errorText(error));
++      }
++    } finally { if (this.detailSessionId === sessionId) this.detailBusy = false; }
++  }
++
++  private async chooseBookCover(): Promise<void> {
++    if (!this.detailActionReady() || !this.detailEditing || this.context === null) return;
++    const bookId: string = this.detailBookId;
++    const sessionId: string = this.detailSessionId;
++    const offset: number = this.bookDetails?.dayOffset ?? 0;
++    let committed: boolean = false;
++    this.detailBusy = true;
++    try {
++      const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(this.context);
++      const uris: string[] = await documentPicker.select({
++        fileSuffixFilters: ['封面图片|.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif'], maxSelectNumber: 1
++      });
++      if (!this.detailCurrent(bookId, sessionId) || !this.detailEditing || uris.length !== 1 || !uris[0]) return;
++      await this.store.replaceBookCover(bookId, uris[0]);
++      committed = true;
++      if (await this.fetchBookDetail(bookId, sessionId, offset)) this.clearNotice();
++    } catch (error) {
++      if (this.detailCurrent(bookId, sessionId)) this.showNotice((committed ? '封面已更换，详情刷新失败，请刷新核对：' : '封面未更换：') + this.errorText(error));
++    } finally { if (this.detailSessionId === sessionId) this.detailBusy = false; }
++  }
++
++  private async readBookFromDetail(): Promise<void> {
++    if (!this.detailActionReady() || this.detailEditing || this.bookDetails === null) return;
++    await this.openBook(this.bookDetails.book, '', 'bookDetail');
++  }
++
++  private detailDate(timestamp: number, lastRead: boolean = false): string {
++    if (lastRead && timestamp <= 0) return '尚未阅读';
++    if (!Number.isFinite(timestamp) || timestamp < 0) return '—';
++    const date: Date = new Date(timestamp);
++    return date.getFullYear().toString().padStart(4, '0') + '-' + (date.getMonth() + 1).toString().padStart(2, '0') + '-' + date.getDate().toString().padStart(2, '0');
++  }
++
++  private shelfCoverPath(bookId: string): string {
++    return this.bookCovers.find((cover: BookCover): boolean => cover.bookId === bookId)?.coverPath ?? '';
++  }
++
++  private shelfBookKey(book: Book): string {
++    return JSON.stringify([book.id, book.title, book.author, book.progress.toString(), book.lastReadAt.toString(),
++      book.chapterLabel, this.shelfCoverPath(book.id)]);
++  }
++
+   private changeShelfQuery(value: string): void {
+     this.shelfQuery = value.substring(0, 100);
+     this.refreshShelf();
+   }
+ 
+-  private async updateShelf(sort: string, format: string, status: string, group: string = this.shelfSettings.group): Promise<void> {
+-    this.shelfSettings = { sort: sort, format: format, status: status, group: group };
++  private async updateShelf(sort: string, format: string, status: string, group: string = this.shelfSettings.group,
++    direction: string = this.shelfSettings.direction ?? ''): Promise<void> {
++    const next: ShelfSettings = { sort: sort, format: format, status: status, group: group };
++    if (direction === 'asc' || direction === 'desc') next.direction = direction;
++    this.shelfSettings = next;
+     this.refreshShelf();
+     try {
+       await this.store.saveShelfSettings(this.shelfSettings);
+@@ -587,10 +819,10 @@
+     }
+   }
+ 
+-  private cycleShelfSort(): void {
+-    const current: string = this.shelfSettings.sort;
+-    const next: string = current === 'recent' ? 'imported' : current === 'imported' ? 'title' : current === 'title' ? 'progress' : 'recent';
+-    void this.updateShelf(next, this.shelfSettings.format, this.shelfSettings.status);
++  private async selectShelfSort(sort: string, direction: string): Promise<void> {
++    if (!this.canChangeHomePage() || this.route !== 'shelf') return;
++    const current: ShelfSettings = this.shelfSettings;
++    await this.updateShelf(sort, current.format, current.status, current.group, direction);
+   }
+ 
+   private cycleShelfStatus(): void {
+@@ -599,11 +831,16 @@
+     void this.updateShelf(this.shelfSettings.sort, this.shelfSettings.format, next);
+   }
+ 
++  private shelfSortField(field: string): string {
++    if (field === 'imported') return '导入时间';
++    if (field === 'title') return '书名';
++    if (field === 'author') return '作者';
++    if (field === 'progress') return '阅读进度';
++    return '最近阅读';
++  }
++
+   private shelfSortLabel(): string {
+-    if (this.shelfSettings.sort === 'imported') return '最新导入 ↓';
+-    if (this.shelfSettings.sort === 'title') return '书名顺序 ↓';
+-    if (this.shelfSettings.sort === 'progress') return '阅读进度 ↓';
+-    return '最近阅读 ↓';
++    return this.shelfSortField(this.shelfSettings.sort) + (shelfAscending(this.shelfSettings) ? ' ↑' : ' ↓');
+   }
+ 
+   private shelfStatusLabel(): string {
+@@ -755,10 +992,21 @@
+ 
+   private canChangeHomePage(): boolean {
+     return !this.dashboardSaving && !this.navigationSaving && this.route !== 'reader' && !this.closingReader && this.pendingRemoval === null && !this.removingBook && !this.isLoading &&
+-      !this.importingBooks && !this.groupBusy && !this.groupPanel && !this.tagBusy && !this.tagPanel && !this.libraryNotesSaving && !this.libraryNotesExporting;
++      !this.importingBooks && !this.groupBusy && !this.groupPanel && !this.detailBusy && !this.detailEditing && !this.tagBusy && !this.tagPanel && !this.libraryNotesSaving && !this.libraryNotesExporting;
+   }
+ 
+   private invalidateNotesNavigation(): void {
++    this.readerDetailSessionId = '';
++    this.detailSessionId = '';
++    this.detailLoadId = '';
++    void this.releaseDetailCoverPixelMap();
++    this.detailBookId = '';
++    this.bookDetails = null;
++    this.clearDetailDraft();
++    this.detailLoading = false;
++    this.detailError = '';
++    this.detailRatingValue = 0;
++    this.detailBusy = false;
+     this.statisticsLoadId = '';
+     this.statisticsLoading = false;
+     this.dashboardEditing = false;
+@@ -1623,10 +1871,12 @@
+   }
+ 
+   private async openBook(book: Book, location: string = '', returnRoute: string = 'shelf'): Promise<void> {
+-    if (this.closingReader || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.tagBusy || this.tagPanel || this.importingBooks) return;
++    if (this.closingReader || this.detailBusy || this.detailEditing || this.pendingRemoval !== null || this.removingBook || this.groupBusy || this.groupPanel || this.tagBusy || this.tagPanel || this.importingBooks) return;
+     this.cancelLibrarySearch();
+     const openId: string = util.generateRandomUUID(false);
+     const origin: string = this.route;
++    const detailSession: string = this.detailSessionId;
++    if (origin === 'bookDetail' && (returnRoute !== 'bookDetail' || this.detailBookId !== book.id || !this.detailActionReady())) return;
+     this.readerOpenId = openId;
+     this.readerToolbarVisible = false;
+     try {
+@@ -1638,10 +1888,14 @@
+       this.searchStatus = '';
+       const exists: boolean = await this.store.hasBookFile(book.id);
+       if (this.readerOpenId !== openId || this.route !== origin) return;
++      if (origin === 'bookDetail' && (!this.detailCurrent(book.id, detailSession) || this.detailEditing || !this.detailActionReady())) return;
+       if (!exists) throw new Error('书籍文件已丢失，请从系统文件中重新导入。书架记录已保留。');
+       this.readerReturnRoute = returnRoute === 'bookNotes' ? 'bookNotes' :
+         returnRoute === 'librarySearch' && origin === 'librarySearch' ? 'librarySearch' :
+-        returnRoute === 'statistics' && origin === 'statistics' ? 'statistics' : 'shelf';
++        returnRoute === 'statistics' && origin === 'statistics' ? 'statistics' :
++        returnRoute === 'bookDetail' && origin === 'bookDetail' && this.detailBookId === book.id && this.detailSessionId.length > 0 ? 'bookDetail' : 'shelf';
++      this.readerDetailSessionId = this.readerReturnRoute === 'bookDetail' ? detailSession : '';
++      if (this.readerDetailSessionId.length > 0) void this.releaseDetailCoverPixelMap();
+       this.readerStartLocation = location;
+       this.resetReaderStartup();
+       this.activeSessionId = util.generateRandomUUID(false);
+@@ -2394,10 +2648,12 @@
+             if (title.length > 0 || author.length > 0) {
+               await this.store.updateMetadata(book.id, title, author);
+               if (!this.isReaderSession(book.id, sessionId)) return;
++              const canonical: Book = await this.store.getBook(book.id);
++              if (!this.isReaderSession(book.id, sessionId)) return;
+               const latest: Book | null = this.activeBook;
+               if (latest !== null) {
+                 this.activeBook = {
+-                  id: latest.id, title: title.length > 0 ? title : latest.title, author: author,
++                  id: latest.id, title: canonical.title, author: canonical.author,
+                   format: latest.format, path: latest.path, size: latest.size, createdAt: latest.createdAt,
+                   lastReadAt: latest.lastReadAt, progress: latest.progress, location: latest.location,
+                   chapterLabel: latest.chapterLabel, encoding: latest.encoding, manifestPath: latest.manifestPath, fileMd5: latest.fileMd5
+@@ -2684,16 +2940,21 @@
+       this.readerStartLocation = '';
+       const returnRoute: string = this.readerReturnRoute === 'bookNotes' && this.libraryNotesSessionId.length > 0 ? 'bookNotes' :
+         this.readerReturnRoute === 'librarySearch' ? 'librarySearch' :
+-        this.readerReturnRoute === 'statistics' && this.homeNavigation.showStatistics ? 'statistics' : 'shelf';
++        this.readerReturnRoute === 'statistics' && this.homeNavigation.showStatistics ? 'statistics' :
++        this.readerReturnRoute === 'bookDetail' && this.detailSessionId.length > 0 && this.detailBookId === book?.id &&
++          this.readerDetailSessionId === this.detailSessionId ? 'bookDetail' : 'shelf';
+       this.readerReturnRoute = 'shelf';
+       try {
+         await this.reloadBooks();
+       } catch (error) {
+         this.showNotice('书架刷新失败：' + this.errorText(error));
+       }
++      if (returnRoute === 'bookDetail' && (!this.applicationVisible || this.readerDetailSessionId !== this.detailSessionId)) return;
++      this.readerDetailSessionId = '';
+       this.route = returnRoute;
+       if (returnRoute === 'bookNotes') await this.reloadLibraryNotes();
+       if (returnRoute === 'statistics') await this.reloadStatistics();
++      if (returnRoute === 'bookDetail') await this.reloadBookDetail();
+     } finally {
+       this.closingReader = false;
+     }
+@@ -3116,6 +3377,7 @@
+       return true;
+     }
+     if (this.tagPanel) { this.closeTagPanel(); return true; }
++    if (this.route === 'bookDetail') { this.closeBookDetail(); return true; }
+     if (this.groupPanel) {
+       this.closeGroupPanel();
+       return true;
+@@ -3194,6 +3456,8 @@
+     Stack() {
+       if (this.route === 'reader') {
+         this.readerPage();
++      } else if (this.route === 'bookDetail') {
++        this.bookDetailPage();
+       } else if (this.route === 'bookNotes') {
+         this.libraryBookNotesPage();
+       } else if (this.route === 'librarySearch') {
+@@ -4161,6 +4425,27 @@
+   }
+ 
+   @Builder
++  private shelfSortMenu() {
++    Column({ space: 4 }) {
++      ForEach(['title', 'author', 'recent', 'progress', 'imported'], (field: string) => {
++        Button(this.shelfSortField(field) + (field === this.shelfSettings.sort ? '  ✓' : ''))
++          .width('100%').height(38).fontSize(15).fontColor('#315D53')
++          .backgroundColor(field === this.shelfSettings.sort ? '#E5ECE4' : '#FFFEFA')
++          .onClick((): void => { void this.selectShelfSort(field, shelfAscending(this.shelfSettings) ? 'asc' : 'desc'); });
++      }, (field: string): string => field);
++      Divider().color('#DDE5DD').margin({ top: 4, bottom: 6 });
++      Row({ space: 6 }) {
++        Button('升序 ↑').fontSize(14).layoutWeight(1).backgroundColor(shelfAscending(this.shelfSettings) ? '#315D53' : '#E5ECE4')
++          .fontColor(shelfAscending(this.shelfSettings) ? '#FFFFFF' : '#315D53')
++          .onClick((): void => { void this.selectShelfSort(this.shelfSettings.sort, 'asc'); });
++        Button('降序 ↓').fontSize(14).layoutWeight(1).backgroundColor(shelfAscending(this.shelfSettings) ? '#E5ECE4' : '#315D53')
++          .fontColor(shelfAscending(this.shelfSettings) ? '#315D53' : '#FFFFFF')
++          .onClick((): void => { void this.selectShelfSort(this.shelfSettings.sort, 'desc'); });
++      }.width('100%');
++    }.width(224).padding(12).backgroundColor('#FFFEFA');
++  }
++
++  @Builder
+   private shelfPage() {
+     Column() {
+       Row({ space: 8 }) {
+@@ -4196,7 +4481,8 @@
+           .fontSize(14).backgroundColor('#F2F3ED').borderRadius(13).layoutWeight(1)
+           .onChange((value: string): void => { this.changeShelfQuery(value); });
+         Button(this.shelfSortLabel()).fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4')
+-          .borderRadius(13).onClick((): void => { this.cycleShelfSort(); });
++          .borderRadius(13).enabled(this.canChangeHomePage()).accessibilityText('书架排序，' + this.shelfSortLabel())
++          .bindMenu(this.shelfSortMenu);
+         Button(this.shelfStatusLabel()).fontSize(11).fontColor('#315D53').backgroundColor('#E5ECE4')
+           .borderRadius(13).onClick((): void => { this.cycleShelfStatus(); });
+       }.width('100%').padding({ left: 20, right: 20, bottom: 10 });
+@@ -4268,10 +4554,12 @@
+             ListItem() {
+               Row({ space: 15 }) {
+                 Column() {
+-                  Text('读').fontSize(27).fontWeight(FontWeight.Bold).fontColor('#EFF3E8').textAlign(TextAlign.Center)
+-                    .width(62).height(82).padding({ top: 17 }).backgroundColor(book.format === 'epub' ? '#54786A' : '#B67B51')
+-                    .borderRadius(8);
++                  ShelfCover({ coverPath: this.shelfCoverPath(book.id), format: book.format })
++                    .onClick((): void => { void this.openBookDetail(book); });
+                   Text(book.format.toUpperCase()).fontSize(9).fontColor('#698074').margin({ top: 5 });
++                  Button('详情').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').margin({ top: 6 })
++                    .height(30).width(62).accessibilityText('查看《' + book.title + '》详情')
++                    .onClick((): void => { void this.openBookDetail(book); });
+                 }.width(68);
+                 Column({ space: 6 }) {
+                   Text(book.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#2C4037')
+@@ -4311,7 +4599,7 @@
+               .padding(14).width('100%').backgroundColor('#FFFEFA').borderRadius(18)
+               .shadow({ radius: 12, color: '#0D000000', offsetY: 3 });
+             }.width('100%');
+-          }, (book: Book): string => book.id);
++          }, (book: Book): string => this.shelfBookKey(book));
+         }
+         .width('100%').layoutWeight(1).padding({ left: 18, right: 18, bottom: 18 })
+         .backgroundColor(this.themeBackground()).divider({ strokeWidth: 0, color: '#00000000', startMargin: 0, endMargin: 0 });
+@@ -4336,6 +4624,119 @@
+       }
+     }
+     .width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
++  }
++
++  @Builder
++  private detailFact(label: string, value: string) {
++    Row({ space: 16 }) {
++      Text(label).fontSize(13).fontColor('#78877C').width(92);
++      Text(value).fontSize(14).fontColor('#30443A').layoutWeight(1);
++    }.width('100%').alignItems(VerticalAlign.Top);
++  }
++
++  @Builder
++  private bookDetailPage() {
++    Column() {
++      Row({ space: 10 }) {
++        Button(this.detailEditing ? '取消编辑' : '‹ 返回').fontSize(14).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .enabled(!this.detailBusy && !this.tagPanel).onClick((): void => { this.closeBookDetail(); });
++        Text('书籍详情').fontSize(21).fontWeight(FontWeight.Medium).fontColor(this.themeForeground()).layoutWeight(1);
++        if (!this.detailEditing) Button('编辑').fontSize(14).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .enabled(this.detailActionReady()).onClick((): void => { this.editBookDetail(); });
++        if (this.detailEditing) Button('保存').fontSize(14).fontColor('#FFFFFF').backgroundColor('#315D53')
++          .enabled(this.detailActionReady()).onClick((): void => { void this.saveBookDetail(); });
++      }.width('100%').padding({ left: 18, right: 18, top: 16, bottom: 14 });
++      if (this.detailLoading || this.detailBusy) LoadingProgress().width(30).height(30).color(this.themeForeground());
++      if (this.detailError.length > 0) Text(this.detailError).fontSize(13).fontColor('#975A4B').padding(16).width('100%');
++      if (this.bookDetails !== null) {
++        Scroll() {
++          Column({ space: 22 }) {
++            Column({ space: 14 }) {
++              if (this.detailCoverPixelMap !== null) {
++                Image(this.detailCoverPixelMap).width(140).height(196).objectFit(ImageFit.Contain).borderRadius(12)
++                  .accessibilityText('《' + this.bookDetails!.book.title + '》封面');
++              } else {
++                Text('读').fontSize(56).fontWeight(FontWeight.Bold).fontColor('#EFF3E8').width(140).height(196)
++                  .textAlign(TextAlign.Center).padding({ top: 50 }).backgroundColor('#54786A').borderRadius(12);
++              }
++              if (this.detailCoverUnavailable) Text('封面暂时无法显示，可刷新或重新选择图片').fontSize(12).fontColor('#975A4B');
++              if (this.detailEditing) Button('更换封面').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4')
++                .enabled(this.detailActionReady()).onClick((): void => { void this.chooseBookCover(); });
++              if (this.detailEditing) {
++                TextInput({ placeholder: '书名', text: this.detailTitleDraft }).maxLength(512).enabled(!this.detailBusy)
++                  .onChange((value: string): void => { this.detailTitleDraft = value; });
++                TextInput({ placeholder: '作者', text: this.detailAuthorDraft }).maxLength(512).enabled(!this.detailBusy)
++                  .onChange((value: string): void => { this.detailAuthorDraft = value; });
++                Text('保存书名和作者后生效。评分、标签和封面会单独保存。').fontSize(12).fontColor('#57705D');
++              } else {
++                Text(this.bookDetails!.book.title).fontSize(24).fontWeight(FontWeight.Bold).fontColor('#273A32').textAlign(TextAlign.Center).width('100%');
++                Text(this.bookDetails!.book.author.length > 0 ? this.bookDetails!.book.author : '未知作者').fontSize(15).fontColor('#718077').textAlign(TextAlign.Center).width('100%');
++              }
++              Rating({ rating: this.detailRatingValue, indicator: false }).stars(5).stepSize(0.5).width(180).height(36)
++                .enabled(this.detailActionReady()).accessibilityText('书籍评分，满分5星，可选半星')
++                .onChange((value: number): void => { void this.changeBookRating(value); });
++              Row({ space: 8 }) {
++                Text(this.detailRatingValue.toString() + ' / 5').fontSize(15).fontColor('#57705D');
++                Button('清除评分').fontSize(11).fontColor('#718077').backgroundColor('#F1F0E8').enabled(this.detailActionReady())
++                  .onClick((): void => { void this.changeBookRating(0); });
++              }
++            }.width('100%').padding(20).backgroundColor('#FFFEFA').borderRadius(20);
++            Column({ space: 12 }) {
++              Row() {
++                Text('标签').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#30443A').layoutWeight(1);
++                if (this.detailEditing) Button('管理本书标签').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4')
++                  .enabled(this.detailActionReady()).onClick((): void => { if (this.bookDetails !== null) this.openTagPanel(this.bookDetails.book); });
++              }.width('100%');
++              if (this.tagsForBook(this.detailBookId).length === 0) Text('暂无标签').fontSize(13).fontColor('#87928A');
++              Flex({ wrap: FlexWrap.Wrap }) {
++                ForEach(this.tagsForBook(this.detailBookId), (tag: BookTag) => {
++                  Text(tag.name).fontSize(13).fontColor(this.tagTextColor(tag.color)).backgroundColor(tag.color).padding(8).borderRadius(12).margin(4);
++                }, (tag: BookTag): string => tag.id + ':' + tag.name + ':' + tag.color);
++              }.width('100%');
++            }.width('100%').alignItems(HorizontalAlign.Start).padding(18).backgroundColor('#FFFEFA').borderRadius(18);
++            Column({ space: 14 }) {
++              this.detailFact('格式', this.bookDetails!.book.format.toUpperCase());
++              this.detailFact('文件大小', this.formatSize(this.bookDetails!.book.size));
++              this.detailFact('导入日期', this.detailDate(this.bookDetails!.book.createdAt));
++              this.detailFact('最近阅读', this.detailDate(this.bookDetails!.book.lastReadAt, true));
++              this.detailFact('阅读进度', (this.bookDetails!.book.progress * 100).toFixed(1) + '%');
++              this.detailFact('累计阅读', this.formatReadingTime(Math.floor(this.bookDetails!.totalDurationMs / 1000)));
++              this.detailFact('阅读会话', this.bookDetails!.sessionCount.toString() + ' 次');
++              if (this.bookDetails!.book.chapterLabel.length > 0) this.detailFact('当前章节', this.bookDetails!.book.chapterLabel);
++            }.width('100%').padding(18).backgroundColor('#FFFEFA').borderRadius(18);
++            Column({ space: 12 }) {
++              Text('逐日阅读记录').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#30443A').width('100%');
++              if (this.bookDetails!.dayCount === 0) Text('这本书还没有阅读记录').fontSize(13).fontColor('#87928A');
++              ForEach(this.bookDetails!.days, (day: BookReadingDay) => {
++                Row({ space: 12 }) {
++                  Text(day.date).fontSize(13).fontColor('#718077').layoutWeight(1);
++                  Text(this.formatReadingTime(Math.floor(day.durationMs / 1000))).fontSize(14).fontColor('#30443A');
++                  Text(day.sessionCount.toString() + ' 次').fontSize(11).fontColor('#87928A');
++                }.width('100%');
++              }, (day: BookReadingDay): string => day.date + ':' + day.durationMs.toString() + ':' + day.sessionCount.toString());
++              if (this.bookDetails!.dayCount > 50) {
++                Row({ space: 10 }) {
++                  Button('较新记录').fontSize(12).enabled(!this.detailLoading && !this.detailBusy && this.bookDetails!.dayOffset > 0)
++                    .onClick((): void => { void this.reloadBookDetail(Math.max(0, (this.bookDetails?.dayOffset ?? 0) - 50)); });
++                  Text((Math.floor(this.bookDetails!.dayOffset / 50) + 1).toString() + ' / ' + Math.ceil(this.bookDetails!.dayCount / 50).toString()).fontSize(12).layoutWeight(1).textAlign(TextAlign.Center);
++                  Button('更早记录').fontSize(12).enabled(!this.detailLoading && !this.detailBusy && this.bookDetails!.dayOffset + 50 < this.bookDetails!.dayCount)
++                    .onClick((): void => { void this.reloadBookDetail((this.bookDetails?.dayOffset ?? 0) + 50); });
++                }.width('100%');
++              }
++            }.width('100%').padding(18).backgroundColor('#FFFEFA').borderRadius(18);
++            Row({ space: 12 }) {
++              Button('刷新详情').fontSize(14).fontColor('#315D53').backgroundColor('#E5ECE4').layoutWeight(1)
++                .enabled(!this.detailBusy && !this.detailLoading).onClick((): void => { void this.reloadBookDetail(); });
++              Button(this.bookDetails!.book.progress > 0 ? '继续阅读' : '开始阅读').fontSize(14).fontColor('#FFFFFF').backgroundColor('#315D53').layoutWeight(1)
++                .enabled(this.detailActionReady() && !this.detailEditing).onClick((): void => { void this.readBookFromDetail(); });
++            }.width('100%');
++          }.width('100%').padding({ left: 18, right: 18, bottom: 24 });
++        }.width('100%').layoutWeight(1).scrollBar(BarState.Auto);
++      } else if (!this.detailLoading) {
++        Button('重新加载').fontSize(14).fontColor('#315D53').backgroundColor('#E5ECE4')
++          .onClick((): void => { void this.reloadBookDetail(); });
++      }
++    }.width('100%').height('100%').backgroundColor(this.themeBackground());
+   }
+ 
+   @Builder

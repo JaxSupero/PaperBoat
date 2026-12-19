@@ -1,0 +1,62 @@
+{
+  "commit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "allFilesVerified": true,
+  "files": [
+    {
+      "path": "lib/models/book_style.dart",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/models/book_style.dart",
+      "bytes": 5483,
+      "gitBlobSha1": "67f3dbf2eaaef76b46de3c9d886a6dd9e74b5b39",
+      "sha256": "1d51f2ee8d541c75ff02d56a0b2ab200b84ae9e78712ae20eeb9b04d1a8df02f"
+    },
+    {
+      "path": "lib/widgets/reading_page/style_widget.dart",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/reading_page/style_widget.dart",
+      "bytes": 17031,
+      "gitBlobSha1": "b6b814c5db1a2b39ffd4baa3aa2ad8fa8b2d5aa3",
+      "sha256": "5bed88689ff248c88aec5b485c18538a70e20a9b5262f3ac83fb9de3b1c5438e"
+    },
+    {
+      "path": "lib/widgets/reading_page/more_settings/style_settings.dart",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/reading_page/more_settings/style_settings.dart",
+      "bytes": 11254,
+      "gitBlobSha1": "18cf4d08a4269d809bd321c997220c0b49bd114e",
+      "sha256": "93a6c7f03e6cd9576c3cb4873630a8b9b0c1a5fc2b6ebbab66df66a67630d484"
+    },
+    {
+      "path": "lib/widgets/reading_page/more_settings/reading_settings.dart",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/widgets/reading_page/more_settings/reading_settings.dart",
+      "bytes": 26838,
+      "gitBlobSha1": "1a6821de32c54dafc1df68e99aea2a4c7db56c93",
+      "sha256": "444f836f3909219cf36fe97866a334b2a680456baf5b9c81b9925cfaea157cb8"
+    },
+    {
+      "path": "lib/utils/webView/webview_initial_variable.dart",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/lib/utils/webView/webview_initial_variable.dart",
+      "bytes": 2255,
+      "gitBlobSha1": "f1b1603208397c1fafc418dd27a1c8684529bf9f",
+      "sha256": "18fb0ee4b5ab05d115b0e91cfd05148e4a3cbfd7032046baf19908ee19104179"
+    },
+    {
+      "path": "assets/foliate-js/src/book.js",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/assets/foliate-js/src/book.js",
+      "bytes": 87303,
+      "gitBlobSha1": "93e087e679112231ae76300419811853c50bb0c6",
+      "sha256": "e7480665907eb0f0350bec81707e8bd863488d6a12dc46df5da8c59e9bc540eb"
+    },
+    {
+      "path": "assets/foliate-js/src/paginator.js",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/assets/foliate-js/src/paginator.js",
+      "bytes": 47500,
+      "gitBlobSha1": "b121c157db1a6f01add4f0758baa62ab96a9e4df",
+      "sha256": "2885e1fbfc67c6f951b1783ee85e0d339c7e59f32ea24a3b34c99d37ec43b708"
+    },
+    {
+      "path": "assets/foliate-js/src/view.js",
+      "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/ba108a33dc54b276f1e1689ca7a92260d6d4b394/assets/foliate-js/src/view.js",
+      "bytes": 21036,
+      "gitBlobSha1": "d8e1688554166b6b4330e8a84247056119f88e99",
+      "sha256": "a4a1c2b9f89ce0cc8f5f0313343e5e32fc2bd3aac5aa2a20e0764ee0041a3436"
+    }
+  ]
+}

@@ -1,0 +1,1240 @@
+--- before/entry/src/main/ets/data/NoteTransfer.ets
++++ entry/src/main/ets/data/NoteTransfer.ets
+@@ -143,6 +143,20 @@
+   return new Date(timestamp).toISOString();
+ }
+ 
++/** Missing bookmark progress follows Anx's zero fallback; malformed/non-finite ratios are refused locally. */
++export function parseAnxBookmarkProgress(value: string): number {
++  const text: string = value.trim();
++  if (text.length === 0) return 0;
++  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
++    throw new Error('Anx 书签进度无效，必须在 0 到 1 之间');
++  }
++  const progress: number = Number(text);
++  if (!Number.isFinite(progress) || progress < 0 || progress > 1) {
++    throw new Error('Anx 书签进度无效，必须在 0 到 1 之间');
++  }
++  return progress;
++}
++
+ function validateNote(source: AnxNotesRootNote, fallbackUpdateTime: string): AnxNotesNote {
+   if (source === null || typeof source !== 'object' || Array.isArray(source)) {
+     throw new Error('Anx 笔记列表中的每条笔记必须是对象');
+@@ -156,12 +170,13 @@
+   if (cfi.length < 10 || cfi.length > MAX_CFI_LENGTH || !cfi.startsWith('epubcfi(') || !cfi.endsWith(')')) {
+     throw new Error('Anx 笔记位置无效');
+   }
+-  if (content.length === 0) throw new Error('Anx 笔记选中文本不能为空');
++  if (content.length === 0 && type !== 'bookmark') throw new Error('Anx 笔记选中文本不能为空');
+   if (content.length > MAX_TEXT_LENGTH) throw new Error('Anx 笔记选中文本过长');
+   if (readerNote.length > MAX_NOTE_LENGTH) throw new Error('Anx 笔记想法过长');
+-  if (!ANNOTATION_KINDS.includes(type)) throw new Error('Anx 笔记样式无效');
+-  // v1 can carry arbitrary colors; this implementation supports the original five-color palette only.
+-  if (!ANNOTATION_COLORS.includes('#' + color)) throw new Error('Anx 笔记颜色无效，仅支持原版五色');
++  if (type !== 'bookmark' && !ANNOTATION_KINDS.includes(type)) throw new Error('Anx 笔记样式无效');
++  // Anx bookmarks store a progress ratio in color; local imports require a finite 0..1 value.
++  if (type === 'bookmark') parseAnxBookmarkProgress(color);
++  else if (!ANNOTATION_COLORS.includes('#' + color)) throw new Error('Anx 笔记颜色无效，仅支持原版五色');
+   return {
+     cfi: cfi,
+     chapter: stringValue(source.chapter, '章节').substring(0, 512),
+--- before/entry/src/main/ets/data/NotesExport.ets
++++ entry/src/main/ets/data/NotesExport.ets
+@@ -63,7 +63,7 @@
+ }
+ 
+ function isoTime(timestamp: number, nullable: boolean): string | null {
+-  if (!Number.isFinite(timestamp) || (nullable && timestamp <= 0)) return nullable ? null : new Date().toISOString();
++  if (!Number.isFinite(timestamp) || timestamp < 0) return nullable ? null : new Date().toISOString();
+   const date: Date = new Date(timestamp);
+   if (!Number.isFinite(date.getTime())) return nullable ? null : new Date().toISOString();
+   return date.toISOString();
+--- before/entry/src/main/ets/data/NotesImport.ets
++++ entry/src/main/ets/data/NotesImport.ets
+@@ -0,0 +1,34 @@
++import { util } from '@kit.ArkTS';
++import { ReaderAnnotation } from '../model/AnnotationModels';
++import { Bookmark } from '../model/ReaderModels';
++import { PreparedNotesImport } from '../model/NotesImportModels';
++import { AnxNotesPayload, parseAnxBookmarkProgress } from './NoteTransfer';
++
++/** Convert a fully validated v1 file before asking the store to commit either table. */
++export function prepareAnxNotesImport(payload: AnxNotesPayload, bookId: string): PreparedNotesImport {
++  const result: PreparedNotesImport = { annotations: [], bookmarks: [] };
++  const now: number = Date.now();
++  for (const note of payload.notes) {
++    const sourceCreatedAt: number = Date.parse(note.createTime);
++    const sourceUpdatedAt: number = Date.parse(note.updateTime);
++    const createdAt: number = Number.isFinite(sourceCreatedAt) && sourceCreatedAt >= 0 ? sourceCreatedAt : now;
++    const updatedAt: number = Number.isFinite(sourceUpdatedAt) && sourceUpdatedAt >= 0 ? sourceUpdatedAt : now;
++    if (note.type === 'bookmark') {
++      const bookmark: Bookmark = {
++        id: util.generateRandomUUID(false), bookId: bookId, location: note.cfi,
++        label: note.chapter, excerpt: note.content, note: note.readerNote,
++        progress: parseAnxBookmarkProgress(note.color), createdAt: createdAt, updatedAt: updatedAt
++      };
++      result.bookmarks.push(bookmark);
++    } else {
++      const annotation: ReaderAnnotation = {
++        id: util.generateRandomUUID(false), bookId: bookId, location: note.cfi, text: note.content,
++        chapter: note.chapter, kind: note.type === 'underline' ? 'underline' : 'highlight',
++        color: '#' + note.color.toLowerCase(), note: note.readerNote,
++        createdAt: createdAt, updatedAt: updatedAt, progress: 0
++      };
++      result.annotations.push(annotation);
++    }
++  }
++  return result;
++}
+--- before/entry/src/main/ets/data/NotesLibrary.ets
++++ entry/src/main/ets/data/NotesLibrary.ets
+@@ -129,8 +129,8 @@
+   return {
+     key: 'bookmark:' + bookmark.id, id: bookmark.id, bookId: bookmark.bookId,
+     location: bookmark.location, text: bookmark.excerpt.length > 0 ? bookmark.excerpt : bookmark.label,
+-    chapter: bookmark.label, kind: 'bookmark', color: '', note: '',
+-    createdAt: bookmark.createdAt, updatedAt: bookmark.createdAt, progress: bookmark.progress
++    chapter: bookmark.label, kind: 'bookmark', color: '', note: bookmark.note ?? '',
++    createdAt: bookmark.createdAt, updatedAt: bookmark.updatedAt ?? bookmark.createdAt, progress: bookmark.progress
+   };
+ }
+ 
+--- before/entry/src/main/ets/data/ReaderStore.ets
++++ entry/src/main/ets/data/ReaderStore.ets
+@@ -7,6 +7,8 @@
+   ShelfSettings, ShelfGroup, ShelfBookGroup, TxtManifest, TxtImportResult, defaultReaderSettings, defaultReadingStats, readingDateKey
+ } from '../model/ReaderModels';
+ import { ReaderAnnotation, ANNOTATION_COLORS, ANNOTATION_KINDS } from '../model/AnnotationModels';
++import { NotesImportResult } from '../model/NotesImportModels';
++import { BookImportPolicy, BookImportResult } from '../model/BookImportModels';
+ import { NotesBookSummary, NotesBookData } from '../model/GlobalNotesModels';
+ import { LibrarySearchNote, LibrarySearchGroup, LibrarySearchResult } from '../model/LibrarySearchModels';
+ import { AnnotationPreferences } from '../model/AnnotationPreferences';
+@@ -60,7 +62,7 @@
+       name: 'reader.db', securityLevel: relationalStore.SecurityLevel.S1
+     };
+     const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+-    if (db.version > 5) {
++    if (db.version > 6) {
+       await db.close();
+       throw new Error('阅读数据版本较新，请使用更新版本的应用');
+     }
+@@ -105,7 +107,7 @@
+       'FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_book_updated ON reading_annotations(book_id, updated_at DESC)');
+     await db.executeSql('CREATE INDEX IF NOT EXISTS reading_annotations_location ON reading_annotations(book_id, location)');
+-    // v5 只新增原文件身份列；旧书保持空值，在首次笔记交换时按需核验。
++    // v5 adds original identity; v6 preserves bookmark thoughts and source update times.
+     db.beginTransaction();
+     try {
+       const columns: relationalStore.ResultSet = await db.querySql('PRAGMA table_info(books)');
+@@ -118,7 +120,24 @@
+         columns.close();
+       }
+       if (!hasMd5) await db.executeSql("ALTER TABLE books ADD COLUMN file_md5 TEXT NOT NULL DEFAULT ''");
+-      db.version = 5;
++      const bookmarkColumns: relationalStore.ResultSet = await db.querySql('PRAGMA table_info(bookmarks)');
++      let hasNote: boolean = false;
++      let hasUpdatedAt: boolean = false;
++      try {
++        while (bookmarkColumns.goToNextRow()) {
++          const name: string = this.stringValue(bookmarkColumns, 'name');
++          if (name === 'note') hasNote = true;
++          if (name === 'updated_at') hasUpdatedAt = true;
++        }
++      } finally {
++        bookmarkColumns.close();
++      }
++      if (!hasNote) await db.executeSql("ALTER TABLE bookmarks ADD COLUMN note TEXT NOT NULL DEFAULT ''");
++      if (!hasUpdatedAt) {
++        await db.executeSql('ALTER TABLE bookmarks ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0');
++        await db.executeSql('UPDATE bookmarks SET updated_at = created_at');
++      }
++      db.version = 6;
+       db.commit();
+     } catch (error) {
+       db.rollBack();
+@@ -180,9 +199,8 @@
+   getBookWithFingerprint(bookId: string): Promise<Book> {
+     return this.enqueue(async (): Promise<Book> => {
+       const book: Book = await this.findBook(bookId);
+-      const expected: string = this.bookDirectory(bookId) + '/original.' + book.format;
+-      if (book.path !== expected) throw new Error('书籍原文件路径无效，无法核验 MD5');
+-      const digest: string = await calculateBookMd5(book.path, book.size);
++      const original: string = await this.checkedOriginalPath(book);
++      const digest: string = await calculateBookMd5(original, book.size);
+       if (book.fileMd5.length > 0 && book.fileMd5.toLowerCase() !== digest) {
+         throw new Error('书籍原文件与已保存的 MD5 不一致，请重新导入书籍');
+       }
+@@ -206,23 +224,24 @@
+     }
+   }
+ 
+-  /** Copies a picker URI into app-private storage before parsing it. */
++  /** Keep the original API; normal imports skip content-identical books. */
+   async importUri(uri: string, displayName: string = ''): Promise<Book> {
++    const result: BookImportResult = await this.importBook(uri, displayName);
++    return result.book;
++  }
++
++  /** Copies the complete picker payload before hashing or decoding it. */
++  async importBook(uri: string, displayName: string = '', policy: BookImportPolicy = 'skip'): Promise<BookImportResult> {
+     this.database();
++    if (policy !== 'skip' && policy !== 'reimport') throw new Error('无效的重复书处理方式');
+     let name: string = displayName;
+-    if (name.length === 0) {
+-      name = new fileUri.FileUri(uri).name;
+-    }
++    if (name.length === 0) name = new fileUri.FileUri(uri).name;
+     name = name.replace(/[\\/]/g, '').trim();
+     const lower: string = name.toLowerCase();
+     let format: BookFormat;
+-    if (lower.endsWith('.txt')) {
+-      format = 'txt';
+-    } else if (lower.endsWith('.epub')) {
+-      format = 'epub';
+-    } else {
+-      throw new Error('暂只支持 TXT 和 EPUB 文件');
+-    }
++    if (lower.endsWith('.txt')) format = 'txt';
++    else if (lower.endsWith('.epub')) format = 'epub';
++    else throw new Error('暂只支持 TXT 和 EPUB 文件');
+     const id: string = util.generateRandomUUID(false);
+     const dir: string = this.bookDirectory(id);
+     const path: string = dir + '/original.' + format;
+@@ -232,14 +251,18 @@
+       id: id, title: title, author: '', format: format, path: path, size: 0,
+       createdAt: now, lastReadAt: 0, progress: 0, location: '', chapterLabel: '', encoding: '', manifestPath: '', fileMd5: ''
+     };
++    let ownsStage: boolean = false;
++    let committedStage: boolean = false;
+     try {
++      await this.checkedDirectory(this.root);
++      // A collision must never make cleanup remove an existing book directory.
++      if (await fileIo.access(dir)) throw new Error('导入缓存已存在，请重试');
+       await fileIo.mkdir(dir, true);
++      ownsStage = true;
+       const source: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+       try {
+         const stat: fileIo.Stat = await fileIo.stat(source.fd);
+-        if (!stat.isFile() || stat.size <= 0) {
+-          throw new Error('选择的文件为空或不是普通文件');
+-        }
++        if (!stat.isFile() || stat.size <= 0) throw new Error('选择的文件为空或不是普通文件');
+         const maxSize: number = format === 'epub' ? 100 * 1024 * 1024 : 512 * 1024 * 1024;
+         if (stat.size > maxSize) {
+           throw new Error(format === 'epub' ? '首版支持不超过 100 MB 的 EPUB' : '首版支持不超过 512 MB 的 TXT');
+@@ -256,18 +279,14 @@
+         await fileIo.close(source);
+       }
+       book.fileMd5 = await calculateBookMd5(path, book.size);
+-      let chapters: Chapter[] = [];
+-      if (format === 'txt') {
+-        const task: taskpool.Task = new taskpool.Task(prepareTxtImport, path, dir + '/text', id, title);
+-        const serialized: string = await taskpool.execute(task) as string;
+-        const parsed: TxtImportResult = JSON.parse(serialized) as TxtImportResult;
+-        book.encoding = parsed.encoding;
+-        book.manifestPath = parsed.manifestPath;
+-        chapters = parsed.chapters;
+-      } else {
+-        await this.validateEpubHeader(path);
+-      }
+-      await this.enqueue(async (): Promise<void> => {
++      const chapters: Chapter[] = await this.prepareBookPayload(book, dir);
++      return await this.enqueue(async (): Promise<BookImportResult> => {
++        // Copying and parsing run concurrently; only this last queued check chooses the row.
++        const duplicate: Book | null = await this.findDuplicateBook(book.fileMd5);
++        if (duplicate !== null) {
++          if (policy === 'skip') return { book: duplicate, outcome: 'skipped' };
++          return this.reimportBookPayload(duplicate, book);
++        }
+         const db: relationalStore.RdbStore = this.database();
+         db.beginTransaction();
+         try {
+@@ -278,22 +297,151 @@
+               book.lastReadAt, book.progress, book.location, book.chapterLabel, book.encoding, book.manifestPath, book.fileMd5]);
+           await this.insertChapters(id, chapters);
+           db.commit();
++          committedStage = true;
++          return { book: book, outcome: 'imported' };
+         } catch (error) {
+           db.rollBack();
+           throw error instanceof Error ? error : new Error(String(error));
+         }
+       });
+-      return book;
+-    } catch (error) {
+-      // The generated UUID has already been checked by bookDirectory; never remove a picker path.
+-      try {
+-        if (await fileIo.access(dir)) {
+-          await this.removePrivateDirectory(dir);
++    } finally {
++      if (ownsStage && !committedStage) await this.tryRemovePayloadDirectory(dir);
++    }
++  }
++
++  private async prepareBookPayload(book: Book, directory: string): Promise<Chapter[]> {
++    if (book.format === 'txt') {
++      const task: taskpool.Task = new taskpool.Task(prepareTxtImport,
++        book.path, directory + '/text', book.id, book.title);
++      const serialized: string = await taskpool.execute(task) as string;
++      const parsed: TxtImportResult = JSON.parse(serialized) as TxtImportResult;
++      book.encoding = parsed.encoding;
++      book.manifestPath = parsed.manifestPath;
++      return parsed.chapters;
++    }
++    await this.validateEpubHeader(book.path);
++    return [];
++  }
++
++  /** Called only inside enqueue: hashing an old row must not enqueue recursively. */
++  private async findDuplicateBook(digest: string): Promise<Book | null> {
++    const db: relationalStore.RdbStore = this.database();
++    const result: relationalStore.ResultSet = await db.querySql(
++      "SELECT * FROM books WHERE file_md5 = '' OR lower(file_md5) = ? ORDER BY created_at ASC, id ASC", [digest]);
++    const candidates: Book[] = [];
++    try {
++      while (result.goToNextRow()) candidates.push(this.bookFromRow(result));
++    } finally {
++      result.close();
++    }
++    for (const candidate of candidates) {
++      if (candidate.fileMd5.length === 0) {
++        let calculated: string;
++        try {
++          const original: string = await this.checkedOriginalPath(candidate);
++          calculated = await calculateBookMd5(original, candidate.size);
++        } catch (_) {
++          // A missing/damaged legacy payload has no trustworthy identity; do not rewrite it.
++          continue;
++        }
++        await db.executeSql('UPDATE books SET file_md5 = ? WHERE id = ?', [calculated, candidate.id]);
++        candidate.fileMd5 = calculated;
++      }
++      if (candidate.fileMd5.toLowerCase() === digest) return candidate;
++    }
++    return null;
++  }
++
++  /** Called only inside enqueue, including preparation, commit and old-file cleanup. */
++  private async reimportBookPayload(previous: Book, staged: Book): Promise<BookImportResult> {
++    if (previous.format !== staged.format) throw new Error('相同内容的格式与原书不一致，请保留原扩展名');
++    const oldDirectory: string = this.payloadDirectory(previous);
++    const revisionId: string = util.generateRandomUUID(false);
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(revisionId)) throw new Error('无效的书籍修订标识');
++    const bookDirectory: string = this.bookDirectory(previous.id);
++    const revisions: string = bookDirectory + '/revisions';
++    const directory: string = revisions + '/' + revisionId;
++    const updated: Book = {
++      id: previous.id, title: previous.title, author: previous.author, format: previous.format,
++      path: directory + '/original.' + previous.format, size: staged.size,
++      createdAt: previous.createdAt, lastReadAt: previous.lastReadAt, progress: previous.progress,
++      location: previous.location, chapterLabel: previous.chapterLabel,
++      encoding: '', manifestPath: '', fileMd5: staged.fileMd5
++    };
++    let ownsRevision: boolean = false;
++    let committed: boolean = false;
++    try {
++      await this.checkedDirectory(this.root);
++      await this.checkedDirectory(bookDirectory);
++      if (await fileIo.access(revisions)) await this.checkedDirectory(revisions);
++      else await fileIo.mkdir(revisions, false);
++      if (await fileIo.access(directory)) throw new Error('书籍修订缓存已存在，请重试');
++      await fileIo.mkdir(directory, false);
++      ownsRevision = true;
++      await this.copyPrivateBookFile(staged.path, updated.path);
++      const copiedMd5: string = await calculateBookMd5(updated.path, updated.size);
++      if (copiedMd5 !== staged.fileMd5) throw new Error('书籍内容在重新导入期间发生变化，请重试');
++      const chapters: Chapter[] = await this.prepareBookPayload(updated, directory);
++      const db: relationalStore.RdbStore = this.database();
++      db.beginTransaction();
++      try {
++        await db.executeSql('UPDATE books SET path = ?, size = ?, encoding = ?, manifest_path = ?, file_md5 = ? WHERE id = ?',
++          [updated.path, updated.size, updated.encoding, updated.manifestPath, updated.fileMd5, previous.id]);
++        await db.executeSql('DELETE FROM chapters WHERE book_id = ?', [previous.id]);
++        await this.insertChapters(previous.id, chapters);
++        db.commit();
++        committed = true;
++      } catch (error) {
++        db.rollBack();
++        throw error instanceof Error ? error : new Error(String(error));
++      }
++      // A cleanup failure keeps harmless old files; it must not report a committed import as failed.
++      try {
++        if (oldDirectory === bookDirectory) {
++          if (await fileIo.access(previous.path)) await fileIo.unlink(previous.path);
++          const textDirectory: string = oldDirectory + '/text';
++          if (await fileIo.access(textDirectory)) {
++            const stat: fileIo.Stat = await fileIo.lstat(textDirectory);
++            if (stat.isSymbolicLink()) await fileIo.unlink(textDirectory);
++            else await this.removePrivateDirectory(textDirectory);
++          }
++        } else if (await fileIo.access(oldDirectory)) {
++          await this.checkedDirectory(oldDirectory);
++          await this.removePrivateDirectory(oldDirectory);
+         }
+       } catch (_) {
+-        // Preserve the original import error if best-effort private-cache cleanup fails.
+-      }
+-      throw error instanceof Error ? error : new Error(String(error));
++        // Preserve the active revision and let later storage management reclaim leftovers.
++      }
++      return { book: updated, outcome: 'reimported' };
++    } finally {
++      if (ownsRevision && !committed) await this.tryRemovePayloadDirectory(directory);
++    }
++  }
++
++  private async copyPrivateBookFile(sourcePath: string, targetPath: string): Promise<void> {
++    const source: fileIo.File = await fileIo.open(sourcePath, fileIo.OpenMode.READ_ONLY);
++    try {
++      const target: fileIo.File = await fileIo.open(targetPath,
++        fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
++      try {
++        await fileIo.copyFile(source.fd, target.fd);
++      } finally {
++        await fileIo.close(target);
++      }
++    } finally {
++      await fileIo.close(source);
++    }
++  }
++
++  private async tryRemovePayloadDirectory(directory: string): Promise<void> {
++    try {
++      await this.checkedDirectory(this.root);
++      if (await fileIo.access(directory)) {
++        await this.checkedDirectory(directory);
++        await this.removePrivateDirectory(directory);
++      }
++    } catch (_) {
++      // Best effort cleanup never replaces the original import/transaction error.
+     }
+   }
+ 
+@@ -374,59 +522,67 @@
+     }
+   }
+ 
+-  async getTxtManifest(bookId: string): Promise<TxtManifest> {
+-    const book: Book = await this.getBook(bookId);
+-    if (book.format !== 'txt' || book.manifestPath.length === 0) {
+-      throw new Error('TXT 章节缓存不存在，请重新导入');
+-    }
+-    const expected: string = this.bookDirectory(bookId) + '/text/manifest.json';
+-    if (book.manifestPath !== expected || !(await fileIo.access(expected))) {
+-      throw new Error('TXT 章节缓存丢失，请重新导入');
+-    }
+-    const text: string = await fileIo.readText(expected);
+-    return JSON.parse(text) as TxtManifest;
+-  }
+-
+-  async readTxtChapter(bookId: string, index: number): Promise<string> {
++  getTxtManifest(bookId: string): Promise<TxtManifest> {
++    return this.enqueue(async (): Promise<TxtManifest> => {
++      const book: Book = await this.findBook(bookId);
++      if (book.format !== 'txt' || book.manifestPath.length === 0) {
++        throw new Error('TXT 章节缓存不存在，请重新导入');
++      }
++      const directory: string = await this.checkedTextDirectory(book);
++      const expected: string = directory + '/manifest.json';
++      await this.checkedFile(expected);
++      const text: string = await fileIo.readText(expected);
++      return JSON.parse(text) as TxtManifest;
++    });
++  }
++
++  readTxtChapter(bookId: string, index: number): Promise<string> {
+     if (!Number.isInteger(index) || index < 0 || index >= 100000) {
+-      throw new Error('无效的 TXT 章节');
+-    }
+-    const book: Book = await this.getBook(bookId);
+-    if (book.format !== 'txt') {
+-      throw new Error('该书不是 TXT');
+-    }
+-    const path: string = this.bookDirectory(bookId) + '/text/chapter-' + index.toString() + '.txt';
+-    if (!(await fileIo.access(path))) {
+-      throw new Error('TXT 章节丢失，请重新导入');
+-    }
+-    return fileIo.readText(path);
+-  }
+-
+-  async hasBookFile(bookId: string): Promise<boolean> {
+-    const book: Book = await this.getBook(bookId);
+-    return fileIo.access(book.path);
+-  }
+-
+-  /** Reopen for each bounded read, so offset is relative to the start rather than a shared FD cursor. */
+-  async readBookBase64Chunk(bookId: string, offset: number, length: number = 49152): Promise<BookBinaryChunk> {
++      return Promise.reject(new Error('无效的 TXT 章节'));
++    }
++    return this.enqueue(async (): Promise<string> => {
++      const book: Book = await this.findBook(bookId);
++      if (book.format !== 'txt') throw new Error('该书不是 TXT');
++      const directory: string = await this.checkedTextDirectory(book);
++      const path: string = directory + '/chapter-' + index.toString() + '.txt';
++      await this.checkedFile(path);
++      return fileIo.readText(path);
++    });
++  }
++
++  hasBookFile(bookId: string): Promise<boolean> {
++    return this.enqueue(async (): Promise<boolean> => {
++      const book: Book = await this.findBook(bookId);
++      const directory: string = this.payloadDirectory(book);
++      if (!(await fileIo.access(directory)) || !(await fileIo.access(book.path))) return false;
++      await this.checkedOriginalPath(book);
++      return true;
++    });
++  }
++
++  /** Reopen for each bounded read, and retain the queue until that read closes. */
++  readBookBase64Chunk(bookId: string, offset: number, length: number = 49152): Promise<BookBinaryChunk> {
+     if (!Number.isInteger(offset) || offset < 0 || !Number.isFinite(length) || length <= 0) {
+-      throw new Error('无效的书籍分块位置或长度');
+-    }
+-    const book: Book = await this.getBook(bookId);
+-    const count: number = Math.max(1, Math.min(65536, Math.floor(length)));
+-    const file: fileIo.File = await fileIo.open(book.path, fileIo.OpenMode.READ_ONLY);
+-    try {
+-      const buffer: ArrayBuffer = new ArrayBuffer(count);
+-      const actual: number = offset >= book.size ? 0 : await fileIo.read(file.fd, buffer, { offset: offset, length: count });
+-      if (actual === 0 && offset < book.size) {
+-        throw new Error('书籍内容已变化或不完整，请重新导入');
+-      }
+-      const bytes: Uint8Array = new Uint8Array(buffer, 0, actual);
+-      const data: string = actual === 0 ? '' : await new util.Base64Helper().encodeToString(bytes);
+-      return { offset: offset, length: actual, total: book.size, base64: data, eof: offset + actual >= book.size };
+-    } finally {
+-      await fileIo.close(file);
+-    }
++      return Promise.reject(new Error('无效的书籍分块位置或长度'));
++    }
++    return this.enqueue(async (): Promise<BookBinaryChunk> => {
++      const book: Book = await this.findBook(bookId);
++      const original: string = await this.checkedOriginalPath(book);
++      const count: number = Math.max(1, Math.min(65536, Math.floor(length)));
++      const file: fileIo.File = await fileIo.open(original, fileIo.OpenMode.READ_ONLY);
++      try {
++        const buffer: ArrayBuffer = new ArrayBuffer(count);
++        const actual: number = offset >= book.size ? 0 : await fileIo.read(file.fd, buffer, { offset: offset, length: count });
++        if (actual === 0 && offset < book.size) {
++          throw new Error('书籍内容已变化或不完整，请重新导入');
++        }
++        const bytes: Uint8Array = new Uint8Array(buffer, 0, actual);
++        const data: string = actual === 0 ? '' : await new util.Base64Helper().encodeToString(bytes);
++        return { offset: offset, length: actual, total: book.size, base64: data, eof: offset + actual >= book.size };
++      } finally {
++        await fileIo.close(file);
++      }
++    });
+   }
+ 
+   saveProgress(bookId: string, location: string, progress: number, chapterLabel: string): Promise<void> {
+@@ -482,13 +638,15 @@
+       } finally {
+         existing.close();
+       }
++      const now: number = Date.now();
+       const bookmark: Bookmark = {
+         id: util.generateRandomUUID(false), bookId: bookId, location: location,
+         label: label.substring(0, 512) || '书签', excerpt: excerpt.substring(0, 1000),
+-        progress: boundedProgress(progress), createdAt: Date.now()
++        note: '', progress: boundedProgress(progress), createdAt: now, updatedAt: now
+       };
+-      await db.executeSql('INSERT INTO bookmarks (id,book_id,location,label,excerpt,progress,created_at) VALUES (?,?,?,?,?,?,?)',
+-        [bookmark.id, bookmark.bookId, bookmark.location, bookmark.label, bookmark.excerpt, bookmark.progress, bookmark.createdAt]);
++      await db.executeSql('INSERT INTO bookmarks (id,book_id,location,label,excerpt,progress,created_at,note,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
++        [bookmark.id, bookmark.bookId, bookmark.location, bookmark.label, bookmark.excerpt, bookmark.progress, bookmark.createdAt,
++          bookmark.note, bookmark.updatedAt]);
+       return bookmark;
+     });
+   }
+@@ -503,9 +661,6 @@
+     return this.enqueue(async (): Promise<void> => {
+       await this.findBook(bookId);
+       const dir: string = this.bookDirectory(bookId);
+-      if (await fileIo.access(dir)) {
+-        await this.removePrivateDirectory(dir);
+-      }
+       const db: relationalStore.RdbStore = this.database();
+       db.beginTransaction();
+       try {
+@@ -519,13 +674,15 @@
+         db.rollBack();
+         throw error instanceof Error ? error : new Error(String(error));
+       }
++      // Never reclaim a payload while a failed deletion can restore its database row.
++      await this.tryRemovePayloadDirectory(dir);
+     });
+   }
+ 
+   /** NOTE-06 fixed Anx search fields and LIKE wildcards, using the current v4 schema.
+    * Local differences: trim then cap the query at 256 UTF-16 units; books have no update_time,
+    * so their order is last_read_at DESC, created_at DESC. Hard-deleted books cannot reappear.
+-   * Bookmarks project excerpt/label/empty thought and use created_at as their update time.
++   * Bookmarks preserve excerpt, chapter, thought and update time in the v6 schema.
+    * Equal timestamps have no promised tie order, matching the upstream search contract.
+    */
+   searchLibrary(query: string): Promise<LibrarySearchResult> {
+@@ -551,7 +708,7 @@
+         'SELECT id, book_id, location, text, chapter, kind, color, note, created_at, updated_at, progress ' +
+         'FROM reading_annotations WHERE kind IN (\'highlight\',\'underline\') UNION ALL ' +
+         'SELECT id, book_id, location, excerpt AS text, label AS chapter, \'bookmark\' AS kind, \'\' AS color, ' +
+-        '\'\' AS note, created_at, created_at AS updated_at, progress FROM bookmarks) AS hits ' +
++        'note, created_at, updated_at, progress FROM bookmarks) AS hits ' +
+         'INNER JOIN books ON books.id = hits.book_id WHERE hits.kind IN (\'highlight\',\'underline\',\'bookmark\') ' +
+         'AND (hits.text LIKE ? OR hits.note LIKE ? OR hits.chapter LIKE ?) ORDER BY hits.updated_at DESC',
+         [pattern, pattern, pattern]);
+@@ -723,25 +880,41 @@
+     });
+   }
+ 
+-  /** Validate the full file before writing, preserve source times, and skip exact repeat imports. */
++  /** Compatibility API; the mixed import owns the single transaction. */
+   importAnnotations(bookId: string, annotations: ReaderAnnotation[]): Promise<ReaderAnnotation[]> {
+-    let items: ReaderAnnotation[];
++    return this.importNotes(bookId, annotations, []).then((result: NotesImportResult): ReaderAnnotation[] => result.annotations)
++      .catch((error: Error): ReaderAnnotation[] => {
++        throw this.annotationError(error, '笔记导入失败，未写入任何批注，请重试');
++      });
++  }
++
++  /** Validate both tables before queueing. A failed suffix rolls back every inserted kind. */
++  importNotes(bookId: string, annotations: ReaderAnnotation[], bookmarks: Bookmark[]): Promise<NotesImportResult> {
++    let annotationItems: ReaderAnnotation[];
++    let bookmarkItems: Bookmark[];
+     try {
+       if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) throw new Error('批注所属书籍无效');
+       if (annotations.length > 10000) throw new Error('这本书的批注已达到上限');
+-      items = annotations.map((annotation: ReaderAnnotation): ReaderAnnotation => {
+-        const input: ReaderAnnotation = this.normalizeAnnotation(annotation);
+-        if (input.bookId !== bookId) throw new Error('批注所属书籍无效');
+-        return input;
++      if (annotations.length + bookmarks.length > 10000) throw new Error('一次不能导入超过 10000 条笔记');
++      annotationItems = annotations.map((item: ReaderAnnotation): ReaderAnnotation => {
++        const safe: ReaderAnnotation = this.normalizeAnnotation(item);
++        if (safe.bookId !== bookId) throw new Error('批注所属书籍无效');
++        return safe;
++      });
++      bookmarkItems = bookmarks.map((item: Bookmark): Bookmark => {
++        const safe: Bookmark = this.normalizeBookmark(item);
++        if (safe.bookId !== bookId) throw new Error('书签所属书籍无效');
++        return safe;
+       });
+     } catch (error) {
+       return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+     }
+-    return this.enqueue(async (): Promise<ReaderAnnotation[]> => {
++    return this.enqueue(async (): Promise<NotesImportResult> => {
+       const db: relationalStore.RdbStore = this.database();
+       await this.findBook(bookId);
+       db.beginTransaction();
+       try {
++        const result: NotesImportResult = { annotations: [], bookmarks: [], skippedDuplicates: 0, skippedConflicts: 0 };
+         const found: relationalStore.ResultSet = await db.querySql(
+           'SELECT * FROM reading_annotations WHERE book_id = ?', [bookId]);
+         const keys: Set<string> = new Set<string>();
+@@ -754,26 +927,74 @@
+         } finally {
+           found.close();
+         }
+-        const inserted: ReaderAnnotation[] = [];
+-        for (const item of items) {
++        for (const item of annotationItems) {
+           const key: string = this.annotationImportKey(item);
+-          if (keys.has(key)) continue;
+-          if (existingCount + inserted.length >= 10000) throw new Error('这本书的批注已达到上限');
++          if (keys.has(key)) { result.skippedDuplicates++; continue; }
++          if (existingCount + result.annotations.length >= 10000) throw new Error('这本书的批注已达到上限');
+           await db.executeSql('INSERT INTO reading_annotations ' +
+             '(id,book_id,location,text,chapter,kind,color,note,created_at,updated_at,progress) ' +
+             'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+             [item.id, item.bookId, item.location, item.text, item.chapter, item.kind, item.color,
+               item.note, item.createdAt, item.updatedAt, item.progress]);
+           keys.add(key);
+-          inserted.push(item);
++          result.annotations.push(item);
++        }
++        const existingBookmarks: Map<string, Bookmark> = new Map<string, Bookmark>();
++        const foundBookmarks: relationalStore.ResultSet = await db.querySql('SELECT * FROM bookmarks WHERE book_id = ?', [bookId]);
++        try {
++          while (foundBookmarks.goToNextRow()) {
++            const bookmark: Bookmark = this.bookmarkFromRow(foundBookmarks);
++            existingBookmarks.set(bookmark.location, bookmark);
++          }
++        } finally {
++          foundBookmarks.close();
++        }
++        for (const item of bookmarkItems) {
++          const existing: Bookmark | undefined = existingBookmarks.get(item.location);
++          if (existing !== undefined) {
++            if (this.bookmarkImportKey(existing) === this.bookmarkImportKey(item)) result.skippedDuplicates++;
++            else result.skippedConflicts++;
++            continue;
++          }
++          if (existingBookmarks.size >= 10000) throw new Error('这本书的书签已达到上限');
++          await db.executeSql('INSERT INTO bookmarks (id,book_id,location,label,excerpt,progress,created_at,note,updated_at) ' +
++            'VALUES (?,?,?,?,?,?,?,?,?)', [item.id, item.bookId, item.location, item.label, item.excerpt,
++              item.progress, item.createdAt, item.note, item.updatedAt]);
++          existingBookmarks.set(item.location, item);
++          result.bookmarks.push(item);
+         }
+         db.commit();
+-        return inserted;
++        return result;
+       } catch (error) {
+         db.rollBack();
+-        throw this.annotationError(error, '笔记导入失败，未写入任何批注，请重试');
+-      }
+-    });
++        throw this.annotationError(error, '笔记导入失败，未写入任何批注或书签，请重试');
++      }
++    });
++  }
++
++  private bookmarkImportKey(bookmark: Bookmark): string {
++    return JSON.stringify([bookmark.location, bookmark.label, bookmark.excerpt, bookmark.note, bookmark.progress.toString()]);
++  }
++
++  private normalizeBookmark(value: Bookmark): Bookmark {
++    const id: string = value.id.trim();
++    const bookId: string = value.bookId.trim();
++    const location: string = value.location.trim();
++    if (id.length > 128 || (id.length > 0 && !/^[A-Za-z0-9_-]+$/.test(id))) throw new Error('书签标识无效');
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) throw new Error('书签所属书籍无效');
++    if (location.length < 10 || location.length > 16384 || !location.startsWith('epubcfi(') || !location.endsWith(')')) {
++      throw new Error('书签阅读位置无效');
++    }
++    if (value.excerpt.length > 20000) throw new Error('书签摘录过长');
++    if (value.note.length > 10000) throw new Error('书签想法过长');
++    if (!Number.isFinite(value.progress) || value.progress < 0 || value.progress > 1) throw new Error('书签进度无效');
++    if (!Number.isSafeInteger(value.createdAt) || value.createdAt < 0 || value.createdAt > 8640000000000000 ||
++      !Number.isSafeInteger(value.updatedAt) || value.updatedAt < 0 || value.updatedAt > 8640000000000000) {
++      throw new Error('书签时间无效');
++    }
++    return { id: id.length === 0 ? util.generateRandomUUID(false) : id, bookId: bookId, location: location,
++      label: value.label.substring(0, 512), excerpt: value.excerpt, note: value.note,
++      progress: value.progress, createdAt: value.createdAt, updatedAt: value.updatedAt };
+   }
+ 
+   private annotationImportKey(annotation: ReaderAnnotation): string {
+@@ -1203,9 +1424,61 @@
+     const message: string = error instanceof Error ? error.message : String(error);
+     const known: string[] = ['批注标识无效', '批注所属书籍无效', '批注标识已属于其他书籍',
+       '这本书的批注已达到上限', '这本书已从书架移除', '批注阅读位置无效', '批注选中文本过长',
+-      '批注想法过长', '批注样式无效', '批注颜色无效', '批注时间无效'];
++      '批注想法过长', '批注样式无效', '批注颜色无效', '批注时间无效',
++      '书签标识无效', '书签所属书籍无效', '书签阅读位置无效', '书签摘录过长', '书签想法过长',
++      '书签进度无效', '书签时间无效', '这本书的书签已达到上限', '一次不能导入超过 10000 条笔记'];
+     return known.includes(message) ? new Error(message) : new Error(fallback);
+   }
++  /** Only the historic flat layout and a single controlled revision are legal. */
++  private payloadDirectory(book: Book): string {
++    const root: string = this.bookDirectory(book.id);
++    const suffix: string = '/original.' + book.format;
++    if (book.path === root + suffix) return root;
++    const prefix: string = root + '/revisions/';
++    if (!book.path.startsWith(prefix) || !book.path.endsWith(suffix)) {
++      throw new Error('书籍原文件路径无效，无法核验 MD5');
++    }
++    const revision: string = book.path.substring(prefix.length, book.path.length - suffix.length);
++    if (!/^[A-Za-z0-9_-]{1,80}$/.test(revision)) throw new Error('书籍原文件路径无效，无法核验 MD5');
++    return prefix + revision;
++  }
++
++  private async checkedDirectory(path: string): Promise<void> {
++    const stat: fileIo.Stat = await fileIo.lstat(path);
++    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('书籍缓存目录无效，请重新导入');
++  }
++
++  private async checkedFile(path: string): Promise<void> {
++    const stat: fileIo.Stat = await fileIo.lstat(path);
++    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('书籍缓存文件无效，请重新导入');
++  }
++
++  private async checkedPayloadDirectory(book: Book): Promise<string> {
++    const directory: string = this.payloadDirectory(book);
++    const root: string = this.bookDirectory(book.id);
++    await this.checkedDirectory(this.root);
++    await this.checkedDirectory(root);
++    if (directory !== root) {
++      await this.checkedDirectory(root + '/revisions');
++      await this.checkedDirectory(directory);
++    }
++    return directory;
++  }
++
++  private async checkedOriginalPath(book: Book): Promise<string> {
++    await this.checkedPayloadDirectory(book);
++    await this.checkedFile(book.path);
++    return book.path;
++  }
++
++  private async checkedTextDirectory(book: Book): Promise<string> {
++    const directory: string = this.payloadDirectory(book) + '/text';
++    if (book.manifestPath !== directory + '/manifest.json') throw new Error('TXT 章节缓存路径无效，请重新导入');
++    await this.checkedPayloadDirectory(book);
++    await this.checkedDirectory(directory);
++    return directory;
++  }
++
+   private bookDirectory(bookId: string): string {
+     if (this.root.length === 0 || !/^[A-Za-z0-9_-]{1,80}$/.test(bookId)) {
+       throw new Error('无效的书籍标识');
+@@ -1245,7 +1518,8 @@
+       id: this.stringValue(row, 'id'), bookId: this.stringValue(row, 'book_id'),
+       location: this.stringValue(row, 'location'), label: this.stringValue(row, 'label'),
+       excerpt: this.stringValue(row, 'excerpt'), progress: boundedProgress(this.numberValue(row, 'progress')),
+-      createdAt: this.numberValue(row, 'created_at')
++      note: this.stringValue(row, 'note'), createdAt: this.numberValue(row, 'created_at'),
++      updatedAt: this.numberValue(row, 'updated_at')
+     };
+   }
+ 
+--- before/entry/src/main/ets/data/ReaderWebAssets.ets
++++ entry/src/main/ets/data/ReaderWebAssets.ets
+@@ -5,7 +5,7 @@
+ export const READER_ORIGIN: string = 'https://reader.local.invalid';
+ export const READER_PAGE_URL: string = READER_ORIGIN + '/reader/index.html';
+ const ASSETS: string[] = [
+-  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js', 'search.js',
++  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js', 'search.js', 'tap-policy.mjs',
+   'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
+   'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
+   'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js'
+--- before/entry/src/main/ets/model/BookImportModels.ets
++++ entry/src/main/ets/model/BookImportModels.ets
+@@ -0,0 +1,9 @@
++import { Book } from './ReaderModels';
++
++export type BookImportPolicy = 'skip' | 'reimport';
++export type BookImportOutcome = 'imported' | 'skipped' | 'reimported';
++
++export interface BookImportResult {
++  book: Book;
++  outcome: BookImportOutcome;
++}
+--- before/entry/src/main/ets/model/NotesImportModels.ets
++++ entry/src/main/ets/model/NotesImportModels.ets
+@@ -0,0 +1,15 @@
++import { ReaderAnnotation } from './AnnotationModels';
++import { Bookmark } from './ReaderModels';
++
++/** The entire validated mixed batch commits together; existing bookmark conflicts are preserved. */
++export interface NotesImportResult {
++  annotations: ReaderAnnotation[];
++  bookmarks: Bookmark[];
++  skippedDuplicates: number;
++  skippedConflicts: number;
++}
++
++export interface PreparedNotesImport {
++  annotations: ReaderAnnotation[];
++  bookmarks: Bookmark[];
++}
+--- before/entry/src/main/ets/model/ReaderModels.ets
++++ entry/src/main/ets/model/ReaderModels.ets
+@@ -35,8 +35,10 @@
+   location: string;
+   label: string;
+   excerpt: string;
++  note: string;
+   progress: number;
+   createdAt: number;
++  updatedAt: number;
+ }
+ 
+ export interface ShelfSettings {
+--- before/entry/src/main/ets/pages/Index.ets
++++ entry/src/main/ets/pages/Index.ets
+@@ -17,7 +17,10 @@
+ import { AnnotationPreferences } from '../model/AnnotationPreferences';
+ import { defaultAnnotationPreferences, normalizeAnnotationPreferences } from '../data/AnnotationDefaults';
+ import { AnxNotesBookFingerprint, AnxNotesNote, AnxNotesPayload, matchAnxNotesFingerprint, parseAnxNotesJson, serializeAnxNotesJson } from '../data/NoteTransfer';
++import { prepareAnxNotesImport } from '../data/NotesImport';
++import { NotesImportResult, PreparedNotesImport } from '../model/NotesImportModels';
+ import { defaultShelfSettings, filterShelf } from '../data/ShelfLibrary';
++import { BookImportPolicy, BookImportResult } from '../model/BookImportModels';
+ import { BookBinaryChunk, ReaderStore } from '../data/ReaderStore';
+ import { readerRuntime } from '../data/ReaderRuntime';
+ import { READER_PAGE_URL, readerPageUrlForSession, allowReaderNavigation, readerAssetPath, readerResourceResponse } from '../data/ReaderWebAssets';
+@@ -102,6 +105,7 @@
+   done?: boolean;
+   truncated?: boolean;
+   error?: string;
++  zone?: string;
+ }
+ 
+ interface ReaderCommand {
+@@ -259,10 +263,12 @@
+   @State private panel: string = '';
+   @State private isLoading: boolean = true;
+   @State private importingBooks: boolean = false;
++  @State private duplicateImportPolicy: BookImportPolicy = 'skip';
+   @State private importCancelRequested: boolean = false;
+   @State private readerLoading: boolean = false;
+   @State private readerError: string = '';
+   @State private imagePreviewOpen: boolean = false;
++  @State private readerToolbarVisible: boolean = false;
+   private closingImagePreview: boolean = false;
+   private engineReady: boolean = false;
+   private startedSessionId: string = '';
+@@ -291,6 +297,7 @@
+   }
+ 
+   aboutToDisappear(): void {
++    this.importCancelRequested = true;
+     this.invalidateNotesNavigation();
+     this.resetAnnotationState();
+     this.clearBootProbe();
+@@ -1097,11 +1104,20 @@
+     }
+   }
+ 
++  private toggleDuplicateImportPolicy(): void {
++    if (this.importingBooks || this.isLoading) return;
++    this.duplicateImportPolicy = this.duplicateImportPolicy === 'skip' ? 'reimport' : 'skip';
++  }
++
+   private async importSelected(uris: string[]): Promise<void> {
++    if (this.importingBooks) return;
+     this.importingBooks = true;
+     this.importCancelRequested = false;
++    const policy: BookImportPolicy = this.duplicateImportPolicy;
+     const failures: string[] = [];
+     let imported: number = 0;
++    let skippedDuplicates: number = 0;
++    let refreshed: number = 0;
+     let attempted: number = 0;
+     try {
+       for (let index: number = 0; index < uris.length; index++) {
+@@ -1109,18 +1125,22 @@
+         attempted++;
+         this.statusText = '正在导入 ' + attempted.toString() + ' / ' + uris.length.toString() + '…';
+         try {
+-          await this.store.importUri(uris[index]);
+-          imported++;
++          const result: BookImportResult = await this.store.importBook(uris[index], '', policy);
++          if (result.outcome === 'imported') imported++;
++          else if (result.outcome === 'skipped') skippedDuplicates++;
++          else refreshed++;
+         } catch (error) {
+           if (failures.length < 4) failures.push('第 ' + attempted.toString() + ' 本：' + this.errorText(error));
+         }
+       }
+       await this.reloadBooks();
+-      const failed: number = attempted - imported;
++      const failed: number = attempted - imported - skippedDuplicates - refreshed;
+       const skipped: number = uris.length - attempted;
+-      this.showNotice('已导入 ' + imported.toString() + ' 本，失败 ' + failed.toString() + ' 本' +
+-        (skipped > 0 ? '，未导入 ' + skipped.toString() + ' 本' : '') +
+-        (failures.length > 0 ? '\n' + failures.join('\n') : ''));
++      let summary: string = '已导入 ' + imported.toString() + ' 本，失败 ' + failed.toString() + ' 本';
++      if (skippedDuplicates > 0) summary += '，跳过重复 ' + skippedDuplicates.toString() + ' 本';
++      if (refreshed > 0) summary += '，刷新原书缓存 ' + refreshed.toString() + ' 本（阅读数据保留）';
++      if (skipped > 0) summary += '，未导入 ' + skipped.toString() + ' 本';
++      this.showNotice(summary + (failures.length > 0 ? '\n' + failures.join('\n') : ''));
+     } finally {
+       this.importingBooks = false;
+       this.statusText = '';
+@@ -1133,6 +1153,7 @@
+     const openId: string = util.generateRandomUUID(false);
+     const origin: string = this.route;
+     this.readerOpenId = openId;
++    this.readerToolbarVisible = false;
+     try {
+       this.cancelSearch();
+       this.searchQuery = '';
+@@ -1180,6 +1201,7 @@
+ 
+   private resetReaderStartup(): void {
+     readerRuntime.stopReading();
++    this.readerToolbarVisible = false;
+     this.clearBootProbe();
+     this.clearReaderDeadline();
+     this.engineReady = false;
+@@ -1193,6 +1215,7 @@
+   private failReader(message: string): void {
+     if (this.route !== 'reader') return;
+     this.resetAnnotationState();
++    this.readerToolbarVisible = false;
+     this.imagePreviewOpen = false;
+     this.closingImagePreview = false;
+     readerRuntime.stopReading();
+@@ -1675,6 +1698,14 @@
+         content: annotation.text, readerNote: annotation.note,
+         createTime: new Date(annotation.createdAt).toISOString(), updateTime: new Date(annotation.updatedAt).toISOString()
+       }));
++      const bookmarks: Bookmark[] = await this.store.getBookmarks(book.id);
++      if (!this.isReaderSession(book.id, sessionId)) return;
++      for (const bookmark of bookmarks) {
++        notes.push({ cfi: bookmark.location, chapter: bookmark.label, type: 'bookmark', color: bookmark.progress.toString(),
++          content: bookmark.excerpt, readerNote: bookmark.note ?? '',
++          createTime: new Date(bookmark.createdAt).toISOString(),
++          updateTime: new Date(bookmark.updatedAt ?? bookmark.createdAt).toISOString() });
++      }
+       const fingerprint: AnxNotesBookFingerprint = {
+         fileMd5: verifiedBook.fileMd5, title: book.title, author: book.author, fileSize: verifiedBook.size, fileName: this.bookFileName(verifiedBook)
+       };
+@@ -1750,25 +1781,17 @@
+       if (matchAnxNotesFingerprint(pending.payload.book, verifiedBook.title, verifiedBook.author, verifiedBook.fileMd5) === 'none') {
+         throw new Error('书籍身份已变化，无法导入这份笔记');
+       }
+-      const now: number = Date.now();
+-      const annotations: ReaderAnnotation[] = pending.payload.notes.map((note: AnxNotesNote): ReaderAnnotation => {
+-        const createdAt: number = Date.parse(note.createTime);
+-        const updatedAt: number = Date.parse(note.updateTime);
+-        return {
+-          id: util.generateRandomUUID(false), bookId: pending.book.id, location: note.cfi, text: note.content,
+-          chapter: note.chapter, kind: note.type === 'underline' ? 'underline' : 'highlight', color: '#' + note.color.toLowerCase(),
+-          note: note.readerNote, createdAt: Number.isFinite(createdAt) && createdAt >= 0 ? createdAt : now,
+-          updatedAt: Number.isFinite(updatedAt) && updatedAt >= 0 ? updatedAt : now, progress: 0
+-        };
+-      });
+-      const inserted: ReaderAnnotation[] = await this.store.importAnnotations(pending.book.id, annotations);
++      const prepared: PreparedNotesImport = prepareAnxNotesImport(pending.payload, pending.book.id);
++      const inserted: NotesImportResult = await this.store.importNotes(pending.book.id, prepared.annotations, prepared.bookmarks);
+       persisted = true;
+       if (!this.isReaderSession(pending.book.id, pending.sessionId)) return;
+       this.pendingNotesImport = null;
+       await this.loadReaderAnnotations(pending.book, pending.sessionId);
+       if (this.isReaderSession(pending.book.id, pending.sessionId)) {
+-        this.getUIContext().getPromptAction().showToast({ message: '已导入 ' + inserted.length.toString() + ' 条笔记，跳过 ' +
+-          (annotations.length - inserted.length).toString() + ' 条重复笔记', duration: 2000 });
++        this.getUIContext().getPromptAction().showToast({ message: '已导入 ' +
++          (inserted.annotations.length + inserted.bookmarks.length).toString() + ' 条笔记（书签 ' + inserted.bookmarks.length.toString() +
++          ' 条），跳过 ' + inserted.skippedDuplicates.toString() + ' 条重复，保留 ' + inserted.skippedConflicts.toString() +
++          ' 条同位置书签冲突', duration: 3000 });
+       }
+     } catch (error) {
+       if (this.isReaderSession(pending.book.id, pending.sessionId)) {
+@@ -1801,6 +1824,19 @@
+     if (event.type === 'imagePreview') {
+       if (typeof event.open === 'boolean' && this.route === 'reader' && !this.closingReader) {
+         this.imagePreviewOpen = event.open;
++        if (event.open) this.readerToolbarVisible = false;
++      }
++      return;
++    }
++    if (event.type === 'tap') {
++      if (!this.isReaderSession(book.id, this.activeSessionId) || this.readerLoading || this.imagePreviewOpen ||
++        this.panel.length > 0 || this.pendingNotesImport !== null || this.pendingAnnotationRemoval !== null) return;
++      if (event.zone === 'toolbar') {
++        this.readerToolbarVisible = !this.readerToolbarVisible;
++      } else if (this.engineReady && event.zone === 'prev') {
++        void this.sendCommand({ type: 'prev', bookId: book.id, sessionId: this.activeSessionId }).catch((): void => {});
++      } else if (this.engineReady && event.zone === 'next') {
++        void this.sendCommand({ type: 'next', bookId: book.id, sessionId: this.activeSessionId }).catch((): void => {});
+       }
+       return;
+     }
+@@ -1823,6 +1859,7 @@
+         this.annotationKind = this.annotationPreferences.annotationType;
+         this.annotationColor = this.annotationPreferences.annotationColor;
+         this.annotationNote = '';
++        this.readerToolbarVisible = false;
+         this.pendingAutoSelectionId = this.annotationPreferences.autoMarkSelection ? selection.selectionId : '';
+         this.panel = 'selection';
+         await this.flushPendingAutoMark();
+@@ -2132,6 +2169,7 @@
+     readerRuntime.stopReading();
+     this.cancelSearch();
+     this.closingReader = true;
++    this.readerToolbarVisible = false;
+     this.clearBootProbe();
+     this.clearReaderDeadline();
+     const book: Book | null = this.activeBook;
+@@ -2406,6 +2444,7 @@
+     if (nextPanel !== 'notes') this.notesFilterOpen = false;
+     if (nextPanel !== 'settings') this.readerOtherOpen = false;
+     if (nextPanel !== 'selection') this.pendingAutoSelectionId = '';
++    if (nextPanel.length > 0) this.readerToolbarVisible = false;
+     if (nextPanel !== 'search' && this.searchRunning) this.cancelSearch();
+     this.panel = nextPanel;
+     const book: Book | null = this.activeBook;
+@@ -2554,6 +2593,10 @@
+   }
+ 
+   onBackPress(): boolean {
++    if (this.importingBooks) {
++      this.importCancelRequested = true;
++      return true;
++    }
+     if (this.noticeText.length > 0) {
+       this.clearNotice();
+       return true;
+@@ -2620,6 +2663,10 @@
+     }
+     if (this.route === 'reader' && (this.imagePreviewOpen || this.closingImagePreview)) {
+       void this.closeImagePreview();
++      return true;
++    }
++    if (this.route === 'reader' && this.readerToolbarVisible) {
++      this.readerToolbarVisible = false;
+       return true;
+     }
+     if (this.route === 'reader') {
+@@ -2751,7 +2798,7 @@
+         Text('确认导入 Anx 笔记？').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#273A32');
+         Text((this.pendingNotesImport?.match === 'exactMd5' ? '原文件 MD5 匹配。确认后最多导入 ' :
+           '笔记未提供 MD5，仅匹配到书名和作者。确认后最多导入 ') +
+-          (this.pendingNotesImport?.payload.notes.length ?? 0).toString() + ' 条批注，内容相同的笔记会跳过，不覆盖现有想法。')
++          (this.pendingNotesImport?.payload.notes.length ?? 0).toString() + ' 条笔记（含批注和书签）。重复内容会跳过，同位置不同内容的书签保留原记录，不覆盖现有想法。')
+           .fontSize(13).fontColor('#728078').width('100%');
+         Row({ space: 12 }) {
+           Button('取消').fontColor('#315D53').backgroundColor('#E5ECE4').layoutWeight(1)
+@@ -3243,6 +3290,14 @@
+           .fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(18)
+           .onClick((): void => { this.pickAndImport(); });
+       }.width('100%').padding({ left: 22, right: 22, top: 24, bottom: 16 });
++      Row({ space: 8 }) {
++        Button(this.duplicateImportPolicy === 'skip' ? '跳过重复文件 ✓' : '重复文件：刷新原书缓存')
++          .fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14)
++          .enabled(!this.importingBooks && !this.isLoading).accessibilityText('切换重复文件处理方式')
++          .onClick((): void => { this.toggleDuplicateImportPolicy(); });
++        Text(this.duplicateImportPolicy === 'skip' ? '按文件内容识别' : '保留原书进度与笔记')
++          .fontSize(11).fontColor('#728078').layoutWeight(1);
++      }.width('100%').padding({ left: 22, right: 22, bottom: 12 });
+       Button('搜索书籍或笔记').fontSize(15).fontColor('#65776D').backgroundColor('#E8ECE5').borderRadius(16)
+         .width('88%').height(44).margin({ bottom: 16 }).accessibilityText('搜索书籍或笔记')
+         .onClick((): void => { this.openLibrarySearch(); });
+@@ -3379,8 +3434,9 @@
+ 
+   @Builder
+   private readerPage() {
+-    Column() {
+-      Row({ space: 10 }) {
++    Stack() {
++      if (this.readerToolbarVisible && this.panel.length === 0 && !this.readerLoading && this.readerError.length === 0 && !this.imagePreviewOpen) {
++        Row({ space: 10 }) {
+         Button('‹').fontSize(27).fontColor(this.themeForeground()).backgroundColor('#00000000')
+           .width(44).height(44).onClick((): void => { this.closeReader(); });
+         Column({ space: 3 }) {
+@@ -3397,7 +3453,10 @@
+            .borderRadius(15).onClick((): void => { this.setReaderPanel('bookmarks'); });
+          Button('笔记').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
+            .borderRadius(15).onClick((): void => { void this.setReaderPanel('notes'); });
+-      }.width('100%').padding({ left: 8, right: 12, top: 12, bottom: 8 });
++      }.width('100%').padding({ left: 8, right: 12, top: 12, bottom: 8 })
++        .backgroundColor(this.settings.theme === 'dark' ? '#F2232B26' : '#F2FFFEFA').align(Alignment.Top).zIndex(2)
++         .transition(TransitionEffect.move(TransitionEdge.TOP).animation({ duration: 180, curve: Curve.EaseOut }));
++      }
+       Stack() {
+         Web({ src: this.readerInitialUrl, controller: this.webController })
+           .javaScriptAccess(true)
+@@ -3460,8 +3519,9 @@
+           this.notesPanel();
+           if (this.notesFilterOpen) this.notesFiltersPanel();
+         }
+-      }.width('100%').layoutWeight(1).backgroundColor(this.themeBackground());
+-      Row({ space: 9 }) {
++      }.width('100%').height('100%').backgroundColor(this.themeBackground());
++      if (this.readerToolbarVisible && this.panel.length === 0 && !this.readerLoading && this.readerError.length === 0 && !this.imagePreviewOpen) {
++        Row({ space: 9 }) {
+         Button('Aa−').fontSize(13).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
+           .borderRadius(14).onClick((): void => { this.changeFont(-1); });
+         Text(this.readingPercent.toFixed(0) + '%').fontSize(12).fontColor('#738278').width(38).textAlign(TextAlign.Center);
+@@ -3479,7 +3539,10 @@
+           .borderRadius(14).onClick((): void => { this.changeFont(1); });
+         Button('⋯').fontSize(20).fontColor(this.themeForeground()).backgroundColor('#E8ECE5')
+           .borderRadius(14).onClick((): void => { this.setReaderPanel('settings'); });
+-      }.width('100%').padding({ left: 14, right: 14, top: 8, bottom: 16 });
++      }.width('100%').padding({ left: 14, right: 14, top: 8, bottom: 16 })
++        .backgroundColor(this.settings.theme === 'dark' ? '#F2232B26' : '#F2FFFEFA').align(Alignment.Bottom).zIndex(2)
++         .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 180, curve: Curve.EaseOut }));
++      }
+     }
+     .width('100%').height('100%').backgroundColor(this.themeBackground());
+   }
+--- before/entry/src/main/resources/rawfile/reader/reader.js
++++ entry/src/main/resources/rawfile/reader/reader.js
+@@ -6,6 +6,7 @@
+ import { restrictPublication, sanitizeDocument } from './security.js';
+ import { searchDocument, searchTextBoundary } from './search.js';
+ import { Overlayer } from './vendor/foliate/overlayer.js';
++import { classifyReaderTap, shouldStopPaginatedTouch } from './tap-policy.mjs';
+ 
+ // API 12 devices may ship an older ArkWeb than the SDK compiler version.
+ if (!Object.groupBy) Object.groupBy = (items, key) => {
+@@ -433,7 +434,8 @@
+     // publication markup, and serialize only its exact range CFI and text.
+     doc.addEventListener('selectionchange', () => scheduleSelection(owner, doc, index));
+     scheduleSelection(owner, doc, index);
+-    // The host owns this handler; the sandboxed publication cannot script it.
++    let pointerStart = null;
++    let pageTouchMoved = false;
+     doc.addEventListener('click', event => {
+       if (!active() || doc.getSelection()?.toString()) return;
+       const image = event.target.closest?.('img, svg');
+@@ -441,14 +443,36 @@
+       event.preventDefault();
+       event.stopImmediatePropagation();
+     }, true);
+-    // Parent listeners still work in Chromium even without allow-scripts.
+-    let start;
+-    doc.addEventListener('pointerdown', event => start = { x: event.clientX, y: event.clientY, time: performance.now() });
++    // Suppress the vendored paginator's drag-to-turn handler without preventing
++    // the browser's own long-press text selection or native scrolling behavior.
++    doc.addEventListener('touchstart', () => { pageTouchMoved = false; }, true);
++    doc.addEventListener('touchmove', event => {
++      if (!active() || !shouldStopPaginatedTouch(settings.flow, 'move', pageTouchMoved)) return;
++      pageTouchMoved = true;
++      event.stopPropagation();
++    }, true);
++    doc.addEventListener('touchend', event => {
++      const stopPaginator = shouldStopPaginatedTouch(settings.flow, 'end', pageTouchMoved);
++      pageTouchMoved = false;
++      if (active() && stopPaginator) event.stopPropagation();
++    }, true);
++    doc.addEventListener('touchcancel', () => { pageTouchMoved = false; }, true);
++    doc.addEventListener('pointerdown', event => {
++      if (!active() || event.isPrimary === false || event.button !== 0) { pointerStart = null; return; }
++      pointerStart = { x: event.clientX, y: event.clientY, time: performance.now(), pointerId: event.pointerId };
++    });
++    doc.addEventListener('pointercancel', () => { pointerStart = null; });
+     doc.addEventListener('pointerup', event => {
+-      if (!active()) return;
+-      if (!start || performance.now() - start.time > 400 || Math.abs(start.x - event.clientX) + Math.abs(start.y - event.clientY) > 16) return;
+-      if (event.target.closest('a, img, svg') || doc.getSelection()?.toString()) return;
+-      emit('tapped');
++      const start = pointerStart;
++      pointerStart = null;
++      if (!active() || !start || start.pointerId !== event.pointerId || note.open || imagePreview.open) return;
++      const target = event.target;
++      const element = target?.nodeType === 1 ? target : target?.parentElement;
++      const interactive = !!element?.closest?.('a[href], button, input, textarea, select, label, [role="button"], [contenteditable="true"], img, svg');
++      const zone = classifyReaderTap({ startX: start.x, startY: start.y, endX: event.clientX, endY: event.clientY,
++        startTime: start.time, endTime: performance.now(), viewportWidth: doc.defaultView?.innerWidth || 0,
++        selected: !!doc.getSelection()?.toString(), interactive, primary: event.isPrimary !== false });
++      if (zone) emit('tap', { zone });
+     });
+     doc.addEventListener('keydown', event => {
+       if (!active()) return;
+--- before/entry/src/main/resources/rawfile/reader/tap-policy.mjs
++++ entry/src/main/resources/rawfile/reader/tap-policy.mjs
+@@ -0,0 +1,23 @@
++// Reader tap and touch-gesture policy shared by the Web adapter and host tests.
++export function classifyReaderTap(input) {
++  if (!input || !Number.isFinite(input.startX) || !Number.isFinite(input.startY) ||
++      !Number.isFinite(input.endX) || !Number.isFinite(input.endY) ||
++      !Number.isFinite(input.startTime) || !Number.isFinite(input.endTime) ||
++      !Number.isFinite(input.viewportWidth) || input.viewportWidth <= 0) return '';
++  if (input.selected || input.interactive || input.primary === false) return '';
++  const elapsed = input.endTime - input.startTime;
++  if (elapsed < 0 || elapsed > 400) return '';
++  const deltaX = input.endX - input.startX;
++  const deltaY = input.endY - input.startY;
++  if (deltaX * deltaX + deltaY * deltaY > 144) return '';
++  const x = input.endX;
++  if (x < input.viewportWidth * 0.28) return 'prev';
++  if (x > input.viewportWidth * 0.72) return 'next';
++  return 'toolbar';
++}
++
++export function shouldStopPaginatedTouch(flow, phase, moved) {
++  if (flow !== 'paginated') return false;
++  if (phase === 'move') return true;
++  return phase === 'end' && moved;
++}

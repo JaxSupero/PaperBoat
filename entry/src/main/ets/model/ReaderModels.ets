@@ -1,6 +1,9 @@
 export type BookFormat = 'txt' | 'epub';
 export type ReaderTheme = 'paper' | 'sepia' | 'dark';
 export type ReaderFlow = 'paginated' | 'scrolled';
+export type ReaderTextAlign = 'auto' | 'left' | 'center' | 'right' | 'justify';
+export type ReaderWritingMode = 'auto' | 'horizontal-tb' | 'vertical-rl';
+export type ReaderFontFamily = 'book' | 'system' | 'serif' | 'sans-serif';
 
 export interface Book {
   id: string;
@@ -35,12 +38,15 @@ export interface Bookmark {
   location: string;
   label: string;
   excerpt: string;
+  note: string;
   progress: number;
   createdAt: number;
+  updatedAt: number;
 }
 
 export interface ShelfSettings {
   sort: string;
+  direction?: string;
   format: string;
   status: string;
   group: string;
@@ -57,11 +63,60 @@ export interface ShelfBookGroup {
   groupId: string;
 }
 
+/** A folder contains the directly assigned books surviving the current filters. */
+export interface ShelfEntry {
+  id: string;
+  groupId: string;
+  name: string;
+  books: Book[];
+}
+
 export interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   theme: ReaderTheme;
   flow: ReaderFlow;
+  typography?: ReaderTypography;
+}
+
+export interface ReaderTypography {
+  useBookStyles: boolean;
+  paragraphSpacing: number;
+  letterSpacing: number;
+  wordSpacing: number;
+  fontWeight: number;
+  headingScale: number;
+  indent: number;
+  textAlign: ReaderTextAlign;
+  sideMargin: number;
+  topMargin: number;
+  bottomMargin: number;
+  maxColumnCount: number;
+  columnThreshold: number;
+  writingMode: ReaderWritingMode;
+  fontFamily: ReaderFontFamily;
+  customFontId: string;
+}
+
+export function defaultReaderTypography(): ReaderTypography {
+  return {
+    useBookStyles: false,
+    paragraphSpacing: 0.65,
+    letterSpacing: 0,
+    wordSpacing: 0,
+    fontWeight: 400,
+    headingScale: 1,
+    indent: 0,
+    textAlign: 'justify',
+    sideMargin: 8,
+    topMargin: 24,
+    bottomMargin: 24,
+    maxColumnCount: 1,
+    columnThreshold: 720,
+    writingMode: 'auto',
+    fontFamily: 'book',
+    customFontId: ''
+  };
 }
 
 export interface ReadingDay {
@@ -79,6 +134,8 @@ export interface ReadingStats {
 
 /** 每个批次在生成后保持不变，重试时沿用相同 batchId。 */
 export interface ReadingActivityBatch {
+  /** v6及更早记录没有书籍归属，保持为空，不推测旧数据。 */
+  bookId?: string;
   batchId: string;
   sessionId: string;
   date: string;

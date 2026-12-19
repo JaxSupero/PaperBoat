@@ -223,6 +223,7 @@ class View {
     #document
     #destroyed = false
     #cancelLoad
+    #layoutStyleSnapshots = new WeakMap()
     constructor({ container, onExpand }) {
         this.container = container
         this.onExpand = onExpand
@@ -262,6 +263,49 @@ class View {
     }
     get ready() {
         return this.isCurrentDocument(this.#document)
+    }
+    #setLayoutStyles(el, styles) {
+        let original = this.#layoutStyleSnapshots.get(el)
+        if (!original) {
+            original = new Map()
+            this.#layoutStyleSnapshots.set(el, original)
+        }
+        for (const property of Object.keys(styles)) {
+            if (original.has(property)) continue
+            original.set(property, {
+                value: el.style.getPropertyValue(property),
+                priority: el.style.getPropertyPriority(property),
+            })
+        }
+        setStylesImportant(el, styles)
+    }
+    #restoreLayoutStyles(el) {
+        const original = this.#layoutStyleSnapshots.get(el)
+        if (!original) return
+        for (const [property, { value, priority }] of original) {
+            el.style.removeProperty(property)
+            if (value) el.style.setProperty(property, value, priority)
+        }
+    }
+    #resetLayoutStyles() {
+        const doc = this.document
+        if (!this.isCurrentDocument(doc)) return
+        this.#restoreLayoutStyles(doc.documentElement)
+        this.#restoreLayoutStyles(doc.body)
+        for (const el of doc.body.querySelectorAll('img, svg, video')) this.#restoreLayoutStyles(el)
+        this.#size = undefined
+        this.#element.style.padding = '0'
+        this.#element.style.width = '100%'
+        this.#element.style.height = '100%'
+        this.#iframe.style.width = '100%'
+        this.#iframe.style.height = '100%'
+    }
+    refreshDirection({ vertical, rtl }) {
+        if (!this.ready || (vertical === this.#vertical && rtl === this.#rtl)) return false
+        this.#vertical = vertical
+        this.#rtl = rtl
+        this.#resetLayoutStyles()
+        return true
     }
     async load(src, afterLoad, beforeRender) {
         if (typeof src !== 'string') throw new Error(`${src} is not string`)
@@ -328,14 +372,14 @@ class View {
         const vertical = this.#vertical
         const doc = this.document
         if (!this.isCurrentDocument(doc)) return
-        setStylesImportant(doc.documentElement, {
+        this.#setLayoutStyles(doc.documentElement, {
             'box-sizing': 'border-box',
             'padding': vertical ? `${gap}px 0` : `0 ${gap}px`,
             'column-width': 'auto',
             'height': 'auto',
             'width': 'auto',
         })
-        setStylesImportant(doc.body, {
+        this.#setLayoutStyles(doc.body, {
             [vertical ? 'max-height' : 'max-width']: `${columnWidth}px`,
             'margin': 'auto',
         })
@@ -348,7 +392,7 @@ class View {
 
         const doc = this.document
         if (!this.isCurrentDocument(doc)) return
-        setStylesImportant(doc.documentElement, {
+        this.#setLayoutStyles(doc.documentElement, {
             'box-sizing': 'border-box',
             'column-width': `${Math.trunc(columnWidth)}px`,
             'column-gap': `${gap}px`,
@@ -367,7 +411,7 @@ class View {
             // fix glyph clipping in WebKit
             '-webkit-line-box-contain': 'block glyphs replaced',
         })
-        setStylesImportant(doc.body, {
+        this.#setLayoutStyles(doc.body, {
             'max-height': 'none',
             'max-width': 'none',
             'margin': '0',
@@ -376,20 +420,23 @@ class View {
         this.expand()
     }
     setImageSize() {
-        const { width, height, margin } = this.#layout
+        const { width, height } = this.#layout
         const vertical = this.#vertical
         const doc = this.document
         if (!this.isCurrentDocument(doc)) return
         for (const el of doc.body.querySelectorAll('img, svg, video')) {
-            // preserve max size if they are already set
+            // Re-read publication limits, not a maximum left by the previous
+            // paginated layout. A scrolled page has no limit on its scroll axis.
+            this.#restoreLayoutStyles(el)
             const { maxHeight, maxWidth } = doc.defaultView.getComputedStyle(el)
-            setStylesImportant(el, {
-                'max-height': vertical
-                    ? (maxHeight !== 'none' && maxHeight !== '0px' ? maxHeight : '100%')
-                    : `${height - margin * 2}px`,
-                'max-width': vertical
-                    ? `${width - margin * 2}px`
-                    : (maxWidth !== 'none' && maxWidth !== '0px' ? maxWidth : '100%'),
+            // The outer grid already reserves top/bottom margins. Its content
+            // viewport is the complete paginated block-axis space for images.
+            this.#setLayoutStyles(el, {
+                ...(vertical
+                    ? { 'max-height': maxHeight !== 'none' && maxHeight !== '0px' ? maxHeight : '100%',
+                        ...(this.#column ? { 'max-width': `${width}px` } : {}) }
+                    : { 'max-width': maxWidth !== 'none' && maxWidth !== '0px' ? maxWidth : '100%',
+                        ...(this.#column ? { 'max-height': `${height}px` } : {}) }),
                 'object-fit': 'contain',
                 'page-break-inside': 'avoid',
                 'break-inside': 'avoid',
@@ -431,8 +478,9 @@ class View {
             const otherSide = this.#vertical ? 'height' : 'width'
             const contentSize = documentElement.getBoundingClientRect()[side]
             const expandedSize = contentSize
-            const { margin } = this.#layout
-            const padding = this.#vertical ? `0 ${margin}px` : `${margin}px 0`
+            const { margin, topMargin = margin, bottomMargin = margin } = this.#layout
+            const padding = this.#vertical ? `0 ${topMargin}px 0 ${bottomMargin}px`
+                : `${topMargin}px 0 ${bottomMargin}px`
             this.#element.style.padding = padding
             this.#iframe.style[side] = `${expandedSize}px`
             this.#element.style[side] = `${expandedSize}px`
@@ -468,6 +516,7 @@ class View {
 export class Paginator extends HTMLElement {
     static observedAttributes = [
         'flow', 'gap', 'margin',
+        'top-margin', 'bottom-margin', 'column-threshold',
         'max-inline-size', 'max-block-size', 'max-column-count',
     ]
     #root = this.attachShadow({ mode: 'closed' })
@@ -481,6 +530,7 @@ export class Paginator extends HTMLElement {
     #vertical = false
     #rtl = false
     #margin = 0
+    #bottomMargin = 0
     #index = -1
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
     #justAnchored = false
@@ -515,6 +565,8 @@ export class Paginator extends HTMLElement {
         #top {
             --_gap: 7%;
             --_margin: 48px;
+            --_top-margin: var(--_margin);
+            --_bottom-margin: var(--_margin);
             --_max-inline-size: 720px;
             --_max-block-size: 1440px;
             --_max-column-count: 2;
@@ -531,9 +583,9 @@ export class Paginator extends HTMLElement {
                 var(--_half-gap)
                 minmax(var(--_half-gap), 1fr);
             grid-template-rows:
-                minmax(var(--_margin), 1fr)
+                minmax(var(--_top-margin), 1fr)
                 minmax(0, var(--_max-height))
-                minmax(var(--_margin), 1fr);
+                minmax(var(--_bottom-margin), 1fr);
             &.vertical {
                 --_max-column-count-spread: var(--_max-column-count-portrait);
                 --_max-width: var(--_max-block-size);
@@ -573,7 +625,12 @@ export class Paginator extends HTMLElement {
         }
         #header, #footer {
             display: grid;
-            height: var(--_margin);
+        }
+        #header {
+            height: var(--_top-margin);
+        }
+        #footer {
+            height: var(--_bottom-margin);
         }
         :is(#header, #footer) > * {
             display: flex;
@@ -688,13 +745,22 @@ export class Paginator extends HTMLElement {
                 break
             case 'gap':
             case 'margin':
+            case 'top-margin':
+            case 'bottom-margin':
             case 'max-block-size':
-            case 'max-column-count':
                 this.#top.style.setProperty('--_' + name, value)
+                this.render()
                 break
+            case 'max-column-count':
+                // Zero means automatic (up to two columns), not a zero-width
+                // outer grid. Explicit one/two-column choices remain distinct.
+                this.#top.style.setProperty('--_max-column-count', value === '0' ? '2' : value)
+                this.render()
+                break
+            case 'column-threshold':
             case 'max-inline-size':
                 // needs explicit `render()` as it doesn't necessarily resize
-                this.#top.style.setProperty('--_' + name, value)
+                this.#top.style.setProperty('--_max-inline-size', value)
                 this.render()
                 break
         }
@@ -747,7 +813,12 @@ export class Paginator extends HTMLElement {
         const maxInlineSize = parseFloat(style.getPropertyValue('--_max-inline-size'))
         const maxColumnCount = parseInt(style.getPropertyValue('--_max-column-count-spread'))
         const margin = parseFloat(style.getPropertyValue('--_margin'))
-        this.#margin = margin
+        const topMarginValue = parseFloat(style.getPropertyValue('--_top-margin'))
+        const bottomMarginValue = parseFloat(style.getPropertyValue('--_bottom-margin'))
+        const topMargin = Number.isFinite(topMarginValue) ? topMarginValue : margin
+        const bottomMargin = Number.isFinite(bottomMarginValue) ? bottomMarginValue : margin
+        this.#margin = topMargin
+        this.#bottomMargin = bottomMargin
 
         const g = parseFloat(style.getPropertyValue('--_gap')) / 100
         // The gap will be a percentage of the #container, not the whole view.
@@ -781,10 +852,15 @@ export class Paginator extends HTMLElement {
             this.#header.replaceChildren()
             this.#footer.replaceChildren()
 
-            return { flow, margin, gap, columnWidth }
+            return { flow, margin: topMargin, topMargin, bottomMargin, gap, columnWidth }
         }
 
-        const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
+        const requestedColumns = this.getAttribute('max-column-count')
+        const divisor = requestedColumns === '0'
+            ? Math.min(2, Math.max(1, Math.ceil(size / maxInlineSize)))
+            : requestedColumns === '1' || requestedColumns === '2'
+                ? Number(requestedColumns)
+                : Math.min(maxColumnCount, Math.max(1, Math.ceil(size / maxInlineSize)))
         const columnWidth = (size / divisor) - gap
         this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
 
@@ -1012,7 +1088,7 @@ export class Paginator extends HTMLElement {
         const doc = view?.document
         if (!this.#isCurrentView(view, doc)) return
         if (this.scrolled) return getVisibleRange(doc,
-            this.start + this.#margin, this.end - this.#margin, this.#getRectMapper())
+            this.start + this.#margin, this.end - this.#bottomMargin, this.#getRectMapper())
         const size = this.#rtl ? -this.size : this.size
         return getVisibleRange(doc,
             this.start - size, this.end - size, this.#getRectMapper())
@@ -1199,6 +1275,17 @@ export class Paginator extends HTMLElement {
             if (this.#isCurrentView(view, doc))
                 this.#background.style.background = getBackground(doc)
         })
+
+        const direction = getDirection(doc)
+        if (direction.vertical !== this.#vertical || direction.rtl !== this.#rtl) {
+            view.refreshDirection(direction)
+            this.#vertical = direction.vertical
+            this.#rtl = direction.rtl
+            this.#top.classList.toggle('vertical', direction.vertical)
+        }
+        // Style changes can alter page count and ranges without changing the
+        // writing direction; rebuild layout and restore the current anchor.
+        this.render()
 
         // needed because the resize observer doesn't work in Firefox
         doc.fonts?.ready?.then(() => {

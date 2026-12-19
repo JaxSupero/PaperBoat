@@ -6,6 +6,7 @@ import { makeTextBook, textSourceOf, textRange } from './text-book.js';
 import { restrictPublication, sanitizeDocument } from './security.js';
 import { searchDocument, searchTextBoundary } from './search.js';
 import { Overlayer } from './vendor/foliate/overlayer.js';
+import { classifyReaderTap, shouldStopPaginatedTouch } from './tap-policy.mjs';
 
 // API 12 devices may ship an older ArkWeb than the SDK compiler version.
 if (!Object.groupBy) Object.groupBy = (items, key) => {
@@ -110,10 +111,19 @@ let last = null;
 let transfer = null;
 let queue = Promise.resolve();
 let generation = 0;
-let settings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
+let settingsRevision = 0;
+// Keep complete in-memory typography before the first native `begin`, while
+// remembering whether a caller sent the newer object. Four-field clients keep
+// the historical CSS path below.
+let settings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated',
+  typography: cleanTypography(), typographyPresent: false };
 let requestNumber = 0;
 const pendingChapters = new Map();
 const pendingSnapshots = new Set();
+const pendingFonts = new Map();
+const loadingFontFaces = new Set();
+let fontRequestNumber = 0;
+let activeCustomFont = null;
 let readyView = null;
 let activeSearch = null;
 let chapterSearch = null;
@@ -143,35 +153,210 @@ const report = (error, code = 'READ_FAILED', recoverable = false) => {
   emit('error', { code, message, recoverable });
 };
 function cleanSettings(value = {}) {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const next = { ...settings };
-  if (Number.isFinite(value.fontSize)) next.fontSize = Math.max(12, Math.min(40, value.fontSize));
-  if (Number.isFinite(value.lineHeight)) next.lineHeight = Math.max(1.2, Math.min(2.6, value.lineHeight));
-  if (['paper', 'sepia', 'dark'].includes(value.theme)) next.theme = value.theme;
-  if (['paginated', 'scrolled'].includes(value.flow)) next.flow = value.flow;
+  if (Number.isFinite(input.fontSize)) next.fontSize = Math.max(14, Math.min(36, input.fontSize));
+  if (Number.isFinite(input.lineHeight)) next.lineHeight = Math.max(1.2, Math.min(2.4, input.lineHeight));
+  if (['paper', 'sepia', 'dark'].includes(input.theme)) next.theme = input.theme;
+  if (['paginated', 'scrolled'].includes(input.flow)) next.flow = input.flow;
+  next.typographyPresent = !!input.typography && typeof input.typography === 'object' && !Array.isArray(input.typography);
+  next.typography = cleanTypography(input.typography);
   return next;
 }
-function applySettings() {
+function cleanTypography(value) {
+  const defaults = {
+    useBookStyles: false, paragraphSpacing: 0.65, letterSpacing: 0, wordSpacing: 0,
+    fontWeight: 400, headingScale: 1, indent: 0, textAlign: 'justify',
+    sideMargin: 8, topMargin: 24, bottomMargin: 24, maxColumnCount: 1,
+    columnThreshold: 720, writingMode: 'auto', fontFamily: 'book', customFontId: '',
+  };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return defaults;
+  const next = { ...defaults };
+  if (typeof value.useBookStyles === 'boolean') next.useBookStyles = value.useBookStyles;
+  const bounds = {
+    paragraphSpacing: [0, 5], letterSpacing: [-3, 7], wordSpacing: [-3, 7],
+    fontWeight: [100, 900], headingScale: [0.5, 2], indent: [-0.5, 8],
+    sideMargin: [0, 20], topMargin: [0, 200], bottomMargin: [0, 200],
+    columnThreshold: [400, 1200],
+  };
+  for (const [key, [min, max]] of Object.entries(bounds)) {
+    if (Number.isFinite(value[key])) next[key] = Math.max(min, Math.min(max, value[key]));
+  }
+  next.fontWeight = Math.round(next.fontWeight / 100) * 100;
+  if (next.indent < 0) next.indent = -0.5;
+  if ([0, 1, 2].includes(value.maxColumnCount)) next.maxColumnCount = value.maxColumnCount;
+  if (['auto', 'left', 'center', 'right', 'justify'].includes(value.textAlign)) next.textAlign = value.textAlign;
+  if (['auto', 'horizontal-tb', 'vertical-rl'].includes(value.writingMode)) next.writingMode = value.writingMode;
+  if (['book', 'system', 'serif', 'sans-serif'].includes(value.fontFamily)) next.fontFamily = value.fontFamily;
+  if (typeof value.customFontId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.customFontId)) {
+    next.customFontId = value.customFontId.toLowerCase();
+  }
+  return next;
+}
+function releaseCustomFont(font) {
+  if (!font) return;
+  try { document.fonts.delete(font.face); } catch {}
+  try { URL.revokeObjectURL(font.url); } catch {}
+}
+function abortFontOperation(error) {
+  error.name = 'AbortError';
+  return error;
+}
+function cancelFontWork(fontAssetId, reason = '字体选择已变化') {
+  for (const [requestId, request] of pendingFonts) {
+    if (fontAssetId && request.fontAssetId !== fontAssetId) continue;
+    clearTimeout(request.timeout);
+    request.chunks.length = 0;
+    pendingFonts.delete(requestId);
+    request.reject(abortFontOperation(new Error(reason)));
+  }
+  for (const loading of loadingFontFaces) {
+    if (fontAssetId && loading.font.id !== fontAssetId) continue;
+    loading.cancel();
+  }
+}
+async function loadCustomFontFace(font, owner) {
+  let timeout;
+  let cancel;
+  const stopped = new Promise((resolve, reject) => {
+    cancel = () => reject(abortFontOperation(new Error('阅读已关闭')));
+    timeout = setTimeout(() => reject(new Error('自定义字体解码超时')), 20000);
+  });
+  const loading = { font, cancel };
+  loadingFontFaces.add(loading);
+  try {
+    await Promise.race([font.face.load(), stopped]);
+    if (current !== owner || settings.typography.customFontId !== font.id) {
+      releaseCustomFont(font);
+      return null;
+    }
+    document.fonts.add(font.face);
+    return font;
+  } catch (error) {
+    releaseCustomFont(font);
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    loadingFontFaces.delete(loading);
+  }
+}
+function requestCustomFont(fontAssetId, owner) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fontAssetId)) {
+    return Promise.reject(new Error('字体标识无效'));
+  }
+  if (activeCustomFont?.id === fontAssetId) return Promise.resolve(activeCustomFont);
+  const requestId = `font-${++fontRequestNumber}`;
+  const received = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pendingFonts.delete(requestId);
+      reject(new Error('读取自定义字体超时'));
+    }, 60000);
+    pendingFonts.set(requestId, {
+      fontAssetId, offset: 0, total: 0, extension: '', chunks: [], timeout, resolve, reject,
+    });
+    emit('fontRequest', { fontAssetId, requestId });
+  });
+  return received.then(async payload => {
+    if (current !== owner || settings.typography.customFontId !== fontAssetId) return null;
+    const mime = payload.extension === 'otf' ? 'font/otf' : 'font/ttf';
+    const url = URL.createObjectURL(new Blob(payload.chunks, { type: mime }));
+    payload.chunks.length = 0;
+    try {
+      const face = new FontFace('PaperBoatImportedFont', `url("${url}")`);
+      return await loadCustomFontFace({ id: fontAssetId, url, face, extension: payload.extension }, owner);
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  });
+}
+async function applySettings() {
   const colors = settings.theme === 'dark' ? ['#1c2420', '#cdd8cd'] : settings.theme === 'sepia' ? ['#eee1c6', '#44382a'] : ['#f8f6ef', '#26382f'];
   document.documentElement.style.setProperty('--paper', colors[0]);
   document.documentElement.style.setProperty('--ink', colors[1]);
   document.documentElement.style.colorScheme = settings.theme === 'dark' ? 'dark' : 'light';
   if (!view?.renderer) return;
-  const renderer = view.renderer;
+  const ownerView = view;
+  const ownerBook = current;
+  const restoreLocation = last?.location || '';
+  const renderer = ownerView.renderer;
+  const typography = settings.typography || cleanTypography();
+  const previousCustomFont = activeCustomFont;
+  let customFont = null;
+  let customFontFailed = false;
+  if (typography.customFontId) {
+    try {
+      customFont = await requestCustomFont(typography.customFontId, ownerBook);
+    } catch (error) {
+      customFontFailed = true;
+      if (!(error instanceof Error && error.name === 'AbortError') && current === ownerBook && view === ownerView) {
+        emit('fontError', { fontAssetId: typography.customFontId,
+          message: error instanceof Error ? error.message : '自定义字体无法载入' });
+      }
+    }
+  }
+  if (current !== ownerBook || view !== ownerView) return;
   renderer.setAttribute('flow', settings.flow);
-  renderer.setAttribute('margin', '24');
-  renderer.setAttribute('gap', '8%');
-  renderer.setAttribute('max-inline-size', '720');
-  renderer.setAttribute('max-column-count', '1');
+  renderer.setAttribute('margin', `${Math.max(typography.topMargin, typography.bottomMargin)}px`);
+  renderer.setAttribute('top-margin', `${typography.topMargin}px`);
+  renderer.setAttribute('bottom-margin', `${typography.bottomMargin}px`);
+  renderer.setAttribute('gap', `${typography.sideMargin}%`);
+  renderer.setAttribute('max-inline-size', `${typography.columnThreshold}px`);
+  renderer.setAttribute('max-column-count', String(typography.maxColumnCount));
   renderer.setAttribute('zoom', 'fit-page');
-  renderer.setStyles?.(`
-    :root { color-scheme: ${settings.theme === 'dark' ? 'dark' : 'light'}; background: ${colors[0]} !important; color: ${colors[1]} !important; font-size: ${settings.fontSize}px !important; }
-    html, body { background: ${colors[0]} !important; color: ${colors[1]} !important; }
-    body { font-size: 1rem !important; line-height: ${settings.lineHeight} !important; overflow-wrap: break-word; }
+  const fontFamily = customFont ? '* { font-family: "PaperBoatImportedFont" !important; }' :
+    customFontFailed ? '* { font-family: system-ui !important; }' :
+    typography.fontFamily === 'book' ? '' :
+      `* { font-family: ${typography.fontFamily === 'system' ? 'system-ui' : typography.fontFamily} !important; }`;
+  const customFontFace = customFont ? `@font-face { font-family: "PaperBoatImportedFont"; src: url("${customFont.url}"); font-style: normal; font-weight: 100 900; }` : '';
+  const writingMode = typography.writingMode === 'auto' ? '' :
+    `writing-mode: ${typography.writingMode} !important;`;
+  const legacyStyles = `
+    :root { font-size: ${settings.fontSize}px !important; }
+    body { font-size: 1rem !important; line-height: ${settings.lineHeight} !important; }
     p, li, blockquote { font-size: 1em !important; line-height: inherit !important; }
     p { text-align: justify; margin-block: .65em; }
+  `;
+  const headingStyles = `
+    h1 { font-size: calc(2em * ${typography.headingScale}) !important; line-height: ${settings.lineHeight} !important; }
+    h2 { font-size: calc(1.5em * ${typography.headingScale}) !important; line-height: ${settings.lineHeight} !important; }
+    h3 { font-size: calc(1.17em * ${typography.headingScale}) !important; line-height: ${settings.lineHeight} !important; }
+    h4 { font-size: calc(1em * ${typography.headingScale}) !important; line-height: ${settings.lineHeight} !important; }
+    h5 { font-size: calc(.83em * ${typography.headingScale}) !important; line-height: ${settings.lineHeight} !important; }
+    h6 { font-size: calc(.67em * ${typography.headingScale}) !important; line-height: ${settings.lineHeight} !important; }
+  `;
+  const typographyStyles = !settings.typographyPresent ? legacyStyles : `
+    ${fontFamily}
+    ${typography.useBookStyles ? '' : `
+      :root { font-size: ${settings.fontSize}px !important; }
+      html { letter-spacing: ${typography.letterSpacing}px !important; word-spacing: ${typography.wordSpacing}px !important; }
+      body { font-size: 1rem !important; line-height: ${settings.lineHeight} !important; }
+      p, li, blockquote, dd { font-size: 1em !important; font-weight: ${typography.fontWeight} !important; line-height: inherit !important; }
+      ${typography.textAlign === 'auto' ? '' : `p, li, blockquote, dd { text-align: ${typography.textAlign} !important; }`}
+      ${typography.indent < 0 ? '' : `p, li, blockquote, dd { text-indent: ${typography.indent}em !important; }`}
+      p, li, blockquote, dd { margin-block: ${typography.paragraphSpacing / 2}em !important; }
+      ${headingStyles}
+    `}
+  `;
+  renderer.setStyles?.(`
+    ${customFontFace}
+    :root { color-scheme: ${settings.theme === 'dark' ? 'dark' : 'light'}; background: ${colors[0]} !important; color: ${colors[1]} !important; ${writingMode} }
+    html, body { background: ${colors[0]} !important; color: ${colors[1]} !important; }
+    body { overflow-wrap: break-word; ${writingMode} }
+    ${typographyStyles}
     a { color: ${settings.theme === 'dark' ? '#a9c9a6' : '#315f4b'} !important; }
     img, svg { max-width: 100%; object-fit: contain; }
   `);
+  activeCustomFont = customFont;
+  if (previousCustomFont && previousCustomFont !== customFont) releaseCustomFont(previousCustomFont);
+  if (customFont) emit('fontApplied', { fontAssetId: customFont.id });
+  // Restore the page containing the previous CFI without adding a navigation
+  // history entry. The visible range itself changes when the page is reflowed.
+  // Await this operation in the command queue before accepting later navigation.
+  if (restoreLocation && current === ownerBook && view === ownerView) {
+    const resolved = ownerView.resolveNavigation(restoreLocation);
+    if (resolved) await renderer.goTo(resolved);
+  }
 }
 const plainName = value => {
   if (typeof value === 'string') return value;
@@ -433,7 +618,8 @@ function setupView() {
     // publication markup, and serialize only its exact range CFI and text.
     doc.addEventListener('selectionchange', () => scheduleSelection(owner, doc, index));
     scheduleSelection(owner, doc, index);
-    // The host owns this handler; the sandboxed publication cannot script it.
+    let pointerStart = null;
+    let pageTouchMoved = false;
     doc.addEventListener('click', event => {
       if (!active() || doc.getSelection()?.toString()) return;
       const image = event.target.closest?.('img, svg');
@@ -441,14 +627,45 @@ function setupView() {
       event.preventDefault();
       event.stopImmediatePropagation();
     }, true);
-    // Parent listeners still work in Chromium even without allow-scripts.
-    let start;
-    doc.addEventListener('pointerdown', event => start = { x: event.clientX, y: event.clientY, time: performance.now() });
+    // Suppress the vendored paginator's drag-to-turn handler without preventing
+    // the browser's own long-press text selection or native scrolling behavior.
+    doc.addEventListener('touchstart', () => { pageTouchMoved = false; }, true);
+    doc.addEventListener('touchmove', event => {
+      if (!active() || !shouldStopPaginatedTouch(settings.flow, 'move', pageTouchMoved)) return;
+      pageTouchMoved = true;
+      event.stopImmediatePropagation();
+    }, true);
+    doc.addEventListener('touchend', event => {
+      const stopPaginator = shouldStopPaginatedTouch(settings.flow, 'end', pageTouchMoved);
+      pageTouchMoved = false;
+      if (active() && stopPaginator) event.stopImmediatePropagation();
+    }, true);
+    doc.addEventListener('touchcancel', () => { pageTouchMoved = false; }, true);
+    doc.addEventListener('pointerdown', event => {
+      if (!active() || event.isPrimary === false || event.button !== 0) { pointerStart = null; return; }
+      pointerStart = { x: event.clientX, y: event.clientY, time: performance.now(), pointerId: event.pointerId };
+    });
+    doc.addEventListener('pointercancel', () => { pointerStart = null; });
     doc.addEventListener('pointerup', event => {
-      if (!active()) return;
-      if (!start || performance.now() - start.time > 400 || Math.abs(start.x - event.clientX) + Math.abs(start.y - event.clientY) > 16) return;
-      if (event.target.closest('a, img, svg') || doc.getSelection()?.toString()) return;
-      emit('tapped');
+      const start = pointerStart;
+      pointerStart = null;
+      if (!active() || !start || start.pointerId !== event.pointerId || note.open || imagePreview.open) return;
+      const viewportRect = sourceView.getBoundingClientRect();
+      const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
+      if (!frameRect || viewportRect.width <= 0 || viewportRect.height <= 0) return;
+      const visibleContent = sourceView.renderer.getContents().find(content => content.doc === doc);
+      if (visibleContent?.overlayer?.hitTest({ x: event.clientX, y: event.clientY }).length > 0) return;
+      const startX = start.x + frameRect.left - viewportRect.left;
+      const startY = start.y + frameRect.top - viewportRect.top;
+      const endX = event.clientX + frameRect.left - viewportRect.left;
+      const endY = event.clientY + frameRect.top - viewportRect.top;
+      const target = event.target;
+      const element = target?.nodeType === 1 ? target : target?.parentElement;
+      const interactive = !!element?.closest?.('a[href], button, input, textarea, select, label, [role="button"], [contenteditable="true"], img, svg');
+      const zone = classifyReaderTap({ startX: startX, startY: startY, endX: endX, endY: endY,
+        startTime: start.time, endTime: performance.now(), viewportWidth: viewportRect.width,
+        selected: !!doc.getSelection()?.toString(), interactive, primary: event.isPrimary !== false });
+      if (zone) emit('tap', { zone });
     });
     doc.addEventListener('keydown', event => {
       if (!active()) return;
@@ -589,9 +806,15 @@ function clearCurrent() {
   annotations = new Map();
   annotationsReady = false;
   generation += 1;
+  settingsRevision += 1;
   for (const confirm of Array.from(pendingSnapshots)) confirm(null);
   for (const request of pendingChapters.values()) { clearTimeout(request.timeout); request.reject(new Error('阅读已关闭')); }
   pendingChapters.clear();
+  cancelFontWork('', '阅读已关闭');
+  for (const loading of loadingFontFaces) releaseCustomFont(loading.font);
+  loadingFontFaces.clear();
+  releaseCustomFont(activeCustomFont);
+  activeCustomFont = null;
   try { view?.close(); } catch {}
   try { book?.destroy?.(); } catch {}
   view?.remove();
@@ -628,7 +851,8 @@ async function renderBook(newBook, owner = current) {
   };
   await sourceView.open(newBook);
   if (discardIfStale()) return;
-  applySettings();
+  await applySettings();
+  if (discardIfStale()) return;
   showStatus('正在排版…');
   const restore = owner.location;
   const resolved = restore ? sourceView.resolveNavigation(restore) : null;
@@ -726,6 +950,44 @@ function command(message) {
       request.resolve(message.type === 'chapterChunk' ? request.chunks.join('') : message.text);
       return 'accepted';
     }
+    if (message.type === 'fontChunk') {
+      const request = pendingFonts.get(String(message.requestId));
+      if (!request || request.fontAssetId !== message.fontAssetId) return 'stale';
+      const fail = error => {
+        clearTimeout(request.timeout);
+        pendingFonts.delete(String(message.requestId));
+        request.chunks.length = 0;
+        request.reject(error);
+      };
+      if (message.error) { fail(new Error(String(message.error).slice(0, 300))); return 'accepted'; }
+      if (!Number.isSafeInteger(message.offset) || !Number.isSafeInteger(message.total) ||
+        message.total <= 0 || message.total > 8 * 1024 * 1024 || message.offset !== request.offset ||
+        typeof message.data !== 'string' || message.data.length === 0 || message.data.length > 400000 ||
+        !['ttf', 'otf'].includes(message.fontExtension)) {
+        fail(new Error('字体分块响应无效')); return 'accepted';
+      }
+      if (request.total === 0) { request.total = message.total; request.extension = message.fontExtension; }
+      if (request.total !== message.total || request.extension !== message.fontExtension) {
+        fail(new Error('字体分块属性不一致')); return 'accepted';
+      }
+      let bytes;
+      try {
+        const binary = atob(message.data);
+        bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      } catch { fail(new Error('字体分块编码无效')); return 'accepted'; }
+      if (bytes.length === 0 || bytes.length > 256 * 1024 || request.offset + bytes.length > request.total ||
+        message.final !== (request.offset + bytes.length === request.total)) {
+        fail(new Error('字体分块长度不一致')); return 'accepted';
+      }
+      request.chunks.push(bytes);
+      request.offset += bytes.length;
+      if (message.final) {
+        clearTimeout(request.timeout);
+        pendingFonts.delete(String(message.requestId));
+        request.resolve({ chunks: request.chunks, extension: request.extension });
+      }
+      return 'accepted';
+    }
     if (message.type === 'begin') {
       if (typeof message.bookId !== 'string' || !message.bookId || !['txt', 'epub'].includes(message.format)) throw new Error('书籍参数无效');
       if (typeof message.sessionId !== 'string' || !message.sessionId) throw new Error('阅读会话参数无效');
@@ -752,7 +1014,22 @@ function command(message) {
       return 'accepted';
     }
     if (message.type === 'end') { enqueue(finishEPUB); return 'accepted'; }
-    if (message.type === 'settings') { settings = cleanSettings(message.settings); applySettings(); return 'accepted'; }
+    if (message.type === 'settings') {
+      const nextSettings = cleanSettings(message.settings);
+      const revision = ++settingsRevision;
+      if (nextSettings.typography.customFontId !== settings.typography.customFontId) {
+        // A queued `settings` command may not have begun when another one
+        // arrives. Cancel all in-flight loads so earlier selections cannot
+        // hold the queue or report against the later typography state.
+        cancelFontWork('', '字体选择已变化');
+      }
+      enqueue(() => {
+        if (revision !== settingsRevision) return;
+        settings = nextSettings;
+        return applySettings();
+      });
+      return 'accepted';
+    }
     if (message.type === 'close') {
       if (last) emit('relocate', last);
       clearCurrent(); current = null; showStatus(); return 'accepted';

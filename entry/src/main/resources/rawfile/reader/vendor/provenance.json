@@ -43,7 +43,7 @@
                                       "path":  "foliate/paginator.js",
                                       "url":  "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/paginator.js",
                                       "sourceSha256":  "51cec81572d5d182e231fe68ce9c3b5489a0976b36172060516336ba893565ea",
-                                      "sha256":  "4ce80a9740c05e15fac0f62097bb770846c986a158a427bb5f0c3004c5250d81"
+                                      "sha256":  "09ade176379b6dfff77e04af4f7ffb2e88ed02ac3640c3166869ef5051c01aaf"
                                   },
                                   {
                                       "path":  "foliate/fixed-layout.js",
@@ -82,6 +82,7 @@
                     "paginator lifecycle guards cancel pending iframe loads and ignore stale or destroyed ResizeObserver, font and RAF callbacks",
                      "epub.js shares XHTML-to-HTML fallback between renderer and search; createSearchDocument bounds section bytes and structure before DOM parsing",
                       "epub.js resolves manifest resource paths without query/fragment while retaining image fragments; rewrites SVG2 href resources without changing publication anchors",
-                      "epub.js embeds manifest PNG/JPEG/GIF/WebP/AVIF bytes as typed data URLs for SVG image href and xlink:href; SVG-as-image and inline SVG preview no longer paint broken-image icons for nested Blob resources"
+                       "epub.js embeds manifest PNG/JPEG/GIF/WebP/AVIF bytes as typed data URLs for SVG image href and xlink:href; SVG-as-image and inline SVG preview no longer paint broken-image icons for nested Blob resources",
+                       "paginator supports independent top/bottom outer margins, refreshes direction and layout styles after writing-mode changes, reflows style updates and preserves anchors; paginated images use the inset viewport once and scrolled images restore their CSS scroll-axis limits; automatic and explicit one/two-column modes remain distinct"
                 ]
 }

@@ -63,7 +63,7 @@ interface NotesExportJsonPayload {
 }
 
 function isoTime(timestamp: number, nullable: boolean): string | null {
-  if (!Number.isFinite(timestamp) || (nullable && timestamp <= 0)) return nullable ? null : new Date().toISOString();
+  if (!Number.isFinite(timestamp) || timestamp < 0) return nullable ? null : new Date().toISOString();
   const date: Date = new Date(timestamp);
   if (!Number.isFinite(date.getTime())) return nullable ? null : new Date().toISOString();
   return date.toISOString();

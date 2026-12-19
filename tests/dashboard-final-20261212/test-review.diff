@@ -1,0 +1,773 @@
+--- before/tests/native-page.test.cjs
++++ tests/native-page.test.cjs
+@@ -44,6 +44,15 @@
+ new Function('require', 'module', 'exports', transpile(fs.readFileSync(statisticsPath, 'utf8'), statisticsPath))(name => {
+   assert.equal(name, '../model/ReaderModels'); return modelModule.exports;
+ }, statisticsModule, statisticsModule.exports);
++const dashboardLayoutPath = path.join(sourceRoot, 'data/DashboardLayout.ets');
++const dashboardLayoutModule = { exports: {} };
++new Function('module', 'exports', transpile(fs.readFileSync(dashboardLayoutPath, 'utf8'), dashboardLayoutPath))(dashboardLayoutModule, dashboardLayoutModule.exports);
++const dashboardStatsPath = path.join(sourceRoot, 'data/DashboardStatistics.ets');
++const dashboardStatsModule = { exports: {} };
++new Function('require', 'module', 'exports', transpile(fs.readFileSync(dashboardStatsPath, 'utf8'), dashboardStatsPath))(name => {
++  if (name === '../model/ReaderModels') return modelModule.exports;
++  assert.equal(name, './ReadingStatistics'); return statisticsModule.exports;
++}, dashboardStatsModule, dashboardStatsModule.exports);
+ const assetsPath = path.join(sourceRoot, 'data/ReaderWebAssets.ets');
+ const assetsModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(assetsPath, 'utf8'), assetsPath))(assetsModule, assetsModule.exports);
+@@ -166,6 +175,22 @@
+   let now = 0;
+   const store = {
+     async loadSettings() { return clone(modelModule.exports.defaultReaderSettings()); },
++    async loadDashboardTiles() { return clone(hooks.dashboardTiles ?? dashboardLayoutModule.exports.DEFAULT_DASHBOARD_TILES); },
++    async saveDashboardTiles(value) {
++      calls.push(['saveDashboardTiles', clone(value)]);
++      if (hooks.saveDashboardTiles) await hooks.saveDashboardTiles(value);
++      hooks.dashboardTiles = clone(value);
++    },
++    async loadDashboardBookDays(bookId, anchor) {
++      calls.push(['loadDashboardBookDays', bookId, anchor]);
++      if (hooks.loadDashboardBookDays) return clone(await hooks.loadDashboardBookDays(bookId, anchor));
++      return clone(dashboardStatsModule.exports.trailingReadingDays(anchor, 30));
++    },
++    async loadDashboardSummary(anchor) {
++      calls.push(['loadDashboardSummary', anchor]);
++      if (hooks.loadDashboardSummary) return clone(await hooks.loadDashboardSummary(anchor));
++      return clone(dashboardStatsModule.exports.emptyDashboardSummary(anchor));
++    },
+     async loadHomeNavigationPreferences() { return clone(hooks.homeNavigation ?? navigationModule.exports.defaultHomeNavigationPreferences()); },
+     async saveHomeNavigationPreferences(value) {
+       calls.push(['saveHomeNavigationPreferences', clone(value)]);
+@@ -448,6 +473,8 @@
+     '../model/ReaderModels': modelModule.exports,
+     '../model/HomeNavigationModels': navigationModule.exports,
+     '../data/ReadingStatistics': statisticsModule.exports,
++    '../data/DashboardStatistics': dashboardStatsModule.exports,
++    '../data/DashboardLayout': dashboardLayoutModule.exports,
+     '../model/AnnotationModels': annotationModule.exports,
+     '../model/AnnotationPreferences': annotationPreferencesModule.exports,
+     '../data/AnnotationDefaults': annotationDefaultsModule.exports,
+@@ -3210,4 +3237,131 @@
+   assert.equal(h.page.navigationSaving, false); assert.equal(h.page.noticeText, '');
+ });
+ 
+-
++test('dashboard working edits support drag and arrows, protect the last card and discard without persisting', async () => {
++  const h = createHarness(); h.page.isLoading = false; await h.page.openStatistics();
++  const saved = clone(h.page.dashboardTiles); h.page.editDashboard();
++  h.page.changeDashboardTile('totalTime', 'add'); h.page.changeDashboardTile('totalTime', 'up');
++  assert.equal(h.calls.some(call => call[0] === 'saveDashboardTiles'), false);
++  assert.equal(h.page.dashboardTiles.at(-2), 'totalTime');
++  h.page.dashboardDraggedId = 'totalTime'; h.page.dropDashboardTile('readingDaysTotal');
++  assert.equal(h.page.dashboardTiles[0], 'totalTime');
++  assert.equal(h.page.availableDashboardTiles().includes('totalTime'), false);
++  for (const id of h.page.dashboardTiles.slice(1)) h.page.changeDashboardTile(id, 'remove');
++  h.page.changeDashboardTile('totalTime', 'remove'); assert.deepEqual(h.page.dashboardTiles, ['totalTime']);
++  assert.equal(h.page.onBackPress(), true); assert.equal(h.page.dashboardEditing, false);
++  assert.deepEqual(h.page.dashboardTiles, saved); assert.equal(h.page.route, 'statistics');
++  h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add'); h.page.openShelf();
++  assert.deepEqual(h.page.dashboardTiles, saved); assert.equal(h.page.dashboardEditing, false);
++});
++
++test('dashboard saves one immutable layout only after durable success and blocks navigation until settlement', async () => {
++  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; await h.page.openStatistics();
++  h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add'); const value = clone(h.page.dashboardTiles);
++  const gate = deferred(); h.hooks.saveDashboardTiles = () => gate.promise;
++  const saving = h.page.saveDashboard(); await turn();
++  assert.equal(h.page.dashboardSaving, true); h.page.openShelf(); assert.equal(h.page.route, 'statistics');
++  h.page.changeDashboardTile('notesTotal', 'add'); await h.page.saveDashboard();
++  assert.deepEqual(h.page.dashboardTiles, value); assert.equal(h.calls.filter(call => call[0] === 'saveDashboardTiles').length, 1);
++  assert.notDeepEqual(h.page.savedDashboardTiles, value); gate.resolve(); await saving;
++  assert.equal(h.page.dashboardEditing, false); assert.equal(h.page.dashboardSaving, false);
++  assert.deepEqual(h.page.savedDashboardTiles, value); assert.deepEqual(h.hooks.dashboardTiles, value);
++  h.page.editDashboard(); h.page.changeDashboardTile('topBook', 'remove'); h.page.discardDashboard();
++  assert.deepEqual(h.page.dashboardTiles, value);
++  const reopened = createHarness(); reopened.hooks.dashboardTiles = value; reopened.page.context = {};
++  await reopened.page.loadApplication(); assert.deepEqual(reopened.page.dashboardTiles, value);
++});
++
++test('failed layout commit retains working edits and confirmed layout for retry without reporting success', async () => {
++  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; await h.page.openStatistics();
++  const saved = clone(h.page.savedDashboardTiles); h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add');
++  const working = clone(h.page.dashboardTiles); h.hooks.saveDashboardTiles = async () => { throw new Error('disk full'); };
++  await h.page.saveDashboard(); assert.equal(h.page.dashboardEditing, true); assert.equal(h.page.dashboardSaving, false);
++  assert.deepEqual(h.page.dashboardTiles, working); assert.deepEqual(h.page.savedDashboardTiles, saved);
++  assert.match(h.page.noticeText, /布局未保存.*disk full/);
++  h.hooks.saveDashboardTiles = async () => {}; await h.page.saveDashboard();
++  assert.equal(h.page.dashboardEditing, false); assert.deepEqual(h.page.savedDashboardTiles, working); assert.equal(h.page.noticeText, '');
++});
++
++test('late dashboard save settles on disk without reviving the released editing UI', async () => {
++  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; await h.page.openStatistics();
++  const old = clone(h.page.dashboardTiles); h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add');
++  const value = clone(h.page.dashboardTiles); const gate = deferred(); h.hooks.saveDashboardTiles = () => gate.promise;
++  const saving = h.page.saveDashboard(); h.page.aboutToDisappear(); gate.resolve(); await saving;
++  assert.deepEqual(h.hooks.dashboardTiles, value); assert.deepEqual(h.page.dashboardTiles, old);
++  assert.equal(h.page.dashboardEditing, false); assert.equal(h.page.dashboardSaving, false); assert.equal(h.page.noticeText, '');
++});
++
++test('dashboard and top-book daily response stages cannot overwrite a newer scope or a departed page', async () => {
++  for (const stage of ['summary', 'bookDays']) {
++    const h = createHarness(); h.page.isLoading = false; const gate = deferred(); let count = 0;
++    h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
++    if (stage === 'summary') h.hooks.loadDashboardSummary = async anchor => {
++      if (++count === 1) await gate.promise;
++      return { ...dashboardStatsModule.exports.emptyDashboardSummary(anchor), notesCount: count === 1 ? 1 : 2 };
++    };
++    else h.hooks.loadDashboardBookDays = async (_id, anchor) => {
++      if (++count === 1) await gate.promise;
++      return dashboardStatsModule.exports.trailingReadingDays(anchor, 30);
++    };
++    const old = h.page.openStatistics(); await turn(); await h.page.changeStatisticsPeriod('month');
++    const confirmed = clone(h.page.statistics); const dashboard = clone(h.page.dashboard); const days = clone(h.page.dashboardTopDays);
++    gate.resolve(); await old;
++    assert.deepEqual(h.page.statistics, confirmed); assert.deepEqual(h.page.dashboard, dashboard); assert.deepEqual(h.page.dashboardTopDays, days);
++    const leaving = deferred(); h.hooks.loadDashboardSummary = () => leaving.promise;
++    const pending = h.page.reloadStatistics(); await turn(); h.page.openShelf(); leaving.resolve(dashboard); await pending;
++    assert.equal(h.page.route, 'shelf'); assert.deepEqual(h.page.statistics, confirmed);
++  }
++});
++
++test('all-history year switching keeps scope totals, filters selectable years and selected day changes only ranking', async () => {
++  const h = createHarness(); h.page.isLoading = false; h.page.statisticsAnchor = new Date(2026, 11, 12, 12).getTime();
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => {
++    const result = statisticsPageData(period, anchor, selected, 4000); result.years = [2024, 2026];
++    result.rankingDurationMs = selected ? 1000 : 4000; return result;
++  };
++  h.hooks.loadDashboardSummary = anchor => ({ ...dashboardStatsModule.exports.emptyDashboardSummary(anchor), totalDurationMs: 10000 });
++  await h.page.openStatistics(); await h.page.changeStatisticsPeriod('all'); await h.page.selectStatisticsYear(2024);
++  assert.equal(h.page.statistics.range.period, 'all'); assert.equal(h.page.statistics.days.length, 366);
++  assert.equal(h.page.statistics.range.startDate, '2024-01-01'); assert.equal(h.page.dashboardPercentage(), 40);
++  await h.page.chooseStatisticsDay('2024-02-29'); assert.equal(h.page.statistics.rankingDurationMs, 1000);
++  assert.equal(h.page.dashboardPercentage(), 40, 'period summary retains whole scope when ranking selects one day');
++  await h.page.selectStatisticsYear(2025); assert.equal(h.page.statistics.range.startDate, '2024-01-01');
++  await h.page.selectStatisticsYear(2026); assert.equal(h.page.statisticsSelectedDate, ''); assert.equal(h.page.statistics.days.length, 365);
++});
++
++test('dashboard uses scoped first available book and separate daily series, cumulative trends and completion mean', async () => {
++  const h = createHarness(); h.page.isLoading = false;
++  h.hooks.loadReadingStatistics = (period, anchor, selected) => {
++    const value = statisticsPageData(period, anchor, selected); value.books.unshift({ ...value.books[0], bookId: 'removed', removed: true }); return value;
++  };
++  await h.page.openStatistics(); assert.equal(h.page.dashboardTopBook().bookId, 'statistics-book');
++  assert.equal(h.calls.find(call => call[0] === 'loadDashboardBookDays')[1], 'statistics-book');
++  const days = [100, 0, 200].map((durationMs, i) => ({ date: '2026-12-' + (i + 10), durationMs, sessionCount: 1 }));
++  const cumulative = h.page.dashboardTrendPoints(days, true); const daily = h.page.dashboardTrendPoints(days, false);
++  assert.equal(h.page.dashboardWindowDuration(days), 300); assert.equal(cumulative[0][1], cumulative[1][1]);
++  assert.ok(cumulative[2][1] < cumulative[0][1]); assert.equal(daily[1][1], 58); assert.ok(daily[0][1] > daily[2][1]);
++  assert.equal(h.page.completionPercentage(), 0); h.page.dashboard.completionBooks = [{ progress: 0.6 }, { progress: 0.9 }];
++  assert.equal(h.page.completionPercentage(), 75); h.page.dashboard.totalDurationMs = 0; assert.equal(h.page.dashboardPercentage(), 0);
++});
++
++test('dashboard original-note navigation preserves CFI and rejects editing, removed or stale book actions', async () => {
++  const h = createHarness(); h.page.isLoading = false; const book = bookFixture('dashboard-cfi-book'); h.page.books = [book];
++  await h.page.openStatistics(); const target = 'epubcfi(/6/8!/4/2/1:55)';
++  h.page.editDashboard(); await h.page.openDashboardBook(book.id, target); assert.equal(h.page.route, 'statistics');
++  h.page.discardDashboard(); await h.page.openDashboardBook('removed', target); assert.equal(h.page.route, 'statistics');
++  await h.page.openDashboardBook(book.id, target); assert.equal(h.page.route, 'reader');
++  assert.equal(h.page.readerReturnRoute, 'statistics'); assert.equal(h.page.readerStartLocation, target);
++});
++
++test('dashboard drag can move the first card directly to the last and the last to the first', async () => {
++  const h = createHarness(); h.page.isLoading = false; await h.page.openStatistics(); h.page.editDashboard();
++  h.page.dashboardTiles = ['totalTime', 'booksTotal', 'notesTotal'];
++  const drag = h.page.startDashboardDrag('totalTime'); assert.equal(drag.extraInfo, 'totalTime'); assert.equal(typeof drag.builder, 'function');
++  h.page.dropDashboardTile('notesTotal'); assert.deepEqual(h.page.dashboardTiles, ['booksTotal', 'notesTotal', 'totalTime']);
++  h.page.startDashboardDrag('totalTime'); h.page.dropDashboardTile('booksTotal');
++  assert.deepEqual(h.page.dashboardTiles, ['totalTime', 'booksTotal', 'notesTotal']);
++  const saved = clone(h.page.dashboardTiles); h.page.startDashboardDrag('totalTime'); h.page.dropDashboardTile('totalTime');
++  assert.deepEqual(h.page.dashboardTiles, saved); h.page.startDashboardDrag('invalid'); h.page.dropDashboardTile('notesTotal');
++  assert.deepEqual(h.page.dashboardTiles, saved); h.page.discardDashboard();
++  assert.deepEqual(h.page.startDashboardDrag('totalTime'), {}); assert.equal(h.page.dashboardDraggedId, '');
++});
+--- before/tests/reading-stats.test.cjs
++++ tests/reading-stats.test.cjs
+@@ -140,8 +140,10 @@
+   const { default: EntryAbility } = loadArkts(path.join(root, 'entryability/EntryAbility.ets'));
+   const { readingDateKey } = loadArkts(path.join(root, 'model/ReaderModels.ets'));
+   const statistics = loadArkts(path.join(root, 'data/ReadingStatistics.ets'));
++  const dashboardStatistics = loadArkts(path.join(root, 'data/DashboardStatistics.ets'));
++  const dashboardLayout = loadArkts(path.join(root, 'data/DashboardLayout.ets'));
+   return {
+-    state, filesDir, ReaderStore, ReaderRuntime, readerRuntime, EntryAbility, readingDateKey, statistics,
++    state, filesDir, ReaderStore, ReaderRuntime, readerRuntime, EntryAbility, readingDateKey, statistics, dashboardStatistics, dashboardLayout,
+     async open() {
+       this.runtime = new ReaderRuntime();
+       await this.runtime.init({ filesDir });
+@@ -959,6 +961,426 @@
+   h.close();
+ });
+ 
++async function dashboardActivity(h, id, date, durationMs, bookId = '', sessionId = id, lastReadAt = h.state.now) {
++  await h.store.saveReadingActivity({ batchId: id, sessionId, date, durationMs, bookId, lastReadAt });
++}
++
++function dashboardAnnotation(h, id, bookId, kind = 'highlight') {
++  const value = { id, bookId, title: '笔记所属书', text: '真实摘录 ' + id, note: '真实想法 ' + id,
++    location: 'epubcfi(/6/2!/4/2/1:7)' };
++  h.sql('INSERT INTO reading_annotations (id,book_id,location,text,chapter,kind,color,note,created_at,updated_at,progress) ' +
++    'VALUES (?,?,?,?,?,?,?,?,?,?,?)', [id, bookId, value.location, value.text, '真实章节', kind, '#66ccff', value.note, 100, 200, 0.5]);
++  return value;
++}
++
++test('all-history totals and ranking span years while the selected heatmap stays within one bounded calendar year', async () => {
++  const h = await harness(localTime(2026, 1, 4)).open();
++  for (const id of ['book-a', 'book-b', 'book-zero']) insertBook(h, id, '真实 ' + id);
++  for (const [id, date, duration, bookId, session] of [
++    ['all-legacy', '2023-07-01', 500, '', 'legacy-session'],
++    ['all-removed', '2024-02-29', 125, 'book-removed', 'removed-session'],
++    ['all-before-year', '2025-12-31', 375, 'book-a', 'cross-year-session'],
++    ['all-after-year', '2026-01-01', 625, 'book-a', 'cross-year-session'],
++    ['all-zero', '2026-01-02', 0, 'book-zero', 'zero-session'],
++    ['all-b-first', '2026-01-03', 250, 'book-b', 'book-b-session'],
++    ['all-b-second', '2026-01-04', 125, 'book-b', 'book-b-session']
++  ]) await dashboardActivity(h, id, date, duration, bookId, session);
++  const all = await h.store.loadReadingStatistics('all', h.state.now);
++  assert.equal(all.range.period, 'all');
++  assert.equal(all.range.startDate, '2026-01-01');
++  assert.equal(all.range.endDate, '2026-12-31');
++  assert.match(all.range.label, /全部.*2026/);
++  assert.equal(all.days.length, 365);
++  assert.ok(all.days.every(day => day.date.startsWith('2026-')));
++  assert.equal(all.days.reduce((sum, day) => sum + day.durationMs, 0), 1000, 'calendar days remain scoped to the anchor year');
++  assert.equal(all.totalDurationMs, 2000, 'all-history summary includes years outside the displayed calendar');
++  assert.equal(all.sessionCount, 5, 'a session spanning New Year is counted once');
++  assert.equal(all.activeDays, 6, 'positive-duration dates count over the entire history');
++  assert.equal(all.bookCount, 4, 'removed IDs and marker-only books remain known historical IDs');
++  assert.equal(all.unassignedDurationMs, 500);
++  assert.deepEqual(all.years, [2023, 2024, 2025, 2026]);
++  assert.deepEqual(all.books.map(book => [book.bookId, book.durationMs]),
++    [['book-a', 1000], ['', 500], ['book-b', 375], ['book-removed', 125], ['book-zero', 0]]);
++  assert.equal(all.books.find(book => book.bookId === 'book-removed').removed, true);
++  assert.equal(all.rankingDurationMs, 2000);
++  const leap = await h.store.loadReadingStatistics('all', localTime(2024, 2, 29));
++  assert.equal(leap.days.length, 366);
++  assert.equal(leap.days.reduce((sum, day) => sum + day.durationMs, 0), 125);
++  assert.equal(leap.totalDurationMs, all.totalDurationMs);
++  assert.deepEqual(leap.books, all.books);
++  assert.equal(h.readingDateKey(h.statistics.shiftStatisticsAnchor('all', leap.range.anchor, 1)), '2025-01-01');
++  const selected = await h.store.loadReadingStatistics('all', h.state.now, '2026-01-03');
++  assert.equal(selected.totalDurationMs, all.totalDurationMs);
++  assert.equal(selected.activeDays, all.activeDays);
++  assert.deepEqual(selected.days, all.days);
++  assert.equal(selected.rankingDate, '2026-01-03');
++  assert.equal(selected.rankingDurationMs, 250);
++  assert.deepEqual(selected.books.map(book => book.bookId), ['book-b']);
++  const blank = await h.store.loadReadingStatistics('all', h.state.now, '2026-01-05');
++  assert.deepEqual(blank.books, []);
++  assert.equal(blank.rankingDurationMs, 0);
++  assert.equal(blank.totalDurationMs, 2000);
++  const bounded = await h.store.loadReadingStatistics('year', h.state.now);
++  assert.equal(bounded.totalDurationMs, 1000);
++  assert.equal(bounded.activeDays, 3);
++  assert.deepEqual(bounded.years, all.years, 'year navigation is derived from all historical record years');
++  h.close();
++  const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.loadReadingStatistics('all', localTime(2026, 1, 4)), all);
++  h.close();
++});
++
++test('an empty dashboard returns complete zero-filled local date arrays and nullable book and note cards', async () => {
++  const h = await harness(localTime(2027, 1, 4)).open();
++  const expected = { totalDurationMs: 0, readingDays: 0, booksRead: 0, libraryBooks: 0, notesCount: 0,
++    finishedBooks: 0, inProgressBooks: 0, currentStreak: 0, longestStreak: 0, weekDurationMs: 0, monthDurationMs: 0 };
++  const summary = await h.store.loadDashboardSummary();
++  for (const [key, value] of Object.entries(expected)) assert.equal(summary[key], value, key);
++  for (const [key, count, first] of [['last7', 7, '2026-12-29'], ['last30', 30, '2026-12-06']]) {
++    assert.equal(summary[key].length, count);
++    assert.equal(summary[key][0].date, first);
++    assert.equal(summary[key].at(-1).date, '2027-01-04');
++    assert.ok(summary[key].every(day => day.durationMs === 0 && day.sessionCount === 0));
++  }
++  assert.equal(summary.topBook, null);
++  assert.equal(summary.continueBook, null);
++  assert.equal(summary.highlight, null);
++  assert.deepEqual(summary.completionBooks, []);
++  const all = await h.store.loadReadingStatistics('all', h.state.now);
++  assert.deepEqual(all.years, []);
++  assert.equal(all.days.length, 365);
++  assert.equal(all.totalDurationMs, 0);
++  summary.last7[0].durationMs = 99;
++  assert.equal((await h.store.loadDashboardSummary()).last7[0].durationMs, 0, 'query results do not share mutable day objects');
++  h.close();
++});
++
++test('dashboard counts recorded zero days, removed books, notes and cross-year streaks with exact last7 and last30 totals', async () => {
++  const h = await harness(localTime(2027, 1, 4)).open();
++  for (const id of ['book-a', 'book-b', 'book-zero', 'book-unused', 'book-gone']) insertBook(h, id, '真实 ' + id);
++  h.sql('UPDATE books SET progress = 1 WHERE id = ?', ['book-a']);
++  h.sql('UPDATE books SET progress = 0.998999 WHERE id = ?', ['book-b']);
++  h.sql('UPDATE books SET progress = 0.5 WHERE id = ?', ['book-unused']);
++  for (const [id, date, ms, bookId, session] of [
++    ['dash-old', '2025-07-01', 100, '', 'old'],
++    ['dash-before30', '2026-12-05', 200, 'book-gone', 'gone'],
++    ['dash-first30', '2026-12-06', 300, 'book-a', 'a-first'],
++    ['dash-before7', '2026-12-28', 400, 'book-a', 'a-before7'],
++    ['dash-first7', '2026-12-29', 0, 'book-zero', 'zero'],
++    ['dash-a-part1', '2026-12-30', 200, 'book-a', 'a-same-day'],
++    ['dash-a-part2', '2026-12-30', 400, 'book-a', 'a-same-day'],
++    ['dash-year-end', '2026-12-31', 0, 'book-a', 'year-end'],
++    ['dash-year-start', '2027-01-01', 700, 'book-b', 'year-start'],
++    ['dash-after-gap', '2027-01-03', 0, 'book-b', 'after-gap'],
++    ['dash-today-part1', '2027-01-04', 250, 'book-b', 'today-one'],
++    ['dash-today-part2', '2027-01-04', 650, 'book-b', 'today-two']
++  ]) {
++    const [year, month, day] = date.split('-').map(Number);
++    await dashboardActivity(h, id, date, ms, bookId, session, localTime(year, month, day));
++  }
++  dashboardAnnotation(h, 'dash-highlight', 'book-a', 'highlight');
++  dashboardAnnotation(h, 'dash-underline', 'book-b', 'underline');
++  await h.store.addBookmark('book-a', 'epubcfi(/6/2!/4/2/1:8)', '真实书签A', 0.5, '真实书签摘录');
++  await h.store.addBookmark('book-b', 'epubcfi(/6/2!/4/2/1:9)', '空摘录书签B', 0.5, '');
++  await h.store.removeBook('book-gone');
++  h.state.trace.length = 0;
++  const summary = await h.store.loadDashboardSummary(h.state.now);
++  assert.equal(summary.totalDurationMs, 3200);
++  assert.equal(summary.readingDays, 10, 'opened markers are recorded days even when their duration is zero');
++  assert.equal(summary.booksRead, 4, 'distinct nonempty historical IDs include removed and marker-only books');
++  assert.equal(summary.libraryBooks, 4);
++  assert.equal(summary.finishedBooks, 1);
++  assert.equal(summary.inProgressBooks, 2);
++  assert.equal(summary.notesCount, 4, 'highlights, underlines and bookmarks each contribute one note');
++  assert.equal(summary.currentStreak, 2);
++  assert.equal(summary.longestStreak, 5, 'Dec 28 through Jan 1 includes zero-duration opened days');
++  assert.equal(summary.weekDurationMs, 900, 'natural Monday week is clipped at the anchor date');
++  assert.equal(summary.monthDurationMs, 1600);
++  assert.deepEqual(summary.last7.map(day => [day.date, day.durationMs, day.sessionCount]), [
++    ['2026-12-29', 0, 1], ['2026-12-30', 600, 1], ['2026-12-31', 0, 1], ['2027-01-01', 700, 1],
++    ['2027-01-02', 0, 0], ['2027-01-03', 0, 1], ['2027-01-04', 900, 2]
++  ]);
++  assert.equal(summary.last7.reduce((sum, day) => sum + day.durationMs, 0), 2200);
++  assert.equal(summary.last30.length, 30);
++  assert.equal(summary.last30[0].date, '2026-12-06');
++  assert.equal(summary.last30[0].durationMs, 300);
++  assert.equal(summary.last30.reduce((sum, day) => sum + day.durationMs, 0), 2900);
++  assert.equal(summary.topBook.bookId, 'book-b');
++  assert.equal(summary.topBook.durationMs, 1600);
++  assert.equal(summary.continueBook.bookId, 'book-b');
++  assert.equal(summary.completionBooks.length, 0, 'completion candidates use the specified 60% to 93% interval');
++  assert.ok(['dash-highlight', 'dash-underline'].includes(summary.highlight.id) || summary.highlight.location.endsWith(':8)') || summary.highlight.location.endsWith(':9)'));
++  assert.ok(h.state.trace.every(operation => operation.type === 'querySql'), 'dashboard loading is read-only');
++  const yesterday = await h.store.loadDashboardSummary(localTime(2027, 1, 5));
++  assert.equal(yesterday.currentStreak, 2, 'a streak remains current until the day after its most recent recorded day');
++  const broken = await h.store.loadDashboardSummary(localTime(2027, 1, 6));
++  assert.equal(broken.currentStreak, 0);
++  assert.equal(broken.longestStreak, 5);
++  await h.store.removeBook('book-a');
++  const removed = await h.store.loadDashboardSummary(h.state.now);
++  assert.equal(removed.totalDurationMs, 3200);
++  assert.equal(removed.booksRead, 4);
++  assert.equal(removed.readingDays, 10);
++  assert.equal(removed.libraryBooks, 3);
++  assert.equal(removed.finishedBooks, 0);
++  assert.equal(removed.notesCount, 2, 'book deletion removes its notes but retains historical reading IDs');
++  h.close();
++});
++
++test('dashboard streak helpers deduplicate local calendar dates across New Year and both DST transitions', () => {
++  const h = harness();
++  const { dashboardReadingStreak, trailingReadingDays } = h.dashboardStatistics;
++  const dates = ['2027-01-04', '2026-12-31', '2027-01-01', '2026-12-30', '2027-01-03', '2026-12-31'];
++  assert.deepEqual(dashboardReadingStreak(dates, '2027-01-04'), { current: 2, longest: 3 });
++  assert.deepEqual(dashboardReadingStreak(dates, '2027-01-05'), { current: 2, longest: 3 });
++  assert.deepEqual(dashboardReadingStreak(dates, '2027-01-06'), { current: 0, longest: 3 });
++  assert.deepEqual(dashboardReadingStreak([], '2027-01-04'), { current: 0, longest: 0 });
++  assert.equal(trailingReadingDays(localTime(2027, 1, 4), 30)[0].date, '2026-12-06');
++  const previous = process.env.TZ;
++  process.env.TZ = 'America/New_York';
++  try {
++    assert.deepEqual(dashboardReadingStreak(['2026-03-07', '2026-03-08', '2026-03-09'], '2026-03-09'), { current: 3, longest: 3 });
++    assert.deepEqual(dashboardReadingStreak(['2026-10-31', '2026-11-01', '2026-11-02'], '2026-11-02'), { current: 3, longest: 3 });
++    assert.deepEqual(trailingReadingDays(localTime(2026, 3, 9), 4).map(day => day.date),
++      ['2026-03-06', '2026-03-07', '2026-03-08', '2026-03-09']);
++    assert.deepEqual(trailingReadingDays(localTime(2026, 11, 2), 4).map(day => day.date),
++      ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02']);
++  } finally {
++    if (previous === undefined) delete process.env.TZ;
++    else process.env.TZ = previous;
++    h.close();
++  }
++});
++
++for (const kind of ['highlight', 'underline', 'bookmark']) {
++  test('dashboard random ' + kind + ' card preserves its unique real CFI and fields including an empty bookmark', async () => {
++    const h = await harness().open();
++    insertBook(h, 'note-book', '笔记所属书');
++    let expected;
++    if (kind === 'bookmark') {
++      const mark = await h.store.addBookmark('note-book', 'epubcfi(/6/8!/4/2/1:23)', '没有摘录的书签', 0.7, '');
++      expected = { id: mark.id, bookId: mark.bookId, title: '笔记所属书', text: '', note: '', location: mark.location };
++    } else {
++      expected = dashboardAnnotation(h, 'only-' + kind, 'note-book', kind);
++    }
++    const summary = await h.store.loadDashboardSummary();
++    assert.equal(summary.notesCount, 1);
++    assert.deepEqual(summary.highlight, expected, 'one real source row makes the random result deterministic without replacing RANDOM()');
++    h.close();
++    const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++    assert.deepEqual((await reopened.loadDashboardSummary()).highlight, expected);
++    h.close();
++  });
++}
++
++test('completion candidates apply the inclusive 60% and exclusive 93% thresholds and return only five in stable order', async () => {
++  const h = await harness().open();
++  for (const [id, progress] of [['fresh', 0], ['below', 0.599999], ['ceiling', 0.93], ['finished', 0.999], ['full', 1],
++    ['low', 0.6], ['mid', 0.7], ['tie-a', 0.85], ['tie-b', 0.85], ['high', 0.9], ['limit', 0.929999]]) {
++    insertBook(h, id, '真实进度 ' + id);
++    h.sql('UPDATE books SET progress = ? WHERE id = ?', [progress, id]);
++  }
++  const summary = await h.store.loadDashboardSummary();
++  assert.equal(summary.libraryBooks, 11);
++  assert.equal(summary.finishedBooks, 2);
++  assert.equal(summary.inProgressBooks, 8);
++  assert.deepEqual(summary.completionBooks.map(book => book.bookId), ['limit', 'high', 'tie-a', 'tie-b', 'mid']);
++  assert.ok(summary.completionBooks.every(book => book.progress >= 0.6 && book.progress < 0.93 && book.durationMs === 0 && !book.removed));
++  h.sql('UPDATE books SET progress = 0.93 WHERE id = ?', ['high']);
++  const after = await h.store.loadDashboardSummary();
++  assert.deepEqual(after.completionBooks.map(book => book.bookId), ['limit', 'tie-a', 'tie-b', 'mid', 'low']);
++  assert.equal(after.completionBooks.at(-1).progress, 0.6);
++  assert.equal(after.totalDurationMs, 0, 'progress is never converted to invented reading duration');
++  h.close();
++});
++
++test('continue reading prefers real activity on living books and falls back to saved read time then import time', async () => {
++  const h = await harness().open();
++  for (const id of ['fallback-a', 'fallback-b', 'fallback-c', 'removed-latest']) insertBook(h, id);
++  h.sql('UPDATE books SET last_read_at = 500, created_at = 200 WHERE id = ?', ['fallback-a']);
++  h.sql('UPDATE books SET last_read_at = 500, created_at = 300 WHERE id = ?', ['fallback-b']);
++  h.sql('UPDATE books SET last_read_at = 0, created_at = 9999 WHERE id = ?', ['fallback-c']);
++  h.sql('UPDATE books SET last_read_at = 0, created_at = 1 WHERE id = ?', ['removed-latest']);
++  assert.equal((await h.store.loadDashboardSummary()).continueBook.bookId, 'fallback-b');
++  await dashboardActivity(h, 'continue-a', '2026-12-09', 250, 'fallback-a', 'continue-a', 100);
++  await dashboardActivity(h, 'continue-removed', '2026-12-10', 5000, 'removed-latest', 'continue-removed', 10000);
++  await h.store.removeBook('removed-latest');
++  const recorded = await h.store.loadDashboardSummary();
++  assert.equal(recorded.continueBook.bookId, 'fallback-a', 'activity timestamp wins over a larger book.last_read_at with no recorded activity');
++  assert.equal(recorded.continueBook.durationMs, 250);
++  assert.equal(recorded.topBook.bookId, 'fallback-a', 'removed activity cannot become an actionable book card');
++  assert.equal(recorded.booksRead, 2, 'the historical reading count still retains the removed ID');
++  await dashboardActivity(h, 'continue-b', '2026-12-10', 0, 'fallback-b', 'continue-b', 200);
++  assert.equal((await h.store.loadDashboardSummary()).continueBook.bookId, 'fallback-b', 'a later opened marker is a real recent reading record');
++  h.sql('UPDATE books SET last_read_at = 0 WHERE id IN (?, ?)', ['fallback-a', 'fallback-b']);
++  h.sql('DELETE FROM reading_activity');
++  assert.equal((await h.store.loadDashboardSummary()).continueBook.bookId, 'fallback-c', 'when all saved reading times are zero the newest import is available');
++  h.close();
++});
++
++test('dashboard reads wait for queued activity snapshots and exclude notes queued after the summary starts', async () => {
++  const h = await harness().open();
++  insertBook(h, 'queue-dashboard');
++  let entered;
++  let release;
++  let reached = new Promise(resolve => { entered = resolve; });
++  let blocked = new Promise(resolve => { release = resolve; });
++  h.state.hooks.beforeSql = async sql => {
++    if (sql.startsWith('INSERT OR IGNORE INTO reading_activity')) { entered(); await blocked; }
++  };
++  const activity = { batchId: 'dashboard-queued', sessionId: 'dashboard-queued', bookId: 'queue-dashboard',
++    date: '2026-12-10', durationMs: 750, lastReadAt: h.state.now };
++  const writing = h.store.saveReadingActivity(activity);
++  activity.bookId = 'mutated-book'; activity.durationMs = 99999;
++  await reached;
++  h.state.trace.length = 0;
++  const reading = h.store.loadDashboardSummary(h.state.now);
++  await turn();
++  assert.deepEqual(h.state.trace, [], 'dashboard queries cannot overtake a queued write');
++  release(); await writing;
++  const first = await reading;
++  assert.equal(first.totalDurationMs, 750);
++  assert.equal(first.topBook.bookId, 'queue-dashboard');
++  delete h.state.hooks.beforeSql;
++  reached = new Promise(resolve => { entered = resolve; });
++  blocked = new Promise(resolve => { release = resolve; });
++  h.state.hooks.beforeQuery = async sql => {
++    if (sql.startsWith('SELECT COALESCE(SUM(duration_ms),0) AS total_ms, COUNT(DISTINCT local_date)')) { entered(); await blocked; }
++  };
++  const snapshot = h.store.loadDashboardSummary(h.state.now);
++  await reached;
++  const note = h.store.saveAnnotation({ id: 'later-dashboard-note', bookId: 'queue-dashboard', location: 'epubcfi(/6/2!/4/2/1:7)',
++    text: '稍后排队的真实摘录', chapter: '章节', kind: 'highlight', color: '#66ccff', note: '想法', createdAt: 100, updatedAt: 100, progress: 0.5 });
++  release();
++  const beforeNote = await snapshot;
++  assert.equal(beforeNote.notesCount, 0);
++  assert.equal(beforeNote.highlight, null, 'all dashboard subqueries observe the same serialized read position');
++  await note;
++  delete h.state.hooks.beforeQuery;
++  const afterNote = await h.store.loadDashboardSummary(h.state.now);
++  assert.equal(afterNote.notesCount, 1);
++  assert.equal(afterNote.highlight.id, 'later-dashboard-note');
++  h.close();
++});
++
++test('dashboard layout normalizes an ordered set, snapshots caller input and survives a fresh store', async () => {
++  const h = harness();
++  const preferences = { statisticsDashboardTiles: JSON.stringify(['notesTotal', 'unknown', 'totalTime', 'notesTotal', null, 42]),
++    preserveUnrelated: 'must survive layout writes' };
++  fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify(preferences));
++  await h.open();
++  assert.deepEqual(await h.store.loadDashboardTiles(), ['notesTotal', 'totalTime']);
++  const values = ['continueReading', 'ghost', 'readingStreak', 'continueReading', 'booksTotal'];
++  const saving = h.store.saveDashboardTiles(values);
++  values.splice(0, values.length, 'totalTime');
++  await saving;
++  const expected = ['continueReading', 'readingStreak', 'booksTotal'];
++  assert.deepEqual(await h.store.loadDashboardTiles(), expected);
++  const loaded = await h.store.loadDashboardTiles(); loaded.reverse(); loaded.push('unknown');
++  assert.deepEqual(await h.store.loadDashboardTiles(), expected);
++  const raw = JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8'));
++  assert.equal(raw.statisticsDashboardTiles, JSON.stringify(expected), 'canonical preference is an ordered JSON string');
++  assert.equal(raw.preserveUnrelated, preferences.preserveUnrelated);
++  h.close();
++  const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.loadDashboardTiles(), expected);
++  h.close();
++});
++
++test('empty, unknown and malformed dashboard layouts use independent default arrays', async () => {
++  const expected = ['readingDaysTotal', 'booksTotal', 'periodSummary', 'topBook', 'readingStreak',
++    'randomHighlight', 'completionProgress', 'readingDurationLast7', 'readingDurationLast30'];
++  for (const stored of ['', '[]', '["unknown"]', '{"not":"an array"}', 'not valid JSON', 42]) {
++    const h = harness();
++    fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ statisticsDashboardTiles: stored }));
++    await h.open();
++    assert.deepEqual(await h.store.loadDashboardTiles(), expected);
++    assert.deepEqual(h.dashboardLayout.normalizeDashboardTiles([]), expected);
++    const normalized = h.dashboardLayout.normalizeDashboardTiles(['topBook', 'topBook', 'unknown', 'notesTotal']);
++    assert.deepEqual(normalized, ['topBook', 'notesTotal']);
++    normalized.push('randomHighlight');
++    assert.deepEqual(h.dashboardLayout.normalizeDashboardTiles(['topBook', 'notesTotal']), ['topBook', 'notesTotal']);
++    await h.store.saveDashboardTiles([]);
++    assert.deepEqual(await h.store.loadDashboardTiles(), expected);
++    assert.equal(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')).statisticsDashboardTiles, JSON.stringify(expected));
++    h.close();
++  }
++});
++
++for (const stage of ['beforePreferenceFlush', 'afterPreferenceFlush']) {
++  test('dashboard ' + stage + ' save failure durably restores the previous ordered layout', async () => {
++    const h = await harness().open();
++    const previous = ['continueReading', 'notesTotal', 'totalTime'];
++    await h.store.saveDashboardTiles(previous);
++    let attempts = 0;
++    h.state.hooks[stage] = () => { if (++attempts === 1) throw new Error('injected dashboard preference failure'); };
++    await assert.rejects(h.store.saveDashboardTiles(['topBook', 'readingStreak']), /injected dashboard preference failure/);
++    assert.equal(attempts, 2, 'restoration is flushed even when the failed save already reached disk');
++    assert.deepEqual(await h.store.loadDashboardTiles(), previous);
++    const raw = JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8'));
++    assert.equal(raw.statisticsDashboardTiles, JSON.stringify(previous));
++    h.close();
++    const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++    assert.deepEqual(await reopened.loadDashboardTiles(), previous);
++    h.close();
++  });
++}
++
++test('a failed dashboard layout recovery reports uncertainty and releases the queue for a subsequent save', async () => {
++  const h = await harness().open();
++  const previous = ['notesTotal', 'readingDaysTotal'];
++  await h.store.saveDashboardTiles(previous);
++  h.state.hooks.beforePreferenceFlush = () => { throw new Error('dashboard disk remains unavailable'); };
++  await assert.rejects(h.store.saveDashboardTiles(['totalTime']), /仪表板保存和恢复均失败/);
++  assert.deepEqual(await h.store.loadDashboardTiles(), previous);
++  delete h.state.hooks.beforePreferenceFlush;
++  await h.store.saveDashboardTiles(['continueReading', 'topBook']);
++  assert.deepEqual(await h.store.loadDashboardTiles(), ['continueReading', 'topBook']);
++  h.close();
++  const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(await reopened.loadDashboardTiles(), ['continueReading', 'topBook']);
++  h.close();
++});
++
++test('per-book dashboard history isolates books, deduplicates sessions and zero-fills exactly the trailing 30 local dates', async () => {
++  const h = await harness(localTime(2027, 1, 4)).open();
++  insertBook(h, 'history-a'); insertBook(h, 'history-b');
++  for (const [id, date, ms, bookId, session] of [
++    ['history-a-before', '2026-12-05', 9000, 'history-a', 'outside'],
++    ['history-a-first1', '2026-12-06', 125, 'history-a', 'same-first-session'],
++    ['history-a-first2', '2026-12-06', 175, 'history-a', 'same-first-session'],
++    ['history-b-first', '2026-12-06', 7000, 'history-b', 'same-first-session'],
++    ['history-a-marker', '2027-01-03', 0, 'history-a', 'marker-session'],
++    ['history-a-today1', '2027-01-04', 250, 'history-a', 'today-session-one'],
++    ['history-a-today2', '2027-01-04', 400, 'history-a', 'today-session-two'],
++    ['history-b-today', '2027-01-04', 8000, 'history-b', 'today-session-one'],
++    ['history-a-future', '2027-01-05', 11000, 'history-a', 'future-session'],
++    ['history-legacy', '2027-01-04', 12000, '', 'legacy-session']
++  ]) await dashboardActivity(h, id, date, ms, bookId, session);
++  const days = await h.store.loadDashboardBookDays('history-a');
++  assert.equal(days.length, 30);
++  assert.equal(days[0].date, '2026-12-06');
++  assert.equal(days.at(-1).date, '2027-01-04');
++  assert.equal(new Set(days.map(day => day.date)).size, 30);
++  assert.deepEqual(days.filter(day => day.durationMs > 0 || day.sessionCount > 0), [
++    { date: '2026-12-06', durationMs: 300, sessionCount: 1 },
++    { date: '2027-01-03', durationMs: 0, sessionCount: 1 },
++    { date: '2027-01-04', durationMs: 650, sessionCount: 2 }
++  ]);
++  assert.equal(days.reduce((sum, day) => sum + day.durationMs, 0), 950, 'before-window, future, other-book and unassigned data are excluded');
++  assert.equal(days.filter(day => day.sessionCount === 0 && day.durationMs === 0).length, 27);
++  const other = await h.store.loadDashboardBookDays('history-b', h.state.now);
++  assert.equal(other.reduce((sum, day) => sum + day.durationMs, 0), 15000);
++  assert.equal(other[0].sessionCount, 1);
++  assert.equal(other.at(-1).sessionCount, 1);
++  const missing = await h.store.loadDashboardBookDays('history-missing', h.state.now);
++  assert.equal(missing.length, 30);
++  assert.ok(missing.every(day => day.durationMs === 0 && day.sessionCount === 0));
++  days[0].durationMs = -1;
++  assert.equal((await h.store.loadDashboardBookDays('history-a', h.state.now))[0].durationMs, 300);
++  h.close();
++});
++
+ after(() => {
+   for (const db of connections) db.close();
+   connections.clear();
+--- before/tests/dashboard-layout.test.cjs
++++ tests/dashboard-layout.test.cjs
+@@ -0,0 +1,146 @@
++'use strict';
++// Executes the actual ArkTS layout helper through the installed TypeScript compiler.
++// This pure host suite checks layout behavior; it does not emulate ArkUI or persistence.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const { test } = require('node:test');
++const ts = require('D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
++const filename = path.resolve(__dirname, '../entry/src/main/ets/data/DashboardLayout.ets');
++const source = fs.readFileSync(filename, 'utf8');
++const output = ts.transpileModule(source, {
++  fileName: filename.replace(/\.ets$/, '.ts'),
++  compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
++  reportDiagnostics: true
++});
++const errors = (output.diagnostics || []).filter(item => item.category === ts.DiagnosticCategory.Error);
++assert.equal(errors.length, 0, errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('\n'));
++const loaded = { exports: {} };
++new Function('module', 'exports', output.outputText)(loaded, loaded.exports);
++const layout = loaded.exports;
++const ids = [
++  'totalTime', 'libraryTotals', 'periodSummary', 'booksTotal', 'readingDaysTotal',
++  'notesTotal', 'readingStreak', 'randomHighlight', 'readingDurationLast7',
++  'readingDurationLast30', 'completionProgress', 'topBook', 'continueReading'
++];
++const defaults = [
++  'readingDaysTotal', 'booksTotal', 'periodSummary', 'topBook', 'readingStreak',
++  'randomHighlight', 'completionProgress', 'readingDurationLast7', 'readingDurationLast30'
++];
++
++test('registers all thirteen fixed baseline tiles and the exact nine-tile default order', () => {
++  assert.deepEqual(layout.DASHBOARD_TILE_IDS, ids);
++  assert.equal(new Set(layout.DASHBOARD_TILE_IDS).size, 13);
++  assert.deepEqual(layout.DEFAULT_DASHBOARD_TILES, defaults);
++  assert.equal(new Set(layout.DEFAULT_DASHBOARD_TILES).size, 9);
++  for (const id of defaults) assert.ok(ids.includes(id));
++});
++
++test('normalization drops unknown and duplicate identifiers while retaining the first occurrence order', () => {
++  const current = Object.freeze(['unknown', 'topBook', 'totalTime', 'topBook', '', 'booksTotal', 'totalTime']);
++  assert.deepEqual(layout.normalizeDashboardTiles(current), ['topBook', 'totalTime', 'booksTotal']);
++  assert.deepEqual(current, ['unknown', 'topBook', 'totalTime', 'topBook', '', 'booksTotal', 'totalTime']);
++  assert.deepEqual(layout.normalizeDashboardTiles(['TopBook', ' topBook ', 'continueReading']), ['continueReading']);
++});
++
++test('empty or all-unknown layouts recover defaults as independent snapshots', () => {
++  for (const current of [[], ['unknown'], ['', 'no-such-tile']]) {
++    const normalized = layout.normalizeDashboardTiles(Object.freeze(current));
++    assert.deepEqual(normalized, defaults);
++    assert.notEqual(normalized, current);
++    assert.notEqual(normalized, layout.DEFAULT_DASHBOARD_TILES);
++    normalized.pop();
++    assert.deepEqual(layout.normalizeDashboardTiles([]), defaults);
++  }
++});
++
++test('normalized layouts remain independent of caller and previously returned working arrays', () => {
++  const current = ['topBook', 'totalTime'];
++  const normalized = layout.normalizeDashboardTiles(current);
++  current.push('booksTotal');
++  normalized[0] = 'notesTotal';
++  assert.deepEqual(current, ['topBook', 'totalTime', 'booksTotal']);
++  assert.deepEqual(layout.normalizeDashboardTiles(['topBook', 'totalTime']), ['topBook', 'totalTime']);
++});
++
++test('adding appends a registered missing tile once and never mutates the supplied working layout', () => {
++  const current = Object.freeze(['topBook', 'totalTime']);
++  const added = layout.addDashboardTile(current, 'notesTotal');
++  assert.deepEqual(added, ['topBook', 'totalTime', 'notesTotal']);
++  assert.deepEqual(current, ['topBook', 'totalTime']);
++  assert.deepEqual(layout.addDashboardTile(added, 'notesTotal'), added);
++  assert.notEqual(layout.addDashboardTile(added, 'notesTotal'), added);
++  assert.deepEqual(layout.addDashboardTile(current, 'unknown'), current);
++  assert.deepEqual(layout.addDashboardTile([], 'continueReading'), [...defaults, 'continueReading']);
++});
++
++test('removing preserves order and refuses to remove the final remaining tile', () => {
++  const current = Object.freeze(['totalTime', 'topBook', 'notesTotal']);
++  assert.deepEqual(layout.removeDashboardTile(current, 'topBook'), ['totalTime', 'notesTotal']);
++  assert.deepEqual(current, ['totalTime', 'topBook', 'notesTotal']);
++  const singleton = Object.freeze(['topBook']);
++  assert.deepEqual(layout.removeDashboardTile(singleton, 'topBook'), ['topBook']);
++  assert.notEqual(layout.removeDashboardTile(singleton, 'topBook'), singleton);
++  assert.deepEqual(layout.removeDashboardTile(['topBook', 'topBook'], 'topBook'), ['topBook']);
++  assert.deepEqual(layout.removeDashboardTile([], 'unknown'), defaults);
++  assert.deepEqual(layout.removeDashboardTile(current, 'unknown'), current);
++});
++
++test('moving swaps one adjacent tile in either direction without changing caller arrays', () => {
++  const current = Object.freeze(['totalTime', 'topBook', 'notesTotal']);
++  assert.deepEqual(layout.moveDashboardTile(current, 'topBook', -1), ['topBook', 'totalTime', 'notesTotal']);
++  assert.deepEqual(layout.moveDashboardTile(current, 'topBook', 1), ['totalTime', 'notesTotal', 'topBook']);
++  assert.deepEqual(current, ['totalTime', 'topBook', 'notesTotal']);
++});
++
++test('moving never wraps across edges and ignores unknown identifiers or invalid step values', () => {
++  const current = Object.freeze(['totalTime', 'topBook', 'notesTotal']);
++  for (const [id, delta] of [
++    ['totalTime', -1], ['notesTotal', 1], ['unknown', -1], ['unknown', 1],
++    ['topBook', 0], ['topBook', 2], ['topBook', -2], ['topBook', 0.5],
++    ['topBook', Number.NaN], ['topBook', Infinity]
++  ]) {
++    const result = layout.moveDashboardTile(current, id, delta);
++    assert.deepEqual(result, current);
++    assert.notEqual(result, current);
++  }
++  assert.deepEqual(layout.moveDashboardTile(['topBook'], 'topBook', -1), ['topBook']);
++  assert.deepEqual(layout.moveDashboardTile(['topBook'], 'topBook', 1), ['topBook']);
++  assert.deepEqual(layout.moveDashboardTile([], 'unknown', 1), defaults);
++});
++
++test('editing operations normalize dirty layouts before applying changes and protect internal defaults', () => {
++  const dirty = Object.freeze(['bad', 'topBook', 'topBook', 'notesTotal']);
++  assert.deepEqual(layout.addDashboardTile(dirty, 'continueReading'), ['topBook', 'notesTotal', 'continueReading']);
++  assert.deepEqual(layout.removeDashboardTile(dirty, 'notesTotal'), ['topBook']);
++  assert.deepEqual(layout.moveDashboardTile(dirty, 'notesTotal', -1), ['notesTotal', 'topBook']);
++  const exportedIds = layout.DASHBOARD_TILE_IDS.slice();
++  const exportedDefaults = layout.DEFAULT_DASHBOARD_TILES.slice();
++  try {
++    layout.DASHBOARD_TILE_IDS.splice(0, layout.DASHBOARD_TILE_IDS.length, 'foreign');
++    layout.DEFAULT_DASHBOARD_TILES.splice(0, layout.DEFAULT_DASHBOARD_TILES.length, 'foreign');
++    assert.deepEqual(layout.normalizeDashboardTiles([]), defaults);
++    assert.deepEqual(layout.addDashboardTile(['topBook'], 'continueReading'), ['topBook', 'continueReading']);
++    assert.deepEqual(layout.normalizeDashboardTiles(['foreign', 'totalTime']), ['totalTime']);
++  } finally {
++    layout.DASHBOARD_TILE_IDS.splice(0, layout.DASHBOARD_TILE_IDS.length, ...exportedIds);
++    layout.DEFAULT_DASHBOARD_TILES.splice(0, layout.DEFAULT_DASHBOARD_TILES.length, ...exportedDefaults);
++  }
++});
++
++test('every registered tile has a nonempty Chinese label and unknown identifiers have a readable fallback', () => {
++  const labels = ids.map(id => layout.dashboardTileLabel(id));
++  for (const label of labels) {
++    assert.equal(typeof label, 'string');
++    assert.match(label, /[\u4e00-\u9fff]/);
++  }
++  assert.equal(new Set(labels).size, ids.length);
++  assert.equal(layout.dashboardTileLabel('unknown'), '未知组件');
++});
++
++test('fixed metadata spans match the pinned thirteen-card grid instead of persisting arbitrary sizes', () => {
++  const sizes = { totalTime: [2,1], libraryTotals: [4,1], periodSummary: [2,1], booksTotal: [1,1], readingDaysTotal: [1,1],
++    notesTotal: [1,1], readingStreak: [2,2], randomHighlight: [2,2], readingDurationLast7: [2,1], readingDurationLast30: [2,1],
++    completionProgress: [4,2], topBook: [4,2], continueReading: [2,1] };
++  for (const [id, size] of Object.entries(sizes)) assert.deepEqual([layout.dashboardTileColumns(id), layout.dashboardTileRows(id)], size, id);
++});

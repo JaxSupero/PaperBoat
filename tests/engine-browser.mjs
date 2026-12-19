@@ -12,6 +12,8 @@ import { zipSync, strToU8 } from '../entry/src/main/resources/rawfile/reader/ven
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'entry/src/main/resources/rawfile/reader');
 const output = path.resolve(process.env.READER_TEST_OUTPUT || path.join(root, 'tests/engine-output'));
+const testOnly = process.env.READER_TEST_ONLY || '';
+assert.ok(['', 'fonts'].includes(testOnly), 'READER_TEST_ONLY must be empty or fonts');
 await mkdir(output, { recursive: true });
 // Fixtures are retained in the project; this regression never downloads dependencies.
 const fixtures = path.join(root, 'tests/engine-output');
@@ -30,7 +32,7 @@ const files = {
   'META-INF/container.xml': strToU8('<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
   'OEBPS/book.opf': strToU8('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:reader-engine-test</dc:identifier><dc:title>Offline engine fixture</dc:title><dc:creator>Test Author</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-08T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/><item id="css" href="style.css" media-type="text/css"/><item id="image" href="pixel.png" media-type="image/png"/><item id="font" href="lora.woff2" media-type="font/woff2"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>'),
   'OEBPS/nav.xhtml': strToU8(xhtml('Contents', '<nav epub:type="toc"><ol><li><a href="ch1.xhtml">Chapter One</a></li><li><a href="ch2.xhtml#anchor">Chapter Two</a></li></ol></nav>')),
-  'OEBPS/ch1.xhtml': strToU8(xhtml('One', '<h1>Chapter One</h1><img id="local-image" src="pixel.png"/><p><a id="noteref" epub:type="noteref" href="ch2.xhtml#note">Footnote</a> <a id="outside" href="https://blocked.invalid/">External</a></p><script>parent.NativeReader.postMessage("owned");parent.__compromised=true</script><img src="https://blocked.invalid/pixel" onerror="parent.__compromised=true"/>' + hostileInline + '<p id="search-target">Cross-node bridge <em>needle</em> result.</p>' + paras)),
+  'OEBPS/ch1.xhtml': strToU8(xhtml('One', '<h1 style="font-size:31px;line-height:1.1">Chapter One</h1><svg xmlns="http://www.w3.org/2000/svg" id="large-picture" width="1200" height="800" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#6a8"/></svg><img id="local-image" src="pixel.png"/><p><a id="noteref" epub:type="noteref" href="ch2.xhtml#note">Footnote</a> <a id="outside" href="https://blocked.invalid/">External</a></p><script>parent.NativeReader.postMessage("owned");parent.__compromised=true</script><img src="https://blocked.invalid/pixel" onerror="parent.__compromised=true"/>' + hostileInline + '<p id="search-target">Cross-node bridge <em>needle</em> result.</p>' + paras)),
   'OEBPS/ch2.xhtml': strToU8(xhtml('Two', '<h1 id="anchor">Chapter Two</h1><aside id="note" epub:type="footnote"><p>Offline footnote content.</p></aside><p>' + 'a'.repeat(16380) + 'cross-boundary-search-token z</p>' + paras)),
   'OEBPS/style.css': strToU8('@font-face {font-family: "Fixture Lora";src:url("lora.woff2") format("woff2")} body {font-family:"Fixture Lora",serif} p {background-image:url("https://blocked.invalid/leak")}'),
   'OEBPS/pixel.png': png,
@@ -49,7 +51,7 @@ const epub = zipSync(files, { level: 6 });
 const hits = [];
 const origin = 'https://reader.local.invalid';
 const assetNames = [
-  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js', 'search.js',
+  'index.html', 'bootstrap.js', 'reader.js', 'reader.css', 'security.js', 'text-book.js', 'zip-loader.js', 'search.js', 'tap-policy.mjs',
   'vendor/fflate.js', 'vendor/foliate/view.js', 'vendor/foliate/epub.js', 'vendor/foliate/epubcfi.js',
   'vendor/foliate/progress.js', 'vendor/foliate/overlayer.js', 'vendor/foliate/text-walker.js',
   'vendor/foliate/paginator.js', 'vendor/foliate/fixed-layout.js',
@@ -76,7 +78,7 @@ const fulfilledResources = [];
 const interceptionErrors = [];
 const startupFailures = [];
 let fault = null;
-const diagnostics = { origin, transport: 'CDP Fetch fulfills packaged bytes; no application HTTP server', arkwebDeviceTested: false, checks, consoleErrors, consoleMessages, networkEvents, externalRequests, localRequests: hits, fulfilledResources, interceptionErrors, startupFailures };
+const diagnostics = { origin, testOnly, transport: 'CDP Fetch fulfills packaged bytes; no application HTTP server', arkwebDeviceTested: false, checks, consoleErrors, consoleMessages, networkEvents, externalRequests, localRequests: hits, fulfilledResources, interceptionErrors, startupFailures };
 let capturePage = async () => {};
 try {
   let pages;
@@ -126,7 +128,7 @@ try {
     const validQuery = !url.search || name === 'index.html' && /^\?session=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.search);
     let bytes = request.method === 'GET' && validQuery ? packagedAssets.get(name) : null;
     let responseCode = bytes ? 200 : 403;
-    let mime = name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.html') ? 'text/html' : 'text/plain';
+    let mime = name.endsWith('.js') || name.endsWith('.mjs') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.html') ? 'text/html' : 'text/plain';
     if (fault?.name === name) {
       if (fault.kind === 'missing') { bytes = null; responseCode = 404; }
       else if (fault.kind === 'mime') mime = 'text/plain';
@@ -170,7 +172,56 @@ try {
     assert.ok(frame, 'Publication iframe present');
     return (await cdp('Page.createIsolatedWorld', { frameId: frame.frame.id, worldName: 'test' })).executionContextId;
   };
-  await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Network.enable'); await cdp('Log.enable');
+  const getPublicationFrame = async () => {
+    const { frameTree } = await cdp('Page.getFrameTree');
+    const frame = frameTree.childFrames?.find(x => x.frame.url.startsWith('blob:'));
+    assert.ok(frame, 'Publication iframe present for trusted input');
+    const owner = await cdp('DOM.getFrameOwner', { frameId: frame.frame.id });
+    const box = await cdp('DOM.getBoxModel', { backendNodeId: owner.backendNodeId });
+    const quad = box.model.content;
+    return { frameId: frame.frame.id, x: quad[0], y: quad[1], width: quad[2] - quad[0], height: quad[5] - quad[1] };
+  };
+  const getRect = async (selector, contextId) => evaluate(`(()=>{
+    const element=document.querySelector(${JSON.stringify(selector)});
+    if(!element)return null;
+    const rect=element.getBoundingClientRect();
+    return {x:rect.x,y:rect.y,left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height};
+  })()`, contextId);
+  const trustedMousePoint = async (point, holdMs = 40) => {
+    const box = await getPublicationFrame();
+    const x = box.x + point.x;
+    const y = box.y + point.y;
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: 0 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+    if (holdMs > 0) await new Promise(resolve => setTimeout(resolve, holdMs));
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+    return { x, y };
+  };
+  const trustedMouseDrag = async (start, end) => {
+    const box = await getPublicationFrame();
+    const from = { x: box.x + start.x, y: box.y + start.y };
+    const to = { x: box.x + end.x, y: box.y + end.y };
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from, buttons: 0 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, button: 'left', buttons: 1, clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, button: 'left', buttons: 0, clickCount: 1 });
+    return { from, to };
+  };
+  const trustedTouchSequence = async (start, end, holdMs = 80) => {
+    const box = await getPublicationFrame();
+    const from = { x: box.x + start.x, y: box.y + start.y };
+    const to = { x: box.x + end.x, y: box.y + end.y };
+    const touchPoint = point => ({ x: point.x, y: point.y, id: 1, radiusX: 2, radiusY: 2, force: 1 });
+    await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint(from)] });
+    if (holdMs > 0) await new Promise(resolve => setTimeout(resolve, holdMs));
+    if (start.x !== end.x || start.y !== end.y) {
+      await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchPoint(to)] });
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    return { from, to };
+  };
+  await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('DOM.enable'); await cdp('Network.enable'); await cdp('Log.enable');
   await cdp('Network.setCacheDisabled', { cacheDisabled: true });
   await cdp('Fetch.enable', { patterns: [{ urlPattern: 'http://*', requestStage: 'Request' }, { urlPattern: 'https://*', requestStage: 'Request' }] });
   let documentSession = '';
@@ -211,6 +262,7 @@ try {
   assert.equal(await evaluate(`__events.filter(e=>e.type==='ready'&&e.requestId===${JSON.stringify(documentSession)}).length`), 1);
   checks.push('Late native bridge injection reconnects through a session-scoped ready handshake');
 
+  if (!testOnly) {
   // Probe with the next session while the old document is still current, then
   // navigate and verify that the new document alone can acknowledge it.
   const nextDocumentSession = randomUUID();
@@ -280,6 +332,77 @@ try {
   assert.equal((await annotationProbe())[0].selected, '');
   diagnostics.annotationSelection = selected;
   checks.push('Real cross-node DOM selection emits exact range CFI/text and visible bounds, and clearSelection removes it');
+  const tapCount = () => evaluate(`__events.filter(e=>e.type==='tap').length`);
+  const currentLocation = async () => JSON.parse(await command({ type: 'snapshot', bookId: 'epub-test' })).location;
+  const frameMetrics = await evaluate(`({width:innerWidth,height:innerHeight})`, context);
+  const outerMetrics = await evaluate(`({width:innerWidth,height:innerHeight})`);
+  diagnostics.trustedReaderInput = { frameMetrics, outerMetrics, frameBox: await getPublicationFrame(), samples: [] };
+  await evaluate(`window.__trustedPointerTrace=[];for(const name of ['pointerdown','pointerup','touchstart','touchmove','touchend'])document.addEventListener(name,e=>__trustedPointerTrace.push({type:e.type,isTrusted:e.isTrusted,pointerType:e.pointerType||''}),true)`, context);
+  const fireTapZone = async (zone) => {
+    const before = await tapCount();
+    const box = await getPublicationFrame();
+    const visibleLeft = Math.max(0, box.x), visibleRight = Math.min(outerMetrics.width, box.x + box.width);
+    const visibleTop = Math.max(0, box.y), visibleBottom = Math.min(outerMetrics.height, box.y + box.height);
+    assert.ok(visibleRight > visibleLeft && visibleBottom > visibleTop, 'Publication is visible to actual screen input');
+    const x = visibleLeft + (visibleRight - visibleLeft) * (zone === 'prev' ? 0.12 : zone === 'next' ? 0.88 : 0.5) - box.x;
+    const y = (visibleTop + visibleBottom) / 2 - box.y;
+    const point = await trustedMousePoint({ x, y });
+    const event = await wait(`__events.filter(e=>e.type==='tap').length>${before}&&__events.filter(e=>e.type==='tap').at(-1)`);
+    assert.equal(event.zone, zone, `Trusted mouse tap at ${zone} zone should emit ${zone}`);
+    diagnostics.trustedReaderInput.samples.push({ input: 'trusted-mouse-tap', expectedZone: zone, event, point, location: await currentLocation() });
+    return event;
+  };
+  const beforeRightTap = await currentLocation();
+  await fireTapZone('next');
+  assert.equal(await currentLocation(), beforeRightTap, 'Web tap emits a zone but does not navigate until the host forwards next');
+  assert.equal(await command({ type: 'next', bookId: 'epub-test' }), 'accepted');
+  const afterRightTurn = await wait(`(()=>{const e=__events.filter(e=>e.type==='relocate').at(-1);return e&&e.location!==${JSON.stringify(beforeRightTap)}?e.location:''})()`);
+  assert.notEqual(afterRightTurn, beforeRightTap, 'Forwarding the real right-zone tap to Reader.next changes the actual CFI');
+  const beforeLeftTap = afterRightTurn;
+  await fireTapZone('prev');
+  assert.equal(await currentLocation(), beforeLeftTap, 'Left zone also waits for host forwarding');
+  assert.equal(await command({ type: 'prev', bookId: 'epub-test' }), 'accepted');
+  const afterLeftTurn = await wait(`(()=>{const e=__events.filter(e=>e.type==='relocate').at(-1);return e&&e.location!==${JSON.stringify(beforeLeftTap)}?e.location:''})()`);
+  assert.notEqual(afterLeftTurn, beforeLeftTap, 'Forwarding the real left-zone tap to Reader.prev changes the actual CFI');
+  const beforeCenterTap = await currentLocation();
+  await fireTapZone('toolbar');
+  assert.equal(await currentLocation(), beforeCenterTap, 'Center tap emits toolbar zone without changing CFI');
+  const dragRange = await evaluate(`(()=>{const p=document.getElementById('search-target');const n=p.firstChild;const r=document.createRange();r.setStart(n,0);r.setEnd(n,Math.min(16,n.length));const box=r.getClientRects()[0];return {start:{x:box.left+1,y:(box.top+box.bottom)/2},end:{x:box.right-1,y:(box.top+box.bottom)/2},text:r.toString(),rect:{left:box.left,top:box.top,right:box.right,bottom:box.bottom}}})()`, context);
+  assert.ok(dragRange.end.x - dragRange.start.x > 12, 'Real text drag has enough horizontal distance to be distinguished from a tap');
+  const beforeLongPress = await tapCount();
+  await trustedMousePoint({ x: (dragRange.start.x + dragRange.end.x) / 2, y: dragRange.start.y }, 480);
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(await tapCount(), beforeLongPress, 'A trusted long-held mouse pointer must not emit tap');
+  const beforeSelectionTap = await tapCount();
+  const beforeSelectionEvents = await evaluate(`__events.filter(e=>e.type==='selection'&&e.selectionId).length`);
+  await trustedMouseDrag(dragRange.start, dragRange.end);
+  const realSelection = await wait(`__events.filter(e=>e.type==='selection'&&e.selectionId).length>${beforeSelectionEvents}&&__events.filter(e=>e.type==='selection'&&e.selectionId).at(-1)`);
+  const selectedByTrustedDrag = await evaluate(`document.getSelection()?.toString()||''`, context);
+  assert.ok(selectedByTrustedDrag.length > 0, 'CDP trusted drag creates a real browser text selection');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(await tapCount(), beforeSelectionTap, 'A real drag/selection must not emit tap');
+  assert.ok(realSelection.location.startsWith('epubcfi('));
+  assert.deepEqual(await evaluate(`window.__trustedPointerTrace.filter(e=>e.type==='pointerup').map(e=>e.isTrusted)`, context).then(values => values.slice(-4)), [true, true, true, true], 'Edge delivered trusted pointerup events into the actual publication document');
+  await command({ type: 'clearSelection', bookId: 'epub-test' });
+  const beforeTouchSwipe = await currentLocation();
+  const beforeTouchTap = await tapCount();
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  try {
+    await trustedTouchSequence({ x: frameMetrics.width * 0.8, y: frameMetrics.height * 0.55 },
+      { x: frameMetrics.width * 0.2, y: frameMetrics.height * 0.55 }, 60);
+    await new Promise(resolve => setTimeout(resolve, 220));
+  } finally {
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
+  assert.equal(await tapCount(), beforeTouchTap, 'A trusted paginated touch swipe must not emit tap');
+  assert.equal(await currentLocation(), beforeTouchSwipe, 'Paginated touch drag must not turn a page');
+  const trustedPointerTrace = await evaluate(`window.__trustedPointerTrace`, context);
+  diagnostics.trustedReaderInput.samples.push({ input: 'trusted-long-press', tapCountUnchanged: true },
+    { input: 'trusted-mouse-text-drag', selectedText: selectedByTrustedDrag, cfi: realSelection.location, tapCountUnchanged: true },
+    { input: 'trusted-paginated-touch-swipe', locationUnchanged: true, tapCountUnchanged: true,
+      trustedPointerEvents: trustedPointerTrace.filter(e=>e.type.startsWith('pointer')).slice(-8), trustedTouchEvents: trustedPointerTrace.filter(e=>e.type.startsWith('touch')).slice(-8) });
+  checks.push('Trusted Edge pointer taps emit left/center/right zones; host-forwarded left/right commands change real CFI while center does not');
+  checks.push('Trusted long press, text drag/selection and paginated touch swipe emit no tap; touch swipe does not turn a page');
   const whitespaceRange = await createRangeCFI('annotation-space');
   const lineRange = await createRangeCFI('annotation-line');
   const makeAnnotation = (id, range = selectedRange, overrides = {}) => ({ id, bookId: 'epub-test', location: range.location, text: range.text, chapter: 'Chapter One', kind: 'highlight', color: '#ffd700', note: '', createdAt: 1, updatedAt: 2, progress: 0.2, ...overrides });
@@ -302,10 +425,13 @@ try {
   // Click a real measured range: foliate hitTest dispatches show-annotation,
   // which the adapter must forward under the current book/session owner.
   const tapStart = await evaluate(`__events.filter(e=>e.type==='annotationTapped').length`);
-  await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents().find(c=>c.index===0);const r=v.resolveNavigation(${JSON.stringify(selectedRange.location)}).anchor(c.doc).getClientRects()[0];c.doc.getElementById('search-target').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));})()`);
+  const tapCountBeforeAnnotation = await tapCount();
+  const annotationHit = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents().find(c=>c.index===0);const r=v.resolveNavigation(${JSON.stringify(selectedRange.location)}).anchor(c.doc).getClientRects()[0];return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+  await trustedMousePoint(annotationHit);
   const tapped = await wait(`__events.filter(e=>e.type==='annotationTapped').length>${tapStart} && __events.filter(e=>e.type==='annotationTapped').at(-1)`);
   assert.deepEqual(tapped, { version: 1, type: 'annotationTapped', bookId: 'epub-test', sessionId: activeSession, annotationId: 'selection-highlight' });
-  checks.push('Clicking measured highlighted text passes real overlayer hitTest and emits a scoped annotationTapped event');
+  assert.equal(await tapCount(), tapCountBeforeAnnotation, 'Clicking a real annotation opens its editor without also paging');
+  checks.push('A trusted click on measured highlighted text hits the actual overlayer and does not emit a page tap');
   const colorCases = ['#66CCFF', '#FF0000', '#00FF00', '#EB3BFF', '#FFD700'];
   for (const color of colorCases) {
     assert.equal(await command({ type: 'annotationSet', annotation: makeAnnotation('palette', lineRange, { kind: 'underline', color }) }), 'accepted');
@@ -440,6 +566,169 @@ try {
   context = await getFrameContext();
   assert.equal(await groupCount(), 3, 'Returning to a re-created chapter rebuilds all saved annotation SVG');
   checks.push('Real page turns retain overlays; leaving and returning to a chapter recreates its document and restores annotations');
+  const typographyTarget = await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;const c=v.renderer.getContents()[0];const r=c.doc.createRange();r.setStart(c.doc.getElementById('p-40').firstChild,20);r.collapse(true);return v.getCFI(0,r)})()`);
+  await command({ type: 'go', target: typographyTarget });
+  await wait(`__events.filter(e=>e.type==='relocate').at(-1)?.location.includes('[p-')`);
+  await evaluate(`window.__typographyHistoryChanges=0;document.getElementById('reader').firstChild.history.addEventListener('index-change',()=>__typographyHistoryChanges++)`);
+  const typographyLocationBefore = await currentLocation();
+  const typographyAnchorProbe = async location => evaluate(`(()=>{
+    const v=document.getElementById('reader').firstChild;
+    const resolved=v.resolveNavigation(${JSON.stringify(location)});
+    const content=v.renderer.getContents().find(c=>c.index===resolved.index);
+    const target=resolved.anchor(content.doc);target.collapse(true);
+    const visible=v.lastLocation.range;
+    return {location:v.lastLocation.cfi,section:content.index,
+      anchorVisible:visible.isPointInRange(target.startContainer,target.startOffset),
+      anchorText:target.startContainer.textContent.slice(0,80),anchorOffset:target.startOffset,
+      historyChanges:__typographyHistoryChanges};
+  })()`);
+  const customTypography = {
+    useBookStyles: false, paragraphSpacing: 1.4, letterSpacing: 1.5, wordSpacing: 2.5,
+    fontWeight: 600, headingScale: 1, indent: 1, textAlign: 'left', sideMargin: 11,
+    topMargin: 32, bottomMargin: 48, maxColumnCount: 2, columnThreshold: 600,
+    writingMode: 'auto', fontFamily: 'serif',
+  };
+  await command({ type: 'settings', settings: {
+    fontSize: 24, lineHeight: 1.7, theme: 'paper', flow: 'paginated', typography: customTypography,
+  } });
+  await new Promise(resolve => setTimeout(resolve, 350));
+  context = await getFrameContext();
+  const customTypographyStyle = await evaluate(`(()=>{
+    const paragraph=document.getElementById('search-target');
+    const heading=document.querySelector('h1');
+    const body=getComputedStyle(document.body);
+    const p=getComputedStyle(paragraph);
+    const h=getComputedStyle(heading);
+    return {fontSize:body.fontSize,lineHeight:body.lineHeight,fontFamily:body.fontFamily,
+      letterSpacing:getComputedStyle(document.documentElement).letterSpacing,
+      wordSpacing:getComputedStyle(document.documentElement).wordSpacing,fontWeight:p.fontWeight,
+      textIndent:p.textIndent,textAlign:p.textAlign,paragraphMargin:p.marginTop,
+      headingSize:h.fontSize,headingLineHeight:h.lineHeight,writingMode:body.writingMode,
+      imageMaxHeight:getComputedStyle(document.getElementById('large-picture')).maxHeight,
+      imageHeight:document.getElementById('large-picture').getBoundingClientRect().height,
+      documentHeight:document.documentElement.clientHeight};
+  })()`, context);
+  assert.equal(customTypographyStyle.fontSize, '24px');
+  assert.ok(Math.abs(parseFloat(customTypographyStyle.lineHeight) - 40.8) < 0.01);
+  assert.equal(customTypographyStyle.letterSpacing, '1.5px');
+  assert.equal(customTypographyStyle.wordSpacing, '2.5px');
+  assert.equal(customTypographyStyle.fontWeight, '600');
+  assert.equal(customTypographyStyle.textIndent, '24px');
+  assert.equal(customTypographyStyle.textAlign, 'left');
+  assert.ok(Math.abs(parseFloat(customTypographyStyle.paragraphMargin) - 16.8) < 0.2, 'Paragraph spacing is divided equally between its block margins');
+  assert.equal(customTypographyStyle.fontFamily, 'serif');
+  assert.equal(customTypographyStyle.headingSize, '48px', 'Scale 1 overrides a fixed author h1 size with the base heading size');
+  assert.ok(Math.abs(parseFloat(customTypographyStyle.headingLineHeight) - 81.6) < 0.01);
+  assert.ok(Math.abs(parseFloat(customTypographyStyle.imageMaxHeight) - customTypographyStyle.documentHeight) < 1,
+    'Image height uses the full text viewport after the outer grid reserves asymmetric margins');
+  assert.ok(Math.abs(customTypographyStyle.imageHeight - customTypographyStyle.documentHeight) < 1);
+  const customTypographyAttributes = await evaluate(`(()=>{
+    const renderer=document.getElementById('reader').firstChild.renderer;
+    return ['margin','top-margin','bottom-margin','gap','max-inline-size','max-column-count']
+      .map(name=>[name,renderer.getAttribute(name)]);
+  })()`);
+  assert.deepEqual(customTypographyAttributes, [['margin','48px'],['top-margin','32px'],['bottom-margin','48px'],
+    ['gap','11%'],['max-inline-size','600px'],['max-column-count','2']]);
+  const customTypographyAnchor = await typographyAnchorProbe(typographyLocationBefore);
+  diagnostics.typography = { typographyTarget, typographyLocationBefore, customTypographyStyle,
+    customTypographyAttributes, customTypographyAnchor };
+  assert.equal(customTypographyAnchor.anchorVisible, true, 'Custom style reflow keeps the previous reading anchor on the visible page');
+  assert.equal(customTypographyAnchor.historyChanges, 0, 'Custom style reflow adds no navigation history entry');
+  assert.equal(await groupCount(), 3, 'Custom typography retains actual annotation overlays');
+
+  const verticalLocationBefore = await currentLocation();
+  const bookStylesTypography = { ...customTypography, useBookStyles: true, fontSize: 32,
+    headingScale: 1.5, writingMode: 'vertical-rl', fontFamily: 'system' };
+  await command({ type: 'settings', settings: {
+    fontSize: 32, lineHeight: 2.2, theme: 'paper', flow: 'paginated', typography: bookStylesTypography,
+  } });
+  await new Promise(resolve => setTimeout(resolve, 350));
+  context = await getFrameContext();
+  const verticalTypographyStyle = await evaluate(`(()=>{
+    const heading=getComputedStyle(document.querySelector('h1'));
+    const body=getComputedStyle(document.body);
+    return {fontSize:body.fontSize,lineHeight:body.lineHeight,fontFamily:body.fontFamily,
+      headingSize:heading.fontSize,headingLineHeight:heading.lineHeight,writingMode:body.writingMode};
+  })()`, context);
+  assert.equal(verticalTypographyStyle.writingMode, 'vertical-rl');
+  assert.equal(verticalTypographyStyle.fontFamily, 'system-ui');
+  assert.equal(verticalTypographyStyle.headingSize, '31px', 'Book-style mode restores the fixed publication heading size');
+  assert.ok(Math.abs(parseFloat(verticalTypographyStyle.headingLineHeight) - 34.1) < 0.02);
+  assert.notEqual(verticalTypographyStyle.fontSize, '32px', 'Book-style mode leaves the publication font size in control');
+  const verticalAttributes = await evaluate(`(()=>{
+    const renderer=document.getElementById('reader').firstChild.renderer;
+    const doc=renderer.getContents()[0].doc;
+    return {direction:renderer.getAttribute('dir'),scrollProp:renderer.scrollProp,sideProp:renderer.sideProp,
+      top:renderer.getAttribute('top-margin'),bottom:renderer.getAttribute('bottom-margin'),
+      imageMaxWidth:getComputedStyle(doc.getElementById('large-picture')).maxWidth,
+      documentWidth:doc.documentElement.clientWidth};
+  })()`);
+  assert.equal(verticalAttributes.direction, 'ltr', 'LTR text retains top-to-bottom inline progression in vertical pagination');
+  assert.equal(verticalAttributes.scrollProp, 'scrollTop', 'Changing writing mode updates the actual pagination axis');
+  assert.equal(verticalAttributes.sideProp, 'height');
+  assert.ok(Math.abs(parseFloat(verticalAttributes.imageMaxWidth) - verticalAttributes.documentWidth) < 1,
+    'Vertical images use the full block-axis viewport without deducting margins twice');
+  assert.equal(verticalAttributes.top, '32px'); assert.equal(verticalAttributes.bottom, '48px');
+  const verticalTypographyAnchor = await typographyAnchorProbe(verticalLocationBefore);
+  Object.assign(diagnostics.typography, { verticalLocationBefore, verticalTypographyStyle,
+    verticalAttributes, verticalTypographyAnchor });
+  assert.equal(verticalTypographyAnchor.anchorVisible, true, 'Direction change keeps the previous reading anchor on the visible page');
+  assert.equal(verticalTypographyAnchor.historyChanges, 0, 'Direction change adds no navigation history entry');
+  assert.equal(await groupCount(), 3, 'Direction change retains annotation overlays');
+  Object.assign(diagnostics.typography, { annotationCountAfterCustom: 3, annotationCountAfterVertical: 3 });
+  checks.push('Real EPUB computed typography, scale-1 heading override, book-style preservation, vertical direction, margins, annotations and visible CFI anchor restoration without history entries');
+
+  const imageLayoutProbe = async () => evaluate(`(()=>{
+    const renderer=document.getElementById('reader').firstChild.renderer;
+    const doc=renderer.getContents()[0].doc;
+    const image=doc.getElementById('large-picture');
+    const style=getComputedStyle(image);
+    const rect=image.getBoundingClientRect();
+    const frame=doc.defaultView.frameElement;
+    const viewport=frame.parentElement.parentElement.getBoundingClientRect();
+    const outer=renderer.getBoundingClientRect();
+    return {maxWidth:style.maxWidth,maxHeight:style.maxHeight,imageWidth:rect.width,imageHeight:rect.height,
+      viewportWidth:viewport.width,viewportHeight:viewport.height,
+      top:viewport.top-outer.top,bottom:outer.bottom-viewport.bottom,
+      columnWidth:parseFloat(getComputedStyle(doc.documentElement).columnWidth),
+      columnGap:parseFloat(getComputedStyle(doc.documentElement).columnGap),
+      scrolled:renderer.scrolled,scrollProp:renderer.scrollProp,viewSize:renderer.viewSize,size:renderer.size};
+  })()`);
+  diagnostics.typography.imageLayouts = [];
+  for (const [label,width,height,columns,maxColumnCount] of [
+    ['landscape',1280,800,2,0],['portrait',430,900,1,0],['portrait-manual-two',430,900,2,2],
+  ]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width,height,deviceScaleFactor:1,mobile:false });
+    await command({ type:'settings', settings:{ fontSize:24,lineHeight:1.7,theme:'paper',flow:'paginated',
+      typography:{...customTypography,topMargin:24,bottomMargin:72,writingMode:'horizontal-tb',maxColumnCount} } });
+    await new Promise(resolve => setTimeout(resolve,250));
+    const layout=await imageLayoutProbe();
+    diagnostics.typography.imageLayouts.push({label,...layout});
+    assert.ok(Math.abs(layout.top-24)<1 && Math.abs(layout.bottom-72)<1, 'Asymmetric margins occupy their own outer grid tracks: '+label);
+    assert.ok(Math.abs(parseFloat(layout.maxHeight)-layout.viewportHeight)<1, 'Image maximum uses the already inset viewport: '+label);
+    assert.ok(layout.imageHeight<=layout.viewportHeight+1 && layout.imageHeight>0);
+    assert.ok(Math.abs(columns*(layout.columnWidth+layout.columnGap)-layout.viewportWidth)<3, 'Actual column geometry matches responsive count: '+label);
+    const screenshot=await cdp('Page.captureScreenshot',{format:'png'});
+    await writeFile(path.join(output,'typography-'+label+'.png'),Buffer.from(screenshot.data,'base64'));
+  }
+  for (const vertical of [false,true]) {
+    await command({ type:'settings', settings:{ fontSize:24,lineHeight:1.7,theme:'paper',flow:'scrolled',
+      typography:{...customTypography,topMargin:24,bottomMargin:72,writingMode:vertical?'vertical-rl':'horizontal-tb'} } });
+    await new Promise(resolve => setTimeout(resolve,200));
+    await evaluate(`(()=>{const doc=document.getElementById('reader').firstChild.renderer.getContents()[0].doc;const img=doc.getElementById('large-picture');img.setAttribute('width',${vertical?2400:1200});img.setAttribute('height',${vertical?800:2400})})()`);
+    await new Promise(resolve => setTimeout(resolve,200));
+    const layout=await imageLayoutProbe();
+    diagnostics.typography.imageLayouts.push({label:vertical?'vertical-scrolled':'horizontal-scrolled',...layout});
+    assert.equal(layout.scrolled,true);
+    assert.equal(vertical?layout.maxWidth:layout.maxHeight,vertical?'100%':'none','Scrolled flow restores CSS limits instead of retaining the previous pixel page maximum');
+    assert.ok((vertical?layout.imageWidth:layout.imageHeight)>layout.size,'A large image can extend along the scroll axis');
+    assert.ok(layout.viewSize>layout.size,'The large image contributes real scrollable content');
+    assert.equal(await groupCount(),3,'Flow and direction changes retain annotations');
+  }
+  await evaluate(`(()=>{const img=document.getElementById('reader').firstChild.renderer.getContents()[0].doc.getElementById('large-picture');img.setAttribute('width',1200);img.setAttribute('height',800)})()`);
+  await cdp('Emulation.clearDeviceMetricsOverride');
+  checks.push('Automatic landscape/portrait use two/one columns; manual two remains two in portrait, with actual 24/72px margins; images fill the inset page and regain their scroll-axis size in horizontal/vertical scrolling');
+
   await command({ type: 'settings', settings: { fontSize: 28, lineHeight: 2.2, theme: 'dark', flow: 'scrolled' } });
   await new Promise(resolve => setTimeout(resolve, 250));
   const styles = await evaluate(`({font:getComputedStyle(document.body).fontSize,line:getComputedStyle(document.body).lineHeight,bg:getComputedStyle(document.body).backgroundColor})`, context);
@@ -641,7 +930,334 @@ try {
   assert.ok(normalResources.some(r => r.name === 'vendor/foliate/paginator.js' && r.mime === 'text/javascript'));
   checks.push('Static module graph and dynamic paginator load exact packaged bytes with correct MIME at fixed HTTPS origin');
   checks.push('No external HTTP requests while reading, including hostile remote image/CSS');
-  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, images: diagnostics.images, imagePreview: diagnostics.imagePreview, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
+  }
+
+  // Host-local licensed system bytes are read, not distributed as a fixture or
+  // included in the application. This is genuine Chromium FontFace decoding;
+  // it does not claim native picker/import coverage or ArkWeb compatibility.
+  const fontFixturePath = path.resolve(process.env.READER_TEST_TTF || path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'arial.ttf'));
+  const customFontBytes = await readFile(fontFixturePath);
+  const fontFixtureExtension = path.extname(fontFixturePath).slice(1).toLowerCase();
+  assert.ok(['ttf', 'otf'].includes(fontFixtureExtension), 'READER_TEST_TTF must identify a local .ttf or .otf');
+  assert.ok(customFontBytes.length > 0 && customFontBytes.length <= 8 * 1024 * 1024);
+  assert.ok(customFontBytes.readUInt32BE(0) === 0x00010000 || customFontBytes.toString('ascii', 0, 4) === 'OTTO', 'Host fixture is an actual SFNT font, not the WOFF2 EPUB fixture');
+  diagnostics.customFonts = {
+    source: fontFixturePath, bytes: customFontBytes.length,
+    sha256: createHash('sha256').update(customFontBytes).digest('hex'), extension: fontFixtureExtension,
+    distribution: 'Host system font read-only; bytes are not copied into deliverables or HAP',
+    boundary: 'Real Edge FontFace success/failure; accelerated watchdog and deferred-load injection only for timeout/cancellation. Not ArkWeb or native font import.',
+    cases: [],
+  };
+  await command({ type: 'close' });
+  await evaluate(`(() => {
+    window.__fontTrace={blobs:[],revoked:[],faces:[],added:[],deleted:[],gates:[],timers:[],mode:'native',accelerate:''};
+    const trace=__fontTrace;
+    const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
+    const NativeFontFace=window.FontFace,add=document.fonts.add.bind(document.fonts),remove=document.fonts.delete.bind(document.fonts);
+    const timeout=window.setTimeout.bind(window);
+    window.setTimeout=(fn,ms,...args)=>{
+      const fast=(trace.accelerate==='decode'&&ms===20000)||(trace.accelerate==='transfer'&&ms===60000);
+      if(fast)trace.timers.push({requested:ms,actual:10});
+      return timeout(fn,fast?10:ms,...args);
+    };
+    URL.createObjectURL=blob=>{
+      const url=create(blob);
+      if(blob.type.startsWith('font/'))trace.blobs.push({url,type:blob.type,size:blob.size,blob});
+      return url;
+    };
+    URL.revokeObjectURL=url=>{if(trace.blobs.some(b=>b.url===url))trace.revoked.push(url);return revoke(url)};
+    window.FontFace=function(family,source,descriptors){
+      const face=new NativeFontFace(family,source,descriptors),load=face.load.bind(face);
+      trace.faces.push({face,family,source});
+      face.load=()=>{
+        if(trace.mode==='deferred')return new Promise((resolve,reject)=>trace.gates.push({face,resolve:()=>load().then(resolve,reject),reject}));
+        if(trace.mode==='unresolved')return new Promise(()=>{});
+        return load();
+      };
+      return face;
+    };
+    document.fonts.add=face=>{trace.added.push(face);return add(face)};
+    document.fonts.delete=face=>{trace.deleted.push(face);return remove(face)};
+  })()`);
+  const fontBaseSettings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
+  const fontManifest = {
+    type: 'begin', format: 'txt', bookId: 'font-control', title: 'Font protocol fixture',
+    chapters: [{ id: 'font-chapter', index: 0, title: '字体测试', href: 'txt:0', charCount: 100, size: 100 }],
+    settings: fontBaseSettings,
+  };
+  await evaluate(`__chapters=['Actual system TTF decoding and cancellation. 字体分块测试。'];__events=[]`);
+  const fontEventCount = type => evaluate(`__events.filter(e=>e.type===${JSON.stringify(type)}).length`);
+  const fontState = () => evaluate(`({
+    blobs:__fontTrace.blobs.map(({url,type,size})=>({url,type,size})),revoked:__fontTrace.revoked.slice(),
+    faces:__fontTrace.faces.length,added:__fontTrace.added.length,deleted:__fontTrace.deleted.length,
+    gates:__fontTrace.gates.length,timers:__fontTrace.timers.slice(),
+    registered:Array.from(document.fonts).filter(face=>face.family==='PaperBoatImportedFont').length
+  })`);
+  const fontStyle = () => evaluate(`(()=>{
+    const doc=document.getElementById('reader').firstChild.renderer.getContents()[0].doc;
+    const p=doc.querySelector('p'),body=getComputedStyle(doc.body),style=getComputedStyle(p);
+    return {fontSize:body.fontSize,lineHeight:body.lineHeight,fontFamily:style.fontFamily,marginTop:style.marginTop,
+      css:Array.from(doc.querySelectorAll('style')).map(s=>s.textContent).join('\\n')};
+  })()`);
+  const fontDrain = async () => {
+    const requestId='font-barrier-'+randomUUID();
+    await command({type:'snapshot',requestId});
+    await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId===${JSON.stringify(requestId)})`);
+  };
+  const fontOpen = async (bookId='font-control', settings=fontBaseSettings) => {
+    await command({...fontManifest,bookId,settings});
+    await wait(`__events.some(e=>e.type==='opened'&&e.bookId===${JSON.stringify(bookId)}&&e.sessionId===${JSON.stringify(activeSession)})`);
+  };
+  const fontSelect = async (fontAssetId=randomUUID()) => {
+    const before=await fontEventCount('fontRequest');
+    await command({type:'settings',settings:{...fontBaseSettings,typography:{fontFamily:'serif',customFontId:fontAssetId}}});
+    const request=await wait(`__events.filter(e=>e.type==='fontRequest').length>${before}&&__events.filter(e=>e.type==='fontRequest').at(-1)`);
+    assert.equal(request.fontAssetId,fontAssetId.toLowerCase());
+    assert.equal(request.sessionId,activeSession);
+    return request;
+  };
+  const fontReply = (request, overrides={}) => command({
+    type:'fontChunk', bookId:request.bookId, sessionId:request.sessionId,
+    requestId:request.requestId,fontAssetId:request.fontAssetId,offset:0,total:4,
+    fontExtension:fontFixtureExtension,data:'AAECAw==',final:true,...overrides,
+  });
+  const fontSend = async (request, bytes=customFontBytes) => {
+    for(let offset=0;offset<bytes.length;offset+=256*1024){
+      const chunk=bytes.subarray(offset,offset+256*1024);
+      assert.equal(await fontReply(request,{offset,total:bytes.length,data:chunk.toString('base64'),final:offset+chunk.length===bytes.length}),'accepted');
+    }
+  };
+  await fontOpen();
+  const legacyFontStyle = await fontStyle();
+  const importedFontId=randomUUID();
+  const genuineRequest=await fontSelect(importedFontId.toUpperCase());
+  const beforeGenuine=await fontState();
+  await fontSend(genuineRequest);
+  await fontDrain();
+  const genuineState=await fontState();
+  const genuineStyle=await fontStyle();
+  assert.equal(genuineState.faces,beforeGenuine.faces+1);
+  assert.equal(genuineState.added,beforeGenuine.added+1);
+  assert.equal(genuineState.registered,1);
+  assert.equal(genuineState.blobs.at(-1).type,'font/'+fontFixtureExtension);
+  assert.equal(genuineState.blobs.at(-1).size,customFontBytes.length);
+  assert.match(genuineStyle.fontFamily,/PaperBoatImportedFont/);
+  assert.match(genuineStyle.css,/@font-face[\s\S]*blob:/);
+  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.getContents()[0].doc.fonts.load('20px PaperBoatImportedFont').then(f=>f.length>0&&f.every(x=>x.status==='loaded'))`),true);
+  const receivedDigest=await evaluate(`(async()=>{
+    const bytes=await __fontTrace.blobs.at(-1).blob.arrayBuffer();
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  })()`);
+  assert.equal(receivedDigest,diagnostics.customFonts.sha256,'Browser reassembled Blob equals actual host TTF bytes');
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='fontApplied').at(-1).fontAssetId`),importedFontId);
+  diagnostics.customFonts.cases.push({name:'genuine-system-font',request:genuineRequest,receivedDigest,blob:genuineState.blobs.at(-1),style:genuineStyle.fontFamily});
+  checks.push('Real local SFNT TTF/OTF bytes survive 256KiB bridge chunks unchanged and decode/apply in outer FontFaceSet and publication CSS');
+
+  const repeatedRequests=await fontEventCount('fontRequest');
+  await command({type:'settings',settings:{...fontBaseSettings,fontSize:22,typography:{customFontId:importedFontId}}});
+  await fontDrain();
+  assert.equal(await fontEventCount('fontRequest'),repeatedRequests);
+  assert.equal((await fontState()).faces,genuineState.faces);
+  assert.equal(await fontReply(genuineRequest),'stale','Completed font request cannot be replayed');
+  checks.push('Repeated selection reuses the loaded custom font without another request/blob/FontFace; completed replies are stale');
+
+  await command({type:'settings',settings:fontBaseSettings});
+  await fontDrain();
+  const restoredLegacy=await fontStyle();
+  const releasedState=await fontState();
+  for(const key of ['fontSize','lineHeight','fontFamily','marginTop'])assert.equal(restoredLegacy[key],legacyFontStyle[key],'Four-field legacy CSS restored: '+key);
+  assert.ok(!restoredLegacy.css.includes('PaperBoatImportedFont'));
+  assert.ok(releasedState.revoked.includes(genuineState.blobs.at(-1).url));
+  assert.equal(releasedState.registered,0);
+  checks.push('Four-field legacy settings clear custom font/CSS, restore original spacing/family and revoke its Blob/FontFace');
+
+  const invalidIdRequests=await fontEventCount('fontRequest');
+  for(const customFontId of ['../../private/font.ttf','url(https://blocked.invalid/font)','not-a-uuid','',null,5]){
+    await command({type:'settings',settings:{...fontBaseSettings,typography:{fontFamily:'serif',customFontId}}});
+    await fontDrain();
+    assert.equal(await fontEventCount('fontRequest'),invalidIdRequests);
+    assert.equal((await fontStyle()).fontFamily,'serif');
+  }
+  checks.push('Malformed or path/CSS-shaped custom font IDs never request data or enter generated CSS');
+
+  const badFontCases=[
+    ['out-of-order-offset',[{offset:1}]],
+    ['negative-offset',[{offset:-1}]],
+    ['fractional-total',[{total:4.5}]],
+    ['empty-total',[{total:0}]],
+    ['over-8MiB-total',[{total:8*1024*1024+1}]],
+    ['oversized-base64',[{data:'A'.repeat(400001)}]],
+    ['over-256KiB-decoded',[{data:Buffer.alloc(256*1024+1).toString('base64'),total:256*1024+1}]],
+    ['invalid-extension',[{fontExtension:'woff2'}]],
+    ['invalid-base64',[{data:'!invalid base64!'}]],
+    ['empty-data',[{data:''}]],
+    ['premature-final',[{total:8,final:true}]],
+    ['missing-final',[{final:false}]],
+    ['overflow-total',[{total:3}]],
+    ['changed-total',[{total:8,final:false},{offset:4,total:9,final:false}]],
+    ['changed-extension',[{total:8,final:false},{offset:4,total:8,fontExtension:fontFixtureExtension==='ttf'?'otf':'ttf'}]],
+    ['duplicate-offset',[{total:8,final:false},{offset:0,total:8,final:false}]],
+    ['native-error',[{error:'Native font unavailable '+ 'x'.repeat(400)}]],
+  ];
+  for(const [label,chunks] of badFontCases){
+    const request=await fontSelect();
+    const before=await fontState();
+    const firstError=await fontEventCount('fontError');
+    for(const chunk of chunks)assert.equal(await fontReply(request,chunk),'accepted',label);
+    const error=await wait(`__events.filter(e=>e.type==='fontError').length>${firstError}&&__events.filter(e=>e.type==='fontError').at(-1)`);
+    await fontDrain();
+    assert.equal(error.fontAssetId,request.fontAssetId,label);
+    assert.equal(error.sessionId,request.sessionId,label);
+    assert.ok(error.message.length>0&&error.message.length<=300,label);
+    assert.equal((await fontState()).faces,before.faces,'Rejected protocol never constructs FontFace: '+label);
+    assert.equal((await fontStyle()).fontFamily,'system-ui','Malformed font response explicitly falls back to system-ui: '+label);
+    assert.equal(await fontReply(request),'stale','Failed request cannot be resurrected: '+label);
+    diagnostics.customFonts.cases.push({name:label,error});
+    checks.push('Font bridge rejects '+label+' with scoped error, fallback and discarded request');
+  }
+
+  const wrongOwner=await fontSelect();
+  assert.equal(await fontReply(wrongOwner,{sessionId:'previous-session'}),'stale');
+  assert.equal(await fontReply(wrongOwner,{bookId:'wrong-book'}),'stale');
+  assert.equal(await fontReply(wrongOwner,{requestId:'unknown-request'}),'stale');
+  assert.equal(await fontReply(wrongOwner,{fontAssetId:randomUUID()}),'stale');
+  await fontSend(wrongOwner);
+  await fontDrain();
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='fontApplied').at(-1).fontAssetId`),wrongOwner.fontAssetId);
+  checks.push('Wrong session/book/request/font replies are stale without poisoning the pending valid font transfer');
+
+  const decodeFailure=await fontSelect();
+  const decodeBefore=await fontState();
+  const decodeErrorCount=await fontEventCount('fontError');
+  await fontSend(decodeFailure,Buffer.from('This is not a TrueType font'));
+  await wait(`__events.filter(e=>e.type==='fontError').length>${decodeErrorCount}`);
+  await fontDrain();
+  const decodeState=await fontState();
+  assert.equal(decodeState.added,decodeBefore.added);
+  assert.ok(decodeState.revoked.includes(decodeState.blobs.at(-1).url));
+  assert.equal((await fontStyle()).fontFamily,'system-ui');
+  checks.push('Native Chromium FontFace decode failure revokes the candidate Blob, emits fontError and explicitly falls back to system-ui');
+
+  await evaluate(`__fontTrace.mode='unresolved';__fontTrace.accelerate='decode'`);
+  const timeoutRequest=await fontSelect();
+  const timeoutErrors=await fontEventCount('fontError');
+  await fontSend(timeoutRequest);
+  await wait(`__events.filter(e=>e.type==='fontError').length>${timeoutErrors}`);
+  await fontDrain();
+  const timeoutState=await fontState();
+  assert.ok(timeoutState.timers.some(t=>t.requested===20000));
+  assert.ok(timeoutState.revoked.includes(timeoutState.blobs.at(-1).url));
+  assert.match(await evaluate(`__events.filter(e=>e.type==='fontError').at(-1).message`),/解码超时/);
+  assert.equal((await fontStyle()).fontFamily,'system-ui');
+  await evaluate(`__fontTrace.mode='native';__fontTrace.accelerate='transfer'`);
+  const transferTimeout=await fontSelect();
+  await wait(`__events.some(e=>e.type==='fontError'&&e.fontAssetId===${JSON.stringify(transferTimeout.fontAssetId)})`);
+  await fontDrain();
+  assert.ok((await fontState()).timers.some(t=>t.requested===60000));
+  assert.equal((await fontStyle()).fontFamily,'system-ui');
+  assert.equal(await fontReply(transferTimeout),'stale');
+  await evaluate(`__fontTrace.accelerate=''`);
+  checks.push('Accelerated watchdog injection verifies requested 20s decode/60s transfer deadlines, fallback, Blob cleanup and expired reply rejection');
+
+  // Changing settings must abort IO without waiting behind its own queued load.
+  const changedSelection=await fontSelect();
+  const cancelledErrors=await fontEventCount('fontError');
+  await command({type:'settings',settings:fontBaseSettings});
+  await fontDrain();
+  assert.equal(await fontReply(changedSelection),'stale');
+  assert.equal(await fontEventCount('fontError'),cancelledErrors);
+  assert.ok(!(await fontStyle()).css.includes('PaperBoatImportedFont'));
+  checks.push('Switching to a generic/legacy font immediately cancels pending transfer without blocking the settings queue or emitting a false error');
+
+  // Send both selections from one task before promise-queued settings can run.
+  // A superseded closure must not start font IO after the newer command already
+  // performed cancellation; otherwise A would hold the queue for its watchdog.
+  const queuedFontA=randomUUID(),queuedFontB=randomUUID();
+  const rapidRequests=await fontEventCount('fontRequest');
+  const rapidErrors=await fontEventCount('fontError');
+  const rapidSession=activeSession;
+  const rapidCommands=[queuedFontA,queuedFontB].map(customFontId=>({
+    type:'settings',sessionId:rapidSession,
+    settings:{...fontBaseSettings,typography:{fontFamily:'book',customFontId}},
+  }));
+  assert.deepEqual(await evaluate(`(()=>${JSON.stringify(rapidCommands)}.map(message=>Reader.command(message)))()`),['accepted','accepted']);
+  const rapidRequest=await wait(`__events.filter(e=>e.type==='fontRequest').length>${rapidRequests}&&__events.filter(e=>e.type==='fontRequest').at(-1)`);
+  assert.equal(rapidRequest.fontAssetId,queuedFontB,'Only the latest same-task font selection may begin IO');
+  assert.equal(rapidRequest.sessionId,rapidSession);
+  await fontSend(rapidRequest);
+  await fontDrain();
+  assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='fontRequest').slice(${rapidRequests}).map(e=>e.fontAssetId)`),[queuedFontB]);
+  assert.equal(await fontEventCount('fontError'),rapidErrors);
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='fontApplied').at(-1).fontAssetId`),queuedFontB);
+  assert.match((await fontStyle()).fontFamily,/PaperBoatImportedFont/);
+  diagnostics.customFonts.cases.push({name:'same-task-selections',superseded:queuedFontA,selected:queuedFontB,request:rapidRequest});
+  await command({type:'settings',settings:fontBaseSettings});
+  await fontDrain();
+  checks.push('Same-task settings A/B skip the superseded queued closure: only B requests font data, applies and completes without watchdog blockage');
+
+  for(const action of ['close','begin']){
+    const request=await fontSelect();
+    await fontReply(request,{total:8,final:false});
+    const errors=await fontEventCount('fontError'),applied=await fontEventCount('fontApplied');
+    if(action==='close')await command({type:'close'});
+    await fontOpen('font-after-transfer-'+action);
+    await fontDrain();
+    assert.equal(await fontReply(request,{offset:4,total:8}),'stale');
+    assert.equal(await fontReply(request,{sessionId:activeSession,bookId:'font-after-transfer-'+action,offset:4,total:8}),'stale');
+    assert.equal(await fontEventCount('fontError'),errors);
+    assert.equal(await fontEventCount('fontApplied'),applied);
+    assert.ok(!(await fontStyle()).css.includes('PaperBoatImportedFont'));
+    diagnostics.customFonts.cases.push({name:'partial-transfer-'+action,oldSession:request.sessionId,newSession:activeSession});
+    checks.push('Partial font transfer '+action+' clears its pending request; late replies cannot alter or report errors against the replacement session');
+  }
+
+  for(const action of ['close','begin']){
+    await evaluate(`__fontTrace.mode='deferred'`);
+    const request=await fontSelect();
+    const before=await fontState();
+    await fontSend(request);
+    await wait(`__fontTrace.gates.length>${before.gates}`);
+    const pending=await fontState();
+    const errors=await fontEventCount('fontError'),applied=await fontEventCount('fontApplied');
+    if(action==='close')await command({type:'close'});
+    await fontOpen('font-after-decode-'+action);
+    await fontDrain();
+    const cancelled=await fontState();
+    assert.ok(cancelled.revoked.includes(pending.blobs.at(-1).url));
+    assert.equal(cancelled.added,before.added);
+    await evaluate(`__fontTrace.mode='native';__fontTrace.gates[${before.gates}].reject(new Error('Late rejected font decoder'))`);
+    await fontDrain();
+    assert.equal(await fontEventCount('fontError'),errors);
+    assert.equal(await fontEventCount('fontApplied'),applied);
+    assert.equal((await fontState()).registered,0);
+    assert.ok(!(await fontStyle()).css.includes('PaperBoatImportedFont'));
+    diagnostics.customFonts.cases.push({name:'pending-decode-'+action,url:pending.blobs.at(-1).url,revoked:true});
+    checks.push('Deferred FontFace '+action+' cancels immediately, releases the Blob and ignores a later decoder rejection without cross-session errors');
+  }
+
+  // Also interrupt the initial applySettings before a publication iframe exists.
+  const initialFontId=randomUUID(),initialRequests=await fontEventCount('fontRequest');
+  await command({...fontManifest,bookId:'font-initial-pending',settings:{...fontBaseSettings,typography:{customFontId:initialFontId}}});
+  const initialSession=activeSession;
+  const initialRequest=await wait(`__events.filter(e=>e.type==='fontRequest').length>${initialRequests}&&__events.filter(e=>e.type==='fontRequest').at(-1)`);
+  const initialErrors=await fontEventCount('fontError');
+  await fontOpen('font-after-initial');
+  await fontDrain();
+  assert.equal(await fontReply(initialRequest),'stale');
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='opened'&&e.sessionId===${JSON.stringify(initialSession)}).length`),0);
+  assert.equal(await fontEventCount('fontError'),initialErrors);
+  checks.push('Replacing a book during its initial font request abandons the old render before init/opened and cannot tag a font error onto the new book');
+
+  await command({type:'close'});
+  const finalFontState=await fontState();
+  assert.equal(finalFontState.registered,0);
+  assert.ok(finalFontState.blobs.every(blob=>finalFontState.revoked.includes(blob.url)),'Every custom font Blob is eventually revoked');
+  diagnostics.customFonts.final=finalFontState;
+  assert.equal(externalRequests.length,0);
+  assert.equal(consoleErrors.length-normalConsoleErrorStart,0,'Font fault injection must not cause uncaught browser exceptions');
+  assert.equal(interceptionErrors.length,0);
+  checks.push('Custom font regressions finish with zero registered font faces, zero live custom font URLs, no uncaught exceptions and no external requests');
+  const summary = { testedAt: new Date().toISOString(), testOnly, passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, images: diagnostics.images, imagePreview: diagnostics.imagePreview, customFonts: diagnostics.customFonts, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
   await capturePage();
   await writeFile(path.join(output, 'diagnostics.json'), JSON.stringify(diagnostics, null, 2) + '\n');
   await writeFile(path.join(output, 'results.json'), JSON.stringify(summary, null, 2) + '\n');

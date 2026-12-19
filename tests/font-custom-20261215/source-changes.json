@@ -1,0 +1,20 @@
+{
+  "added": [
+    "entry/src/main/ets/data/OpenTypeFont.ets",
+    "entry/src/main/ets/data/ReaderFontLibrary.ets",
+    "entry/src/main/ets/model/ReaderFontModels.ets",
+    "tests/reader-fonts.test.cjs",
+    "tools/run-regression.mjs"
+  ],
+  "modified": [
+    "entry/src/main/ets/data/ReaderValidation.ets",
+    "entry/src/main/ets/model/ReaderModels.ets",
+    "entry/src/main/ets/pages/Index.ets",
+    "entry/src/main/resources/rawfile/reader/reader.js",
+    "tests/engine-browser.mjs",
+    "tests/engine-commands.mjs",
+    "tests/native-page.test.cjs",
+    "tests/text-import.test.cjs"
+  ],
+  "deleted": []
+}

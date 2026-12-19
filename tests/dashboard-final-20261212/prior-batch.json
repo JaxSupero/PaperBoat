@@ -1,0 +1,43 @@
+{
+  "verifiedAt": "2026-12-12T08:37:36.842Z",
+  "host": [
+    {
+      "name": "host",
+      "tests": 283,
+      "passed": 283,
+      "exitCode": 0
+    },
+    {
+      "name": "statistics",
+      "tests": 32,
+      "passed": 32,
+      "exitCode": 0
+    },
+    {
+      "name": "commands",
+      "exitCode": 0
+    },
+    {
+      "name": "zip",
+      "exitCode": 0
+    }
+  ],
+  "sourcesMatchFinalRegression": true,
+  "buildInputs": 68,
+  "hapBytes": 1728587,
+  "hapSha256": "eff4ef761b0541a0ece2bfb041341763429fdfc20a1618624679c9b0dd2ffe6c",
+  "artifact": "F:\\DSH\\鸿蒙阅读工作区\\anx-harmony-reader\\deliverables\\PaperBoat-statistics-20261212-unsigned.hap",
+  "compiledArktsBytes": 951684,
+  "readerAssets": 21,
+  "previousEdge": {
+    "checks": 42,
+    "unchangedReaderFiles": 21,
+    "evidence": "tests/bookmark-import-final-20261212/final-browser/results.json",
+    "reusedFor": "unchanged reader resources only; no new ArkUI/device acceptance"
+  },
+  "databaseVersion": 7,
+  "harmonyDeviceConnected": false,
+  "signed": false,
+  "originalClientRoundtrip": false,
+  "sourceDiffSha256": "7c8a30b70737c0bbcc02a6ca5f5209dc8f09abebf8a1c6de92aeefbe1b3cbe48"
+}

@@ -1,0 +1,169 @@
+{
+  "verifiedAt": "2026-12-15T12:20:37.215Z",
+  "batch": "custom-fonts-20261215",
+  "databaseVersion": 9,
+  "migrationNeeded": false,
+  "upstreamCommit": "ba108a33dc54b276f1e1689ca7a92260d6d4b394",
+  "upstreamFilesVerifiedThisBatch": 8,
+  "upstreamReceipt": "tests/reading-style-20261215/upstream/source-receipt.json",
+  "upstreamReceiptSha256": "8dec0217ff97db142543025e8cf979ac98961211feb46ac8dd1dcd6ee03475da",
+  "upstreamSnapshotGitBlobsVerified": true,
+  "buildReceiptSha256": "6ea7c3d1b1c2336be92bc09e8626c3dce63c4b0ce7002abc3b82ba1f70b0c8b7",
+  "hapVerificationReceiptSha256": "c7ab6ba8da805d726774b11456b6e3eaa4cade070066f369242f23d15ffb6bc0",
+  "sourceManifestSha256": "d79e8da9c79021d721ef58bac7aff271e78d73febd3f2cef6c76700db0fc7ed1",
+  "baselineArtifact": "deliverables/PaperBoat-reading-style-20261215-unsigned.hap",
+  "baselineHapBytes": 2295960,
+  "baselineHapSha256": "7b755358f01cd5118d62e1d01395a6a0ef5c96caba23848d10bf42a019dc9245",
+  "baselineManifestSha256": "392f11126e7fda1620096ced75e09f81ca7cd7a2e94a99a8897f12de5da72074",
+  "baselineManifestCopy": "tests/font-custom-20261215/baseline-source-hashes.json",
+  "frozenSourceTestFiles": 84,
+  "changedRuntimeTestFiles": [
+    "entry/src/main/ets/data/OpenTypeFont.ets",
+    "entry/src/main/ets/data/ReaderFontLibrary.ets",
+    "entry/src/main/ets/data/ReaderValidation.ets",
+    "entry/src/main/ets/model/ReaderFontModels.ets",
+    "entry/src/main/ets/model/ReaderModels.ets",
+    "entry/src/main/ets/pages/Index.ets",
+    "entry/src/main/resources/rawfile/reader/reader.js",
+    "tests/engine-browser.mjs",
+    "tests/engine-commands.mjs",
+    "tests/native-page.test.cjs",
+    "tests/reader-fonts.test.cjs",
+    "tests/text-import.test.cjs",
+    "tools/run-regression.mjs"
+  ],
+  "sourceChanges": {
+    "added": [
+      "entry/src/main/ets/data/OpenTypeFont.ets",
+      "entry/src/main/ets/data/ReaderFontLibrary.ets",
+      "entry/src/main/ets/model/ReaderFontModels.ets",
+      "tests/reader-fonts.test.cjs",
+      "tools/run-regression.mjs"
+    ],
+    "modified": [
+      "entry/src/main/ets/data/ReaderValidation.ets",
+      "entry/src/main/ets/model/ReaderModels.ets",
+      "entry/src/main/ets/pages/Index.ets",
+      "entry/src/main/resources/rawfile/reader/reader.js",
+      "tests/engine-browser.mjs",
+      "tests/engine-commands.mjs",
+      "tests/native-page.test.cjs",
+      "tests/text-import.test.cjs"
+    ],
+    "deleted": []
+  },
+  "sourcesMatchFinalRegression": true,
+  "regressionReceipt": "tests/font-custom-20261215/confirmed-release/host-runs.json",
+  "regressionReceiptSha256": "a7aa697ac8925d40af23a28a5970cfcaaa1949d0fe617d1f88e780119edc8ba5",
+  "regressionSourceHashCount": 89,
+  "regressionRunnerSha256": "444e6d4a70cd4cc07625694a2793b5f0372c853dda320846a7b3101cf4fbe8f5",
+  "browserRunnerSha256CapturedByRegression": "88969f31a1bbfe3c4d1cfedbcbcbc36706cc9fa8dc892bfd4f531c08c308179c",
+  "host": [
+    {
+      "name": "host",
+      "tests": 421,
+      "passed": 421,
+      "exitCode": 0,
+      "logSha256": "76debcce742867ecc0d4f473e75a2223c60d8cf1ee282cdb2237e287e8e6fae6"
+    },
+    {
+      "name": "statistics",
+      "tests": 75,
+      "passed": 75,
+      "exitCode": 0,
+      "logSha256": "0af63f89029d26512e9a638dd0b0b535c8ea9207b91f6110b25e4deba8e1440a"
+    },
+    {
+      "name": "commands",
+      "exitCode": 0,
+      "logSha256": "9a6acc9c94113e80a5b0a9340ef6cd2b0cf85c20772fb3436929772ea0c9f0e1"
+    },
+    {
+      "name": "zip",
+      "exitCode": 0,
+      "logSha256": "d46597a19faa3d3507944322a51eee5dfd3e36eb657cae7810040e85190a6159"
+    }
+  ],
+  "sourceDiffSha256": "fc5d0e53e2ab702a2910b27c17acb2c8b180ba863c58247c4c78017b1a67b34b",
+  "testDiffSha256": "429a66a325dada54f367e89c5052f096ce3a297760bd444cf002115bb996de63",
+  "browser": {
+    "passed": 76,
+    "version": "Edg/159.0.4402.55",
+    "results": "tests/font-custom-20261215/browser-final-02/results.json",
+    "resultsSha256": "890fcff047b79d0e101caab043044ea3350e0a291c84d386d6512f00010b555a",
+    "diagnostics": "tests/font-custom-20261215/browser-final-02/diagnostics.json",
+    "diagnosticsSha256": "5f5371d373e00f6d41b4e23e1cd795010e96db4e25ab4bcac2432feb46aea3d7",
+    "exitCodeRecordedInBrowserJson": false,
+    "servedPackagedResources": {
+      "bootstrap.js": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587",
+      "index.html": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c",
+      "reader.css": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60",
+      "reader.js": "974e49919b900988cd475636b299424ff11e1523c1f1010b77fb20c5a100cfd2",
+      "search.js": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a",
+      "security.js": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124",
+      "tap-policy.mjs": "108c2dcedd357974c0a3278f92bd68251148d5a6734c2e863418d36b4d6e62f5",
+      "text-book.js": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b",
+      "vendor/fflate.js": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7",
+      "vendor/foliate/epub.js": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc",
+      "vendor/foliate/epubcfi.js": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645",
+      "vendor/foliate/overlayer.js": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb",
+      "vendor/foliate/paginator.js": "09ade176379b6dfff77e04af4f7ffb2e88ed02ac3640c3166869ef5051c01aaf",
+      "vendor/foliate/progress.js": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1",
+      "vendor/foliate/text-walker.js": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92",
+      "vendor/foliate/view.js": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945",
+      "zip-loader.js": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    },
+    "runnerSha256CapturedByRegression": "88969f31a1bbfe3c4d1cfedbcbcbc36706cc9fa8dc892bfd4f531c08c308179c",
+    "externalHttpRequests": 0,
+    "normalConsoleExceptions": 0,
+    "interceptionErrors": 0,
+    "arkwebDeviceTested": false,
+    "genuineArial": {
+      "path": "C:\\WINDOWS\\Fonts\\arial.ttf",
+      "extension": "ttf",
+      "bytes": 1036584,
+      "sha256": "c9b76220a5be42ead4733611e417cd65c5fd8aeaa33eb56576ac378a37d130a1",
+      "hostFileRecheckedDuringArchive": true,
+      "edgeFontFaceDecodedAndApplied": true
+    },
+    "otfDecode": {
+      "status": "not-established",
+      "detail": "This successful run used genuine Arial TTF bytes. The deliberate decode-failure payload is plain text, not a genuine OTF; no genuine OTF decode claim is made."
+    }
+  },
+  "buildInputs": 80,
+  "buildTasks": 34,
+  "buildTasksExecuted": 34,
+  "buildTasksUpToDate": 0,
+  "buildDuration": "25 s 83 ms",
+  "buildLog": "deliverables/build-font-custom-20261215-release.log",
+  "buildLogSha256": "326acac18274aab4c0e5d3367f913104ce229d2e555de2679469f039486a06ea",
+  "buildLogArchive": "tests/font-custom-20261215/build.log",
+  "artifact": "deliverables/PaperBoat-font-custom-20261215-unsigned.hap",
+  "hapBytes": 2495665,
+  "hapSha256": "c09877b9e241ab487a7a93949591a6103b9fee5fbc035996f0b218984c009887",
+  "compiledArktsBytes": 1450908,
+  "compiledFontMarkers": [
+    "ReaderFontLibrary",
+    "OpenTypeFont"
+  ],
+  "readerAssets": 21,
+  "packageEntries": 29,
+  "zipCrcVerified": true,
+  "hapContainsTtfOrOtf": false,
+  "noInternetPermission": true,
+  "signed": false,
+  "hdcTargets": "[Empty]",
+  "hdcTargetsLog": "tests/font-custom-20261215/hdc-targets.log",
+  "hdcTargetsLogSha256": "6e2082635dd440dea71ba907c64b61a480a3db3e70305a79ea39344f47eb9270",
+  "harmonyDeviceAcceptance": false,
+  "originalClientRoundtrip": false,
+  "knownLimitations": [
+    "Custom font catalog generation has no garbage collection for unreferenced catalog generations.",
+    "Files are fsynced; containing directories are not fsynced, so power-loss directory-entry durability is not guaranteed.",
+    "Remote fonts and Custom CSS are not supported.",
+    "The Edge results and diagnostics contain no browser-runner source hash; the runner hash is captured by the final host regression receipt, but the browser JSON cannot prove it executed those exact source bytes.",
+    "Genuine Arial TTF decode is evidenced; genuine OTF decode is not established by this run.",
+    "The browser run is Edge 159 on desktop and does not establish ArkWeb device acceptance."
+  ]
+}

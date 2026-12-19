@@ -36,12 +36,40 @@ const pageOutput = transpile(pageLogic, pagePath);
 const modelPath = path.join(sourceRoot, 'model/ReaderModels.ets');
 const modelModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(modelPath, 'utf8'), modelPath))(modelModule, modelModule.exports);
+const readerValidationPath = path.join(sourceRoot, 'data/ReaderValidation.ets');
+const readerValidationModule = { exports: {} };
+new Function('require', 'module', 'exports', transpile(fs.readFileSync(readerValidationPath, 'utf8'), readerValidationPath))(name => {
+  assert.equal(name, '../model/ReaderModels'); return modelModule.exports;
+}, readerValidationModule, readerValidationModule.exports);
+const navigationPath = path.join(sourceRoot, 'model/HomeNavigationModels.ets');
+const navigationModule = { exports: {} };
+new Function('module', 'exports', transpile(fs.readFileSync(navigationPath, 'utf8'), navigationPath))(navigationModule, navigationModule.exports);
+const statisticsPath = path.join(sourceRoot, 'data/ReadingStatistics.ets');
+const statisticsModule = { exports: {} };
+new Function('require', 'module', 'exports', transpile(fs.readFileSync(statisticsPath, 'utf8'), statisticsPath))(name => {
+  assert.equal(name, '../model/ReaderModels'); return modelModule.exports;
+}, statisticsModule, statisticsModule.exports);
+const dashboardLayoutPath = path.join(sourceRoot, 'data/DashboardLayout.ets');
+const dashboardLayoutModule = { exports: {} };
+new Function('module', 'exports', transpile(fs.readFileSync(dashboardLayoutPath, 'utf8'), dashboardLayoutPath))(dashboardLayoutModule, dashboardLayoutModule.exports);
+const dashboardStatsPath = path.join(sourceRoot, 'data/DashboardStatistics.ets');
+const dashboardStatsModule = { exports: {} };
+new Function('require', 'module', 'exports', transpile(fs.readFileSync(dashboardStatsPath, 'utf8'), dashboardStatsPath))(name => {
+  if (name === '../model/ReaderModels') return modelModule.exports;
+  assert.equal(name, './ReadingStatistics'); return statisticsModule.exports;
+}, dashboardStatsModule, dashboardStatsModule.exports);
 const assetsPath = path.join(sourceRoot, 'data/ReaderWebAssets.ets');
 const assetsModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(assetsPath, 'utf8'), assetsPath))(assetsModule, assetsModule.exports);
 const shelfPath = path.join(sourceRoot, 'data/ShelfLibrary.ets');
 const shelfModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(shelfPath, 'utf8'), shelfPath))(shelfModule, shelfModule.exports);
+const bookTagsPath = path.join(sourceRoot, 'data/BookTags.ets');
+const bookTagsModule = { exports: {} };
+new Function('module', 'exports', transpile(fs.readFileSync(bookTagsPath, 'utf8'), bookTagsPath))(bookTagsModule, bookTagsModule.exports);
+const bookDetailsPath = path.join(sourceRoot, 'data/BookDetails.ets');
+const bookDetailsModule = { exports: {} };
+new Function('module', 'exports', transpile(fs.readFileSync(bookDetailsPath, 'utf8'), bookDetailsPath))(bookDetailsModule, bookDetailsModule.exports);
 const annotationPath = path.join(sourceRoot, 'model/AnnotationModels.ets');
 const annotationModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(annotationPath, 'utf8'), annotationPath))(annotationModule, annotationModule.exports);
@@ -50,6 +78,12 @@ const noteTransferModule = { exports: {} };
 new Function('require', 'module', 'exports', transpile(fs.readFileSync(noteTransferPath, 'utf8'), noteTransferPath))(name => {
   assert.equal(name, '../model/AnnotationModels'); return annotationModule.exports;
 }, noteTransferModule, noteTransferModule.exports);
+const notesImportPath = path.join(sourceRoot, 'data/NotesImport.ets');
+const notesImportModule = { exports: {} };
+new Function('require', 'module', 'exports', transpile(fs.readFileSync(notesImportPath, 'utf8'), notesImportPath))(name => {
+  if (name === '@kit.ArkTS') return { util: { generateRandomUUID: () => crypto.randomUUID() } };
+  assert.equal(name, './NoteTransfer'); return noteTransferModule.exports;
+}, notesImportModule, notesImportModule.exports);
 const annotationPreferencesPath = path.join(sourceRoot, 'model/AnnotationPreferences.ets');
 const annotationPreferencesModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(annotationPreferencesPath, 'utf8'), annotationPreferencesPath))(annotationPreferencesModule, annotationPreferencesModule.exports);
@@ -104,10 +138,37 @@ function deferred() {
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
+function fontFixture(id = '12345678-1234-4234-8234-123456789abc', overrides = {}) {
+  return { id, name: '离线测试字体', extension: 'ttf', size: 768,
+    sha256: 'a'.repeat(64), importedAt: 1, ...overrides };
+}
+function prepareFontPanel(h, fonts = []) {
+  h.page.context = {};
+  h.page.applicationVisible = true;
+  h.page.readerFontLibraryReady = true;
+  h.hooks.fonts = clone(fonts);
+  h.page.readerFonts = clone(fonts);
+  h.page.panel = 'settings';
+  h.page.readerTypographyOpen = true;
+}
 function bookFixture(id = 'book-a', format = 'epub') {
   return { id, title: '测试书 ' + id, author: '', format, path: '/private/' + id,
     size: 128, createdAt: 1, lastReadAt: 0, progress: 0.1,
     location: 'epubcfi(/6/2!/4/2/1:1)', chapterLabel: '原位置', encoding: '', manifestPath: '', fileMd5: '0123456789abcdef0123456789abcdef' };
+}
+function bookDetailFixture(book, overrides = {}) {
+  return {
+    book: clone(book), rating: 3.5, coverPath: '', metadataEdited: false, updatedAt: 1,
+    totalDurationMs: 3720000, sessionCount: 4,
+    days: [
+      { date: '2026-12-12', durationMs: 1800000, sessionCount: 2 },
+      { date: '2026-12-11', durationMs: 1920000, sessionCount: 2 }
+    ],
+    dayCount: 2, dayOffset: 0, ...clone(overrides)
+  };
+}
+function coverPixels(path) {
+  return { path, releases: 0, async release() { this.releases++; } };
 }
 function tocFixture(count) {
   return Array.from({ length: count }, (_, index) => ({
@@ -141,17 +202,97 @@ function createHarness() {
   const savedBookmarks = [];
   const savedAnnotations = [];
   const persistedTocs = [];
+  const savedReaderSettings = [];
   const toasts = [];
   const pasteboardWrites = [];
   const timers = new Map();
   const savedShelfSettings = [];
   const importedUris = [];
   const removedBooks = [];
-  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [] };
+  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [], bookTags: [], bookTagLinks: [],
+    bookDetails: new Map(), fonts: [] };
   let timerNumber = 0;
   let now = 0;
   const store = {
-    async loadSettings() { return clone(modelModule.exports.defaultReaderSettings()); },
+    async listBookTags() {
+      calls.push(['listBookTags']); if (hooks.listBookTags) return clone(await hooks.listBookTags());
+      return clone(hooks.bookTags.map(tag => ({ ...tag, bookCount: hooks.bookTagLinks.filter(link => link.tagId === tag.id).length })));
+    },
+    async listBookTagLinks() { calls.push(['listBookTagLinks']); return clone(hooks.listBookTagLinks ? await hooks.listBookTagLinks() : hooks.bookTagLinks); },
+    async createBookTag(name, color) {
+      calls.push(['createBookTag', name, color]);
+      if (hooks.createBookTag) return clone(await hooks.createBookTag(name, color));
+      const safe = bookTagsModule.exports.normalizedTagName(name); const safeColor = bookTagsModule.exports.normalizedTagColor(color);
+      const old = hooks.bookTags.find(tag => tag.name.toLowerCase() === safe.toLowerCase());
+      if (old) return clone(old);
+      const tag = { id: 'tag-' + (hooks.bookTags.length + 1), name: safe, color: safeColor, bookCount: 0 };
+      hooks.bookTags.push(tag); return clone(tag);
+    },
+    async updateBookTag(id, name, color) {
+      calls.push(['updateBookTag', id, name, color]); if (hooks.updateBookTag) await hooks.updateBookTag(id, name, color);
+      const tag = hooks.bookTags.find(tag => tag.id === id); if (!tag) throw new Error('所选标签已不存在');
+      tag.name = bookTagsModule.exports.normalizedTagName(name); tag.color = bookTagsModule.exports.normalizedTagColor(color);
+    },
+    async renameBookTag(id, name) {
+      calls.push(['renameBookTag', id, name]); if (hooks.renameBookTag) await hooks.renameBookTag(id, name);
+      const tag = hooks.bookTags.find(tag => tag.id === id); if (!tag) throw new Error('所选标签已不存在');
+      tag.name = bookTagsModule.exports.normalizedTagName(name);
+    },
+    async recolorBookTag(id, color) {
+      calls.push(['recolorBookTag', id, color]); if (hooks.recolorBookTag) await hooks.recolorBookTag(id, color);
+      const tag = hooks.bookTags.find(tag => tag.id === id); if (!tag) throw new Error('所选标签已不存在');
+      tag.color = bookTagsModule.exports.normalizedTagColor(color);
+    },
+    async deleteBookTag(id) {
+      calls.push(['deleteBookTag', id]); if (hooks.deleteBookTag) await hooks.deleteBookTag(id);
+      hooks.bookTags = hooks.bookTags.filter(tag => tag.id !== id); hooks.bookTagLinks = hooks.bookTagLinks.filter(link => link.tagId !== id);
+    },
+    async addBookTag(bookId, tagId) {
+      calls.push(['addBookTag', bookId, tagId]); if (hooks.addBookTag) await hooks.addBookTag(bookId, tagId);
+      if (!hooks.bookTagLinks.some(link => link.bookId === bookId && link.tagId === tagId)) hooks.bookTagLinks.push({ bookId, tagId });
+    },
+    async removeBookTag(bookId, tagId) {
+      calls.push(['removeBookTag', bookId, tagId]); if (hooks.removeBookTag) await hooks.removeBookTag(bookId, tagId);
+      hooks.bookTagLinks = hooks.bookTagLinks.filter(link => link.bookId !== bookId || link.tagId !== tagId);
+    },
+    async loadSettings() {
+      calls.push(['loadSettings']);
+      if (hooks.loadSettings) return clone(await hooks.loadSettings());
+      return clone(hooks.readerSettings ?? modelModule.exports.defaultReaderSettings());
+    },
+    async saveSettings(value) {
+      const persisted = clone(value);
+      calls.push(['saveSettings', persisted]); savedReaderSettings.push(persisted);
+      if (hooks.saveSettings) await hooks.saveSettings(persisted);
+      hooks.readerSettings = persisted;
+    },
+    async loadDashboardTiles() { return clone(hooks.dashboardTiles ?? dashboardLayoutModule.exports.DEFAULT_DASHBOARD_TILES); },
+    async saveDashboardTiles(value) {
+      calls.push(['saveDashboardTiles', clone(value)]);
+      if (hooks.saveDashboardTiles) await hooks.saveDashboardTiles(value);
+      hooks.dashboardTiles = clone(value);
+    },
+    async loadDashboardBookDays(bookId, anchor) {
+      calls.push(['loadDashboardBookDays', bookId, anchor]);
+      if (hooks.loadDashboardBookDays) return clone(await hooks.loadDashboardBookDays(bookId, anchor));
+      return clone(dashboardStatsModule.exports.trailingReadingDays(anchor, 30));
+    },
+    async loadDashboardSummary(anchor) {
+      calls.push(['loadDashboardSummary', anchor]);
+      if (hooks.loadDashboardSummary) return clone(await hooks.loadDashboardSummary(anchor));
+      return clone(dashboardStatsModule.exports.emptyDashboardSummary(anchor));
+    },
+    async loadHomeNavigationPreferences() { return clone(hooks.homeNavigation ?? navigationModule.exports.defaultHomeNavigationPreferences()); },
+    async saveHomeNavigationPreferences(value) {
+      calls.push(['saveHomeNavigationPreferences', clone(value)]);
+      if (hooks.saveHomeNavigationPreferences) await hooks.saveHomeNavigationPreferences(value);
+      hooks.homeNavigation = clone(value);
+    },
+    async loadReadingStatistics(period, anchor, selected) {
+      calls.push(['loadReadingStatistics', period, anchor, selected]);
+      if (hooks.loadReadingStatistics) return clone(await hooks.loadReadingStatistics(period, anchor, selected));
+      return clone(statisticsModule.exports.emptyReadingStatistics(period, anchor));
+    },
     async loadReadingStats() {
       calls.push(['loadReadingStats']);
       if (hooks.loadReadingStats) return hooks.loadReadingStats();
@@ -159,7 +300,7 @@ function createHarness() {
     },
     async loadShelfSettings() {
       const value = hooks.shelfSettings ?? shelfModule.exports.defaultShelfSettings();
-      return { sort: value.sort, format: value.format, status: value.status, group: value.group ?? 'all' };
+      return shelfModule.exports.normalizeShelfSettings(value);
     },
     async saveShelfSettings(value) {
       savedShelfSettings.push(clone(value));
@@ -235,6 +376,22 @@ function createHarness() {
       hooks.assignments = hooks.assignments.filter(item => item.bookId !== bookId);
       if (groupId.length > 0) hooks.assignments.push({ bookId, groupId });
     },
+    async dropBookOntoBook(bookId, targetId) {
+      calls.push(['dropBookOntoBook', bookId, targetId]);
+      assert.ok(hooks.dropBookOntoBook, 'explicit store response for the page drag test');
+      return clone(await hooks.dropBookOntoBook(bookId, targetId));
+    },
+    async importBook(uri, displayName = '', policy = 'skip') {
+      calls.push(['importBook', uri, displayName, policy]);
+      if (hooks.importBook) {
+        importedUris.push(uri);
+        const result = await hooks.importBook(uri, displayName, policy);
+        if (result.outcome === 'imported') hooks.books.push(result.book);
+        else if (result.outcome === 'reimported') hooks.books = hooks.books.map(book => book.id === result.book.id ? result.book : book);
+        return result;
+      }
+      return { book: await store.importUri(uri), outcome: 'imported' };
+    },
     async importUri(uri) {
       importedUris.push(uri);
       calls.push(['importUri', uri]);
@@ -252,6 +409,44 @@ function createHarness() {
       calls.push(['getBookWithFingerprint', bookId]);
       if (hooks.getBookWithFingerprint) return hooks.getBookWithFingerprint(bookId);
       return clone(hooks.books.find(book => book.id === bookId) ?? page.activeBook ?? bookFixture(bookId));
+    },
+    async getBook(bookId) {
+      calls.push(['getBook', bookId]);
+      if (hooks.getBook) return clone(await hooks.getBook(bookId));
+      const book = hooks.books.find(item => item.id === bookId);
+      if (!book) throw new Error('这本书已从书架移除');
+      return clone(book);
+    },
+    async loadBookDetails(bookId, offset = 0) {
+      calls.push(['loadBookDetails', bookId, offset]);
+      if (hooks.loadBookDetails) return clone(await hooks.loadBookDetails(bookId, offset));
+      const detail = hooks.bookDetails.get(bookId);
+      if (!detail) throw new Error('这本书已从书架移除');
+      return clone({ ...detail, dayOffset: offset, days: detail.days.slice(offset, offset + 50) });
+    },
+    async saveBookMetadata(bookId, title, author) {
+      calls.push(['saveBookMetadata', bookId, title, author]);
+      if (hooks.saveBookMetadata) await hooks.saveBookMetadata(bookId, title, author);
+      const detail = hooks.bookDetails.get(bookId);
+      const saved = { title: bookDetailsModule.exports.normalizedBookTitle(title), author: bookDetailsModule.exports.normalizedBookAuthor(author) };
+      Object.assign(detail.book, saved);
+      Object.assign(hooks.books.find(item => item.id === bookId), saved);
+      detail.metadataEdited = true;
+    },
+    async setBookRating(bookId, rating) {
+      calls.push(['setBookRating', bookId, rating]);
+      if (hooks.setBookRating) await hooks.setBookRating(bookId, rating);
+      hooks.bookDetails.get(bookId).rating = bookDetailsModule.exports.normalizedBookRating(rating);
+    },
+    async replaceBookCover(bookId, uri) {
+      calls.push(['replaceBookCover', bookId, uri]);
+      if (hooks.replaceBookCover) await hooks.replaceBookCover(bookId, uri);
+      hooks.bookDetails.get(bookId).coverPath = '/private/' + bookId + '/covers/' + crypto.randomUUID() + '.png';
+    },
+    async listBookCovers() {
+      calls.push(['listBookCovers']);
+      if (hooks.listBookCovers) return clone(await hooks.listBookCovers());
+      return [...hooks.bookDetails.values()].filter(item => item.coverPath).map(item => ({ bookId: item.book.id, coverPath: item.coverPath }));
     },
     async hasBookFile() { return true; },
     async getTxtManifest(bookId) {
@@ -310,14 +505,26 @@ function createHarness() {
     async updateMetadata(bookId, title, author) {
       calls.push(['updateMetadata', bookId, title, author]);
       if (hooks.updateMetadata) await hooks.updateMetadata(bookId, title, author);
-      const book = hooks.books.find(item => item.id === bookId);
+      if (hooks.bookDetails.get(bookId)?.metadataEdited) return false;
+      let book = hooks.books.find(item => item.id === bookId);
+      if (!book && page.activeBook?.id === bookId) { book = clone(page.activeBook); hooks.books.push(book); }
       if (book) { if (title) book.title = title; book.author = author; }
+      return true;
     },
     async importAnnotations(bookId, items) {
       calls.push(['importAnnotations', bookId, clone(items)]);
       const inserted = hooks.importAnnotations ? await hooks.importAnnotations(bookId, items) : items;
       savedAnnotations.push(...clone(inserted));
       return clone(inserted);
+    },
+    async importNotes(bookId, annotations, bookmarks) {
+      calls.push(['importNotes', bookId, clone(annotations), clone(bookmarks)]);
+      const result = hooks.importNotes ? await hooks.importNotes(bookId, annotations, bookmarks) : {
+        annotations: await store.importAnnotations(bookId, annotations), bookmarks: clone(bookmarks), skippedDuplicates: 0, skippedConflicts: 0
+      };
+      if (hooks.importNotes) savedAnnotations.push(...clone(result.annotations));
+      savedBookmarks.push(...clone(result.bookmarks));
+      return clone(result);
     },
     async saveAnnotation(annotation) {
       calls.push(['saveAnnotation', annotation.id]);
@@ -341,7 +548,7 @@ function createHarness() {
     store,
     async init(context) { calls.push(['init', context]); },
     remember(...args) { calls.push(['remember', ...args]); },
-    startReading(sessionId) { calls.push(['startReading', sessionId]); },
+    startReading(sessionId, bookId) { calls.push(['startReading', sessionId, bookId]); },
     stopReading() { calls.push(['stopReading']); },
     async flush() { calls.push(['flush']); if (hooks.flush) await hooks.flush(); }
   };
@@ -367,8 +574,37 @@ function createHarness() {
       return JSON.stringify(result);
     }
   }
+  class HostReaderFontLibrary {
+    async init(context) { calls.push(['fontInit', context]); if (hooks.fontInit) await hooks.fontInit(context); }
+    async list() {
+      calls.push(['fontList']);
+      return clone(hooks.fontList ? await hooks.fontList() : hooks.fonts);
+    }
+    async importUri(uri) {
+      calls.push(['fontImport', uri]);
+      const asset = clone(hooks.fontImport ? await hooks.fontImport(uri) : fontFixture());
+      if (!hooks.fonts.some(item => item.id === asset.id)) hooks.fonts.push(asset);
+      return asset;
+    }
+    async remove(id) {
+      calls.push(['fontRemove', id]);
+      if (hooks.fontRemove) await hooks.fontRemove(id);
+      hooks.fonts = hooks.fonts.filter(item => item.id !== id);
+    }
+    async readBase64Chunk(id, offset, maxBytes) {
+      calls.push(['fontChunk', id, offset, maxBytes]);
+      if (hooks.fontChunk) return hooks.fontChunk(id, offset, maxBytes);
+      const bytes = Buffer.alloc(8, 0x31);
+      return { base64: bytes.toString('base64'), offset: 0, length: bytes.length, total: bytes.length, eof: true };
+    }
+  }
   const kits = {
     '@kit.AbilityKit': {},
+    '@kit.ImageKit': { image: {} },
+    '../data/BookCover': { async loadBookCoverPixelMap(path, thumbnail = false) {
+      calls.push(['loadBookCoverPixelMap', path, thumbnail]);
+      return hooks.loadBookCoverPixelMap ? hooks.loadBookCoverPixelMap(path, thumbnail) : coverPixels(path);
+    } },
     '@kit.ArkTS': { util: { generateRandomUUID() { return crypto.randomUUID(); }, TextEncoder: class {
       encodeInto(value) { return new TextEncoder().encode(value); }
     } } },
@@ -401,12 +637,20 @@ function createHarness() {
         if (hooks.pasteboardSet) await hooks.pasteboardSet(data); } }; }
     } },
     '../model/ReaderModels': modelModule.exports,
+    '../data/ReaderValidation': readerValidationModule.exports,
+    '../model/HomeNavigationModels': navigationModule.exports,
+    '../data/ReadingStatistics': statisticsModule.exports,
+    '../data/DashboardStatistics': dashboardStatsModule.exports,
+    '../data/DashboardLayout': dashboardLayoutModule.exports,
     '../model/AnnotationModels': annotationModule.exports,
     '../model/AnnotationPreferences': annotationPreferencesModule.exports,
     '../data/AnnotationDefaults': annotationDefaultsModule.exports,
      '../data/ShelfLibrary': shelfModule.exports,
+     '../data/BookTags': bookTagsModule.exports,
      '../data/NoteTransfer': noteTransferModule.exports,
+     '../data/NotesImport': notesImportModule.exports,
     '../data/ReaderStore': {},
+    '../data/ReaderFontLibrary': { ReaderFontLibrary: HostReaderFontLibrary },
     '../data/NotesLibrary': notesLibraryModule.exports,
     '../data/NotesExport': notesExportModule.exports,
     '../data/NotesExportEncoding': { encodeNotesExport(raw, gbk) {
@@ -434,11 +678,12 @@ function createHarness() {
     () => ({})
   );
   const page = new module.exports.Index();
-  page.getUIContext = () => ({ getPromptAction: () => kits['@kit.ArkUI'].promptAction });
+  page.getUIContext = () => ({ getPromptAction: () => kits['@kit.ArkUI'].promptAction, getHostContext: () => ({}) });
   for (const name of ['handleReaderEvent', 'acceptTocBatch', 'visibleToc', 'requestSnapshot', 'toggleBookmark', 'closeReader']) {
     assert.equal(typeof page[name], 'function', 'execute actual page method ' + name);
   }
-  return { page, runtime, calls, commands, savedBookmarks, savedAnnotations, persistedTocs, toasts, pasteboardWrites, timers, hooks,
+  return { page, runtime, calls, commands, savedBookmarks, savedAnnotations, persistedTocs, savedReaderSettings,
+    toasts, pasteboardWrites, timers, hooks, store,
     savedShelfSettings, importedUris, removedBooks,
     async advance(milliseconds) {
       const target = now + milliseconds;
@@ -1298,8 +1543,9 @@ test('filtered notes export still reads every supported annotation and list edit
   h.page.pendingAnnotationRemoval = null;
   h.hooks.pickerSave = async () => ['output.json']; await h.page.exportAnxNotes();
   const output = JSON.parse(Buffer.concat(h.calls.filter(c => c[0] === 'fileWrite').map(c => c[2])).toString('utf8'));
-  assert.equal(output.notes.length, 2); assert.ok(output.notes.some(n => n.content === f.ten.text));
+  assert.equal(output.notes.length, 3); assert.ok(output.notes.some(n => n.content === f.ten.text));
   assert.ok(output.notes.some(n => n.content === f.two.text));
+  assert.ok(output.notes.some(n => n.type === 'bookmark' && n.content === f.bookmark.excerpt && n.color === f.bookmark.progress.toString()));
   assert.equal(h.page.notesList.filter(x => x.kind !== 'bookmark').length, 1);
 });
 
@@ -2165,7 +2411,7 @@ test('page starts reading only for current opened and stops before close snapsho
   assert.equal(h.calls.filter(call => call[0] === 'startReading').length, 0);
   await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
   const sessionId = h.page.activeSessionId;
-  assert.deepEqual(h.calls.filter(call => call[0] === 'startReading'), [['startReading', sessionId]]);
+  assert.deepEqual(h.calls.filter(call => call[0] === 'startReading'), [['startReading', sessionId, book.id]]);
   const late = eventFor(h.page, 'opened');
   h.calls.length = 0;
   const closing = h.page.closeReader();
@@ -2913,3 +3159,1267 @@ test('late successful preference save updates a reopened panel only if no newer 
   }
 });
 
+
+
+test('mixed JSON import converts bookmarks once, preserves thoughts and restores both reader collections', async () => {
+  const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
+  const source = notesFixture(book);
+  source.notes.push({ cfi: 'epubcfi(/6/8!/4/2/1:8)', chapter: '', type: 'bookmark', color: '0.625', content: '',
+    readerNote: '书签独立想法', createTime: '2026-01-03T00:00:00Z', updateTime: '2026-01-04T00:00:00Z' });
+  h.hooks.noteFiles = { 'mixed.json': JSON.stringify(source) }; h.hooks.select = async () => ['mixed.json'];
+  await h.page.importAnxNotes(); assert.equal(h.savedBookmarks.length, 0); assert.equal(h.savedAnnotations.length, 0);
+  await h.page.confirmNotesImport();
+  assert.equal(h.calls.filter(call => call[0] === 'importNotes').length, 1);
+  assert.equal(h.savedAnnotations.length, 1); assert.equal(h.savedBookmarks.length, 1);
+  const mark = h.savedBookmarks[0]; assert.equal(mark.excerpt, ''); assert.equal(mark.label, '');
+  assert.equal(mark.note, '书签独立想法'); assert.equal(mark.progress, 0.625);
+  assert.equal(mark.createdAt, Date.parse(source.notes[1].createTime)); assert.equal(mark.updatedAt, Date.parse(source.notes[1].updateTime));
+  assert.equal(h.page.bookmarks[0].id, mark.id); assert.equal(h.page.notesList.length, 2);
+  h.hooks.pickerSave = async () => ['mixed-out.json']; await h.page.exportAnxNotes();
+  const output = JSON.parse(h.calls.filter(call => call[0] === 'fileWrite').map(call => call[2]).join(''));
+  assert.equal(output.notes.length, 2); const exported = output.notes.find(note => note.type === 'bookmark');
+  assert.equal(exported.color, '0.625'); assert.equal(exported.content, ''); assert.equal(exported.readerNote, mark.note);
+  assert.equal(Date.parse(exported.updateTime), mark.updatedAt);
+  assert.deepEqual(noteTransferModule.exports.parseAnxNotesJson(JSON.stringify(output)).notes.map(note => note.type), ['underline', 'bookmark']);
+});
+
+test('invalid bookmark suffix cannot create confirmation or commit a valid annotation prefix', async () => {
+  const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
+  const source = notesFixture(book); source.notes.push({ ...source.notes[0], type: 'bookmark', color: 'NaN' });
+  h.hooks.noteFiles = { 'bad-mixed.json': JSON.stringify(source) }; h.hooks.select = async () => ['bad-mixed.json'];
+  await h.page.importAnxNotes(); assert.equal(h.page.pendingNotesImport, null);
+  assert.equal(h.calls.some(call => call[0] === 'importNotes'), false);
+  assert.equal(h.savedAnnotations.length, 0); assert.equal(h.savedBookmarks.length, 0);
+  assert.match(h.page.noticeText, /书签进度无效/);
+});
+
+test('batch import counts new books, skipped duplicates and refreshed books independently', async () => {
+  const h = createHarness(); const existing = bookFixture('existing'); h.hooks.books = [existing];
+  h.hooks.importBook = async uri => {
+    if (uri === 'bad.epub') throw new Error('bad input');
+    return { book: uri === 'new.txt' ? bookFixture('new') : existing,
+      outcome: uri === 'new.txt' ? 'imported' : uri === 'same.txt' ? 'skipped' : 'reimported' };
+  };
+  await h.page.importSelected(['new.txt', 'same.txt', 'refresh.txt', 'bad.epub']);
+  assert.equal(h.page.books.length, 2);
+  assert.match(h.page.noticeText, /已导入 1 本，失败 1 本，跳过重复 1 本，刷新原书缓存 1 本/);
+  assert.ok(h.calls.filter(call => call[0] === 'importBook').every(call => call[3] === 'skip'));
+});
+
+test('duplicate policy is captured once and a running import rejects another batch', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  assert.equal(h.page.duplicateImportPolicy, 'skip'); h.page.toggleDuplicateImportPolicy();
+  assert.equal(h.page.duplicateImportPolicy, 'reimport'); const gate = deferred();
+  h.hooks.importBook = async uri => { if (uri === 'first') await gate.promise; return { book: bookFixture(uri), outcome: 'skipped' }; };
+  const pending = h.page.importSelected(['first', 'second']); h.page.toggleDuplicateImportPolicy();
+  assert.equal(h.page.duplicateImportPolicy, 'reimport');
+  await h.page.importSelected(['overlap']); h.page.duplicateImportPolicy = 'skip'; gate.resolve(); await pending;
+  assert.deepEqual(h.importedUris, ['first', 'second']);
+  assert.deepEqual(h.calls.filter(call => call[0] === 'importBook').map(call => call[3]), ['reimport', 'reimport']);
+});
+
+test('Back and disappearing page stop later imports after the active file settles', async () => {
+  for (const disappear of [false, true]) {
+    const h = createHarness(); const gate = deferred();
+    h.hooks.importBook = async () => { await gate.promise; return { book: bookFixture('active'), outcome: 'imported' }; };
+    const pending = h.page.importSelected(['active', 'never']);
+    if (disappear) h.page.aboutToDisappear(); else assert.equal(h.page.onBackPress(), true);
+    assert.equal(h.page.importCancelRequested, true); gate.resolve(); await pending;
+    assert.deepEqual(h.importedUris, ['active']); assert.match(h.page.noticeText, /未导入 1 本/);
+    assert.equal(h.page.importingBooks, false);
+  }
+});
+
+test('late mixed import commit persists the original book without replacing the next reader state', async () => {
+  const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book); h.page.context = {};
+  const source = notesFixture(book); source.notes.push({ ...source.notes[0], type: 'bookmark', color: '0.5', cfi: 'epubcfi(/6/8!/4/2/1:1)' });
+  h.hooks.noteFiles = { 'mixed.json': JSON.stringify(source) }; h.hooks.select = async () => ['mixed.json'];
+  await h.page.importAnxNotes(); const gate = deferred();
+  h.hooks.importNotes = async (_bookId, annotations, bookmarks) => { await gate.promise; return { annotations, bookmarks, skippedDuplicates: 0, skippedConflicts: 0 }; };
+  const pending = h.page.confirmNotesImport(); await turn();
+  await h.openReadyBook(bookFixture('later-mixed-book')); const previous = clone(h.page.bookmarks);
+  gate.resolve(); await pending;
+  assert.equal(h.savedBookmarks[0].bookId, book.id); assert.equal(h.savedAnnotations[0].bookId, book.id);
+  assert.deepEqual(h.page.bookmarks, previous); assert.equal(h.page.activeBook.id, 'later-mixed-book');
+  assert.equal(h.page.noticeText, ''); assert.equal(h.page.notesImporting, false);
+});
+
+function statisticsPageData(period, anchor, selectedDate = '', durationMs = 120000) {
+  const result = statisticsModule.exports.emptyReadingStatistics(period, anchor);
+  result.days[0].durationMs = durationMs;
+  result.totalDurationMs = durationMs;
+  result.sessionCount = 1;
+  result.activeDays = 1;
+  result.bookCount = 1;
+  result.rankingDate = selectedDate;
+  result.rankingDurationMs = durationMs;
+  result.books = [{ bookId: 'statistics-book', title: '统计中的书', author: '作者', removed: false,
+    durationMs, sessionCount: 1, lastReadAt: anchor }];
+  return result;
+}
+
+test('statistics opens after durable flush and keeps real range data separate from settings overview', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  const gate = deferred(); h.hooks.flush = () => gate.promise;
+  h.page.statisticsAnchor = new Date(2026, 11, 12, 12).getTime();
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
+  const pending = h.page.openStatistics();
+  assert.equal(h.page.route, 'statistics'); assert.equal(h.page.statisticsLoading, true);
+  assert.equal(h.calls.some(call => call[0] === 'loadReadingStatistics'), false);
+  gate.resolve(); await pending;
+  assert.equal(h.page.statistics.range.startDate, '2026-12-07');
+  assert.equal(h.page.statistics.range.endDate, '2026-12-13');
+  assert.equal(h.page.statistics.totalDurationMs, 120000);
+  assert.equal(h.page.statisticsWeeks.length, 1); assert.equal(h.page.statisticsLoading, false);
+  assert.equal(h.page.readingStats.totalSeconds, 0, 'independent statistics view does not mutate the settings overview');
+});
+
+test('overlapping statistics date loads accept only the latest response and ignore stale failures', async () => {
+  for (const rejectOld of [false, true]) {
+    const h = createHarness(); h.page.isLoading = false;
+    const oldGate = deferred(); const newGate = deferred();
+    h.page.statisticsAnchor = new Date(2026, 11, 12, 12).getTime();
+    h.hooks.loadReadingStatistics = async (period, anchor, selected) => {
+      await (period === 'week' ? oldGate.promise : newGate.promise);
+      return statisticsPageData(period, anchor, selected, period === 'week' ? 1000 : 2000);
+    };
+    const old = h.page.openStatistics(); await turn();
+    const latest = h.page.changeStatisticsPeriod('month'); await turn();
+    newGate.resolve(); await latest;
+    assert.equal(h.page.statistics.range.period, 'month');
+    if (rejectOld) oldGate.reject(new Error('obsolete')); else oldGate.resolve();
+    await old;
+    assert.equal(h.page.statistics.totalDurationMs, 2000);
+    assert.equal(h.page.statisticsError, ''); assert.equal(h.page.statisticsLoading, false);
+  }
+});
+
+test('leaving or disappearing invalidates pending statistics reads without changing the next route', async () => {
+  for (const disappear of [false, true]) {
+    const h = createHarness(); h.page.isLoading = false;
+    const gate = deferred(); h.hooks.loadReadingStatistics = () => gate.promise;
+    const before = clone(h.page.statistics);
+    const pending = h.page.openStatistics(); await turn();
+    if (disappear) h.page.aboutToDisappear(); else h.page.openShelf();
+    gate.resolve(statisticsPageData('week', Date.now())); await pending;
+    assert.deepEqual(h.page.statistics, before);
+    assert.equal(h.page.statisticsError, '');
+    if (!disappear) assert.equal(h.page.route, 'shelf');
+  }
+});
+
+test('statistics error state retains confirmed data and retry reloads the requested month', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
+  await h.page.openStatistics(); const confirmed = clone(h.page.statistics);
+  h.hooks.loadReadingStatistics = () => { throw new Error('database offline'); };
+  await h.page.changeStatisticsPeriod('month');
+  assert.match(h.page.statisticsError, /database offline/); assert.deepEqual(h.page.statistics, confirmed);
+  assert.equal(h.page.statisticsLoading, false);
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected, 3000);
+  await h.page.reloadStatistics();
+  assert.equal(h.page.statistics.range.period, 'month'); assert.equal(h.page.statisticsError, '');
+});
+
+test('statistics day selection changes ranking scope while period remains; move and mode clear selection', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  h.page.statisticsAnchor = new Date(2026, 0, 31, 12).getTime();
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
+  await h.page.openStatistics(); const date = h.page.statistics.days[0].date;
+  await h.page.chooseStatisticsDay(date);
+  assert.equal(h.page.statisticsSelectedDate, date); assert.equal(h.page.statistics.rankingDate, date);
+  assert.equal(h.page.statistics.range.period, 'week'); assert.equal(h.page.statistics.days.length, 7);
+  const count = h.calls.filter(call => call[0] === 'loadReadingStatistics').length;
+  await h.page.chooseStatisticsDay('1999-01-01');
+  assert.equal(h.calls.filter(call => call[0] === 'loadReadingStatistics').length, count);
+  await h.page.chooseStatisticsDay(date); assert.equal(h.page.statisticsSelectedDate, '');
+  await h.page.changeStatisticsPeriod('month'); await h.page.moveStatistics(1);
+  assert.equal(h.page.statistics.range.startDate, '2026-02-01'); assert.equal(h.page.statistics.range.endDate, '2026-02-28');
+  assert.equal(h.page.statisticsSelectedDate, '');
+});
+
+test('navigation settings use durable confirmed choices, hide active pages and preserve stable route identifiers', async () => {
+  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true;
+  h.page.route = 'statistics'; const gate = deferred();
+  h.hooks.saveHomeNavigationPreferences = () => gate.promise;
+  const pending = h.page.updateHomeNavigation(false, true);
+  assert.equal(h.page.homeNavigation.showStatistics, true); assert.equal(h.page.navigationSaving, true);
+  h.page.openShelf(); assert.equal(h.page.route, 'statistics', 'navigation cannot race the preference commit');
+  gate.resolve(); await pending;
+  assert.deepEqual(h.page.homeNavigation, { showStatistics: false, showNotes: true });
+  assert.equal(h.page.route, 'shelf');
+  await h.page.openStatistics(); assert.equal(h.page.route, 'shelf', 'hidden destination cannot be opened by an old callback');
+  h.hooks.saveHomeNavigationPreferences = async () => { throw new Error('disk full'); };
+  await h.page.updateHomeNavigation(true, false);
+  assert.deepEqual(h.page.homeNavigation, { showStatistics: false, showNotes: true });
+  assert.match(h.page.noticeText, /导航偏好未保存.*disk full/); assert.equal(h.page.navigationSaving, false);
+  assert.equal(navigationModule.exports.visibleHomeRoute('notes', { showStatistics: false, showNotes: true }), 'notes');
+  assert.equal(navigationModule.exports.visibleHomeRoute('bookNotes', { showStatistics: true, showNotes: false }), 'shelf');
+  assert.equal(navigationModule.exports.visibleHomeRoute('settings', { showStatistics: false, showNotes: false }), 'settings');
+});
+
+test('statistics ranking opens only current available books and returns to statistics after snapshot persistence', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  const book = bookFixture('statistics-book'); h.hooks.books = [book]; h.page.books = [book];
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
+  await h.page.openStatistics();
+  await h.page.openStatisticsBook({ ...h.page.statistics.books[0], removed: true }); assert.equal(h.page.route, 'statistics');
+  await h.page.openStatisticsBook({ ...h.page.statistics.books[0], bookId: '' }); assert.equal(h.page.route, 'statistics');
+  await h.page.openStatisticsBook(h.page.statistics.books[0]); assert.equal(h.page.route, 'reader');
+  assert.equal(h.page.readerReturnRoute, 'statistics'); h.hooks.ready = true;
+  await h.page.probeReaderStartup(h.page.activeSessionId); await h.page.handleReaderEvent(eventFor(h.page, 'opened'));
+  const closing = h.page.closeReader(); await turn();
+  const snapshot = h.commands.find(command => command.type === 'snapshot');
+  await h.page.handleReaderEvent(eventFor(h.page, 'snapshot', { requestId: snapshot.requestId })); await closing;
+  assert.equal(h.page.route, 'statistics'); assert.equal(h.page.statisticsError, '');
+  assert.ok(h.calls.filter(call => call[0] === 'loadReadingStatistics').length >= 2);
+});
+
+test('annual statistics zero-fill twelve month totals and selecting a month drills down without stale day filters', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  h.page.statisticsAnchor = new Date(2024, 1, 29, 12).getTime();
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => {
+    const value = statisticsPageData(period, anchor, selected, 0);
+    for (const day of value.days) {
+      if (day.date === '2024-02-28') day.durationMs = 250;
+      if (day.date === '2024-02-29') day.durationMs = 750;
+      if (day.date === '2024-12-31') day.durationMs = 2000;
+    }
+    return value;
+  };
+  await h.page.openStatistics(); await h.page.changeStatisticsPeriod('year');
+  assert.equal(h.page.statisticsMonths.length, 12);
+  assert.equal(h.page.statisticsMonths[0].durationMs, 0);
+  assert.deepEqual(h.page.statisticsMonths[1], { month: '2024-02', durationMs: 1000 });
+  assert.deepEqual(h.page.statisticsMonths[11], { month: '2024-12', durationMs: 2000 });
+  await h.page.chooseStatisticsMonth('2025-01'); assert.equal(h.page.statisticsPeriod, 'year');
+  await h.page.chooseStatisticsMonth('2024-02');
+  assert.equal(h.page.statisticsPeriod, 'month'); assert.equal(h.page.statistics.days.length, 29);
+  assert.equal(h.page.statistics.range.startDate, '2024-02-01'); assert.equal(h.page.statisticsSelectedDate, '');
+});
+
+test('late successful navigation preference write persists but does not navigate a released page', async () => {
+  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; h.page.route = 'statistics';
+  const gate = deferred(); h.hooks.saveHomeNavigationPreferences = () => gate.promise;
+  const pending = h.page.updateHomeNavigation(false, false); h.page.aboutToDisappear(); gate.resolve(); await pending;
+  assert.deepEqual(h.hooks.homeNavigation, { showStatistics: false, showNotes: false });
+  assert.equal(h.page.route, 'statistics'); assert.deepEqual(h.page.homeNavigation, { showStatistics: true, showNotes: true });
+  assert.equal(h.page.navigationSaving, false); assert.equal(h.page.noticeText, '');
+});
+
+test('dashboard working edits support drag and arrows, protect the last card and discard without persisting', async () => {
+  const h = createHarness(); h.page.isLoading = false; await h.page.openStatistics();
+  const saved = clone(h.page.dashboardTiles); h.page.editDashboard();
+  h.page.changeDashboardTile('totalTime', 'add'); h.page.changeDashboardTile('totalTime', 'up');
+  assert.equal(h.calls.some(call => call[0] === 'saveDashboardTiles'), false);
+  assert.equal(h.page.dashboardTiles.at(-2), 'totalTime');
+  h.page.dashboardDraggedId = 'totalTime'; h.page.dropDashboardTile('readingDaysTotal');
+  assert.equal(h.page.dashboardTiles[0], 'totalTime');
+  assert.equal(h.page.availableDashboardTiles().includes('totalTime'), false);
+  for (const id of h.page.dashboardTiles.slice(1)) h.page.changeDashboardTile(id, 'remove');
+  h.page.changeDashboardTile('totalTime', 'remove'); assert.deepEqual(h.page.dashboardTiles, ['totalTime']);
+  assert.equal(h.page.onBackPress(), true); assert.equal(h.page.dashboardEditing, false);
+  assert.deepEqual(h.page.dashboardTiles, saved); assert.equal(h.page.route, 'statistics');
+  h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add'); h.page.openShelf();
+  assert.deepEqual(h.page.dashboardTiles, saved); assert.equal(h.page.dashboardEditing, false);
+});
+
+test('dashboard saves one immutable layout only after durable success and blocks navigation until settlement', async () => {
+  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; await h.page.openStatistics();
+  h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add'); const value = clone(h.page.dashboardTiles);
+  const gate = deferred(); h.hooks.saveDashboardTiles = () => gate.promise;
+  const saving = h.page.saveDashboard(); await turn();
+  assert.equal(h.page.dashboardSaving, true); h.page.openShelf(); assert.equal(h.page.route, 'statistics');
+  h.page.changeDashboardTile('notesTotal', 'add'); await h.page.saveDashboard();
+  assert.deepEqual(h.page.dashboardTiles, value); assert.equal(h.calls.filter(call => call[0] === 'saveDashboardTiles').length, 1);
+  assert.notDeepEqual(h.page.savedDashboardTiles, value); gate.resolve(); await saving;
+  assert.equal(h.page.dashboardEditing, false); assert.equal(h.page.dashboardSaving, false);
+  assert.deepEqual(h.page.savedDashboardTiles, value); assert.deepEqual(h.hooks.dashboardTiles, value);
+  h.page.editDashboard(); h.page.changeDashboardTile('topBook', 'remove'); h.page.discardDashboard();
+  assert.deepEqual(h.page.dashboardTiles, value);
+  const reopened = createHarness(); reopened.hooks.dashboardTiles = value; reopened.page.context = {};
+  await reopened.page.loadApplication(); assert.deepEqual(reopened.page.dashboardTiles, value);
+});
+
+test('failed layout commit retains working edits and confirmed layout for retry without reporting success', async () => {
+  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; await h.page.openStatistics();
+  const saved = clone(h.page.savedDashboardTiles); h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add');
+  const working = clone(h.page.dashboardTiles); h.hooks.saveDashboardTiles = async () => { throw new Error('disk full'); };
+  await h.page.saveDashboard(); assert.equal(h.page.dashboardEditing, true); assert.equal(h.page.dashboardSaving, false);
+  assert.deepEqual(h.page.dashboardTiles, working); assert.deepEqual(h.page.savedDashboardTiles, saved);
+  assert.match(h.page.noticeText, /布局未保存.*disk full/);
+  h.hooks.saveDashboardTiles = async () => {}; await h.page.saveDashboard();
+  assert.equal(h.page.dashboardEditing, false); assert.deepEqual(h.page.savedDashboardTiles, working); assert.equal(h.page.noticeText, '');
+});
+
+test('late dashboard save settles on disk without reviving the released editing UI', async () => {
+  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true; await h.page.openStatistics();
+  const old = clone(h.page.dashboardTiles); h.page.editDashboard(); h.page.changeDashboardTile('totalTime', 'add');
+  const value = clone(h.page.dashboardTiles); const gate = deferred(); h.hooks.saveDashboardTiles = () => gate.promise;
+  const saving = h.page.saveDashboard(); h.page.aboutToDisappear(); gate.resolve(); await saving;
+  assert.deepEqual(h.hooks.dashboardTiles, value); assert.deepEqual(h.page.dashboardTiles, old);
+  assert.equal(h.page.dashboardEditing, false); assert.equal(h.page.dashboardSaving, false); assert.equal(h.page.noticeText, '');
+});
+
+test('dashboard and top-book daily response stages cannot overwrite a newer scope or a departed page', async () => {
+  for (const stage of ['summary', 'bookDays']) {
+    const h = createHarness(); h.page.isLoading = false; const gate = deferred(); let count = 0;
+    h.hooks.loadReadingStatistics = (period, anchor, selected) => statisticsPageData(period, anchor, selected);
+    if (stage === 'summary') h.hooks.loadDashboardSummary = async anchor => {
+      if (++count === 1) await gate.promise;
+      return { ...dashboardStatsModule.exports.emptyDashboardSummary(anchor), notesCount: count === 1 ? 1 : 2 };
+    };
+    else h.hooks.loadDashboardBookDays = async (_id, anchor) => {
+      if (++count === 1) await gate.promise;
+      return dashboardStatsModule.exports.trailingReadingDays(anchor, 30);
+    };
+    const old = h.page.openStatistics(); await turn(); await h.page.changeStatisticsPeriod('month');
+    const confirmed = clone(h.page.statistics); const dashboard = clone(h.page.dashboard); const days = clone(h.page.dashboardTopDays);
+    gate.resolve(); await old;
+    assert.deepEqual(h.page.statistics, confirmed); assert.deepEqual(h.page.dashboard, dashboard); assert.deepEqual(h.page.dashboardTopDays, days);
+    const leaving = deferred(); h.hooks.loadDashboardSummary = () => leaving.promise;
+    const pending = h.page.reloadStatistics(); await turn(); h.page.openShelf(); leaving.resolve(dashboard); await pending;
+    assert.equal(h.page.route, 'shelf'); assert.deepEqual(h.page.statistics, confirmed);
+  }
+});
+
+test('all-history year switching keeps scope totals, filters selectable years and selected day changes only ranking', async () => {
+  const h = createHarness(); h.page.isLoading = false; h.page.statisticsAnchor = new Date(2026, 11, 12, 12).getTime();
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => {
+    const result = statisticsPageData(period, anchor, selected, 4000); result.years = [2024, 2026];
+    result.rankingDurationMs = selected ? 1000 : 4000; return result;
+  };
+  h.hooks.loadDashboardSummary = anchor => ({ ...dashboardStatsModule.exports.emptyDashboardSummary(anchor), totalDurationMs: 10000 });
+  await h.page.openStatistics(); await h.page.changeStatisticsPeriod('all'); await h.page.selectStatisticsYear(2024);
+  assert.equal(h.page.statistics.range.period, 'all'); assert.equal(h.page.statistics.days.length, 366);
+  assert.equal(h.page.statistics.range.startDate, '2024-01-01'); assert.equal(h.page.dashboardPercentage(), 40);
+  await h.page.chooseStatisticsDay('2024-02-29'); assert.equal(h.page.statistics.rankingDurationMs, 1000);
+  assert.equal(h.page.dashboardPercentage(), 40, 'period summary retains whole scope when ranking selects one day');
+  await h.page.selectStatisticsYear(2025); assert.equal(h.page.statistics.range.startDate, '2024-01-01');
+  await h.page.selectStatisticsYear(2026); assert.equal(h.page.statisticsSelectedDate, ''); assert.equal(h.page.statistics.days.length, 365);
+});
+
+test('dashboard uses scoped first available book and separate daily series, cumulative trends and completion mean', async () => {
+  const h = createHarness(); h.page.isLoading = false;
+  h.hooks.loadReadingStatistics = (period, anchor, selected) => {
+    const value = statisticsPageData(period, anchor, selected); value.books.unshift({ ...value.books[0], bookId: 'removed', removed: true }); return value;
+  };
+  await h.page.openStatistics(); assert.equal(h.page.dashboardTopBook().bookId, 'statistics-book');
+  assert.equal(h.calls.find(call => call[0] === 'loadDashboardBookDays')[1], 'statistics-book');
+  const days = [100, 0, 200].map((durationMs, i) => ({ date: '2026-12-' + (i + 10), durationMs, sessionCount: 1 }));
+  const cumulative = h.page.dashboardTrendPoints(days, true); const daily = h.page.dashboardTrendPoints(days, false);
+  assert.equal(h.page.dashboardWindowDuration(days), 300); assert.equal(cumulative[0][1], cumulative[1][1]);
+  assert.ok(cumulative[2][1] < cumulative[0][1]); assert.equal(daily[1][1], 58); assert.ok(daily[0][1] > daily[2][1]);
+  assert.equal(h.page.completionPercentage(), 0); h.page.dashboard.completionBooks = [{ progress: 0.6 }, { progress: 0.9 }];
+  assert.equal(h.page.completionPercentage(), 75); h.page.dashboard.totalDurationMs = 0; assert.equal(h.page.dashboardPercentage(), 0);
+});
+
+test('dashboard original-note navigation preserves CFI and rejects editing, removed or stale book actions', async () => {
+  const h = createHarness(); h.page.isLoading = false; const book = bookFixture('dashboard-cfi-book'); h.page.books = [book];
+  await h.page.openStatistics(); const target = 'epubcfi(/6/8!/4/2/1:55)';
+  h.page.editDashboard(); await h.page.openDashboardBook(book.id, target); assert.equal(h.page.route, 'statistics');
+  h.page.discardDashboard(); await h.page.openDashboardBook('removed', target); assert.equal(h.page.route, 'statistics');
+  await h.page.openDashboardBook(book.id, target); assert.equal(h.page.route, 'reader');
+  assert.equal(h.page.readerReturnRoute, 'statistics'); assert.equal(h.page.readerStartLocation, target);
+});
+
+test('dashboard drag can move the first card directly to the last and the last to the first', async () => {
+  const h = createHarness(); h.page.isLoading = false; await h.page.openStatistics(); h.page.editDashboard();
+  h.page.dashboardTiles = ['totalTime', 'booksTotal', 'notesTotal'];
+  const drag = h.page.startDashboardDrag('totalTime'); assert.equal(drag.extraInfo, 'totalTime'); assert.equal(typeof drag.builder, 'function');
+  h.page.dropDashboardTile('notesTotal'); assert.deepEqual(h.page.dashboardTiles, ['booksTotal', 'notesTotal', 'totalTime']);
+  h.page.startDashboardDrag('totalTime'); h.page.dropDashboardTile('booksTotal');
+  assert.deepEqual(h.page.dashboardTiles, ['totalTime', 'booksTotal', 'notesTotal']);
+  const saved = clone(h.page.dashboardTiles); h.page.startDashboardDrag('totalTime'); h.page.dropDashboardTile('totalTime');
+  assert.deepEqual(h.page.dashboardTiles, saved); h.page.startDashboardDrag('invalid'); h.page.dropDashboardTile('notesTotal');
+  assert.deepEqual(h.page.dashboardTiles, saved); h.page.discardDashboard();
+  assert.deepEqual(h.page.startDashboardDrag('totalTime'), {}); assert.equal(h.page.dashboardDraggedId, '');
+});
+
+function tagsPageHarness() {
+  const h = createHarness(); h.page.isLoading = false; h.page.applicationVisible = true;
+  const a = bookFixture('tag-book-a'); const b = bookFixture('tag-book-b'); const c = bookFixture('tag-book-c');
+  h.hooks.books = [a, b, c]; h.page.books = clone(h.hooks.books);
+  h.hooks.bookTags = [{ id: 'tag-a', name: '文学', color: '#315d53', bookCount: 2 }, { id: 'tag-b', name: '长篇', color: '#bbccdd', bookCount: 1 }];
+  h.hooks.bookTagLinks = [{ bookId: a.id, tagId: 'tag-a' }, { bookId: a.id, tagId: 'tag-b' }, { bookId: b.id, tagId: 'tag-a' }];
+  h.page.bookTags = clone(h.hooks.bookTags); h.page.bookTagLinks = clone(h.hooks.bookTagLinks); h.page.refreshShelf();
+  return h;
+}
+
+test('shelf tag filters use AND, mutually exclusive untagged, combine group/query and stay out of preferences', async () => {
+  const h = tagsPageHarness(); h.page.chooseTagFilter('tag-a'); assert.equal(h.page.shelfBooks.length, 2);
+  h.page.chooseTagFilter('tag-b'); assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['tag-book-a']);
+  h.page.chooseTagFilter(bookTagsModule.exports.NO_TAG_FILTER); assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['tag-book-c']);
+  h.page.chooseTagFilter('tag-a'); assert.deepEqual(h.page.shelfTagFilter, ['tag-a']);
+  h.page.shelfGroups = [{ id: 'group-a', name: '分组' }]; h.page.shelfAssignments = [{ bookId: 'tag-book-b', groupId: 'group-a' }];
+  await h.page.updateShelf('title', 'epub', 'reading', 'group-a'); assert.deepEqual(h.page.shelfBooks.map(book => book.id), ['tag-book-b']);
+  h.page.changeShelfQuery('tag-book-a'); assert.equal(h.page.shelfBooks.length, 0);
+  assert.ok(h.savedShelfSettings.every(value => !Object.hasOwn(value, 'tags'))); h.page.chooseTagFilter('unknown'); assert.deepEqual(h.page.shelfTagFilter, ['tag-a']);
+  h.hooks.bookTags = []; h.hooks.bookTagLinks = []; await h.page.reloadBooks(); assert.deepEqual(h.page.shelfTagFilter, []);
+});
+
+test('tag modal guards home navigation, import, grouping, removal and reader opening; Back discards only drafts', async () => {
+  const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[0]); assert.equal(h.page.tagPanel, true);
+  h.page.tagNameDraft = '未保存'; h.page.openShelf(); await h.page.openStatistics(); h.page.openGroupPanel(); h.page.openBookGroup(h.page.books[1]);
+  h.page.requestRemoveBook(h.page.books[0]); await h.page.openBook(h.page.books[0]);
+  assert.equal(h.page.route, 'shelf'); assert.equal(h.page.groupPanel, false); assert.equal(h.page.pendingRemoval, null);
+  assert.equal(h.page.onBackPress(), true); assert.equal(h.page.tagPanel, false); assert.equal(h.page.tagNameDraft, '');
+  assert.equal(h.calls.some(call => call[0] === 'createBookTag'), false);
+  h.page.openTagPanel(bookFixture('removed-book')); assert.equal(h.page.tagPanel, false);
+});
+
+test('tag creation and assignment commit independently and retry reuses an existing name without recoloring it', async () => {
+  const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[0]); h.page.tagNameDraft = '新标签'; h.page.tagColorDraft = '#abcdef';
+  h.hooks.addBookTag = async () => { throw new Error('cannot attach'); };
+  await h.page.savePanelTag(); const created = h.hooks.bookTags.find(tag => tag.name === '新标签');
+  assert.ok(created); assert.match(h.page.noticeText, /标签已准备好，添加到书籍失败/); assert.equal(h.page.tagNameDraft, '新标签');
+  h.page.clearNotice(); h.hooks.addBookTag = async () => {}; h.page.tagColorDraft = '#112233'; await h.page.savePanelTag();
+  assert.equal(h.hooks.bookTags.filter(tag => tag.name === '新标签').length, 1); assert.equal(created.color, '#abcdef');
+  assert.ok(h.page.bookTagLinks.some(link => link.bookId === 'tag-book-a' && link.tagId === created.id)); assert.equal(h.page.tagNameDraft, '');
+});
+
+test('tag assignments persist immediately, reject duplicate clicks and retain the previous view on write failure', async () => {
+  const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[1]); const tag = h.page.bookTags[1];
+  const gate = deferred(); h.hooks.addBookTag = () => gate.promise; const pending = h.page.togglePanelBookTag(tag);
+  await h.page.togglePanelBookTag(tag); h.page.closeTagPanel(); assert.equal(h.page.tagPanel, true); assert.equal(h.page.tagBusy, true);
+  assert.equal(h.calls.filter(call => call[0] === 'addBookTag').length, 1); gate.resolve(); await pending;
+  assert.equal(h.page.tagAttached(tag.id), true); h.hooks.removeBookTag = async () => { throw new Error('write failed'); };
+  await h.page.togglePanelBookTag(tag); assert.equal(h.page.tagAttached(tag.id), true); assert.match(h.page.noticeText, /书籍标签未保存/);
+  h.hooks.removeBookTag = async () => {}; await h.page.togglePanelBookTag(tag); assert.equal(h.page.tagAttached(tag.id), false);
+});
+
+test('tag color saves immediately while unsaved rename survives, and stale edit callbacks resolve current tag data', async () => {
+  const h = tagsPageHarness(); h.page.openTagPanel(); const old = clone(h.page.bookTags[0]); h.page.editPanelTag(old);
+  h.page.tagNameDraft = '新书名标签'; await h.page.choosePanelTagColor('#123456');
+  assert.equal(h.hooks.bookTags[0].name, '文学'); assert.equal(h.hooks.bookTags[0].color, '#123456'); assert.equal(h.page.tagNameDraft, '新书名标签');
+  await h.page.savePanelTag(); assert.equal(h.hooks.bookTags[0].name, '新书名标签');
+  h.page.editPanelTag(old); assert.equal(h.page.tagNameDraft, '新书名标签'); assert.equal(h.page.tagColorDraft, '#123456');
+  h.hooks.recolorBookTag = async () => { throw new Error('read only'); }; await h.page.choosePanelTagColor('#112233');
+  assert.equal(h.page.tagColorDraft, '#123456'); assert.equal(h.hooks.bookTags[0].color, '#123456'); assert.match(h.page.noticeText, /颜色未保存/);
+});
+
+test('global tag deletion requires confirmation, removes selected filter and relations while retaining books', async () => {
+  const h = tagsPageHarness(); h.page.chooseTagFilter('tag-a'); h.page.openTagPanel(); const tag = h.page.bookTags[0];
+  await h.page.deletePanelTag(tag); assert.equal(h.calls.some(call => call[0] === 'deleteBookTag'), false);
+  assert.equal(h.page.confirmDeleteTagId, tag.id); await h.page.deletePanelTag(tag);
+  assert.equal(h.page.bookTags.some(item => item.id === tag.id), false); assert.equal(h.page.bookTagLinks.some(link => link.tagId === tag.id), false);
+  assert.deepEqual(h.page.shelfTagFilter, []); assert.equal(h.page.books.length, 3); assert.equal(h.page.confirmDeleteTagId, '');
+});
+
+test('committed tag writes report refresh failure truthfully and explicit refresh recovers current data', async () => {
+  for (const operation of ['add', 'color', 'delete', 'create']) {
+    const h = tagsPageHarness(); h.page.openTagPanel(operation === 'add' ? h.page.books[1] : null); const tag = h.page.bookTags[1];
+    h.hooks.listBookTags = async () => { throw new Error('database busy'); };
+    if (operation === 'add') await h.page.togglePanelBookTag(tag);
+    if (operation === 'color') { h.page.editPanelTag(tag); await h.page.choosePanelTagColor('#123456'); }
+    if (operation === 'delete') { await h.page.deletePanelTag(tag); await h.page.deletePanelTag(tag); }
+    if (operation === 'create') { h.page.tagNameDraft = 'committed'; await h.page.savePanelTag(); }
+    assert.match(h.page.noticeText, /已保存.*刷新失败|已删除.*刷新失败/, operation);
+    h.hooks.listBookTags = null; await h.page.reloadPanelTags(); assert.equal(h.page.noticeText, '');
+    if (operation === 'add') assert.equal(h.page.tagAttached(tag.id), true);
+    if (operation === 'color') assert.equal(h.page.bookTags.find(item => item.id === tag.id).color, '#123456');
+    if (operation === 'delete') assert.equal(h.page.bookTags.some(item => item.id === tag.id), false);
+    if (operation === 'create') assert.equal(h.page.bookTags.some(item => item.name === 'committed'), true);
+  }
+});
+
+test('tag field edits never undo a committed color or name when the canonical list refresh fails', async () => {
+  for (const first of ['color', 'name']) {
+    const h = tagsPageHarness(); h.page.openTagPanel(); const tag = h.page.bookTags[0]; h.page.editPanelTag(tag);
+    h.hooks.listBookTags = async () => { throw new Error('refresh unavailable'); };
+    if (first === 'color') {
+      await h.page.choosePanelTagColor('#112233'); assert.equal(h.hooks.bookTags[0].color, '#112233');
+      assert.equal(h.page.bookTags[0].color, '#315d53', 'stale UI snapshot is deliberately retained on refresh failure');
+      h.page.tagNameDraft = '新名称'; await h.page.savePanelTag();
+    } else {
+      h.page.tagNameDraft = '新名称'; await h.page.savePanelTag(); assert.equal(h.hooks.bookTags[0].name, '新名称');
+      assert.equal(h.page.bookTags[0].name, '文学'); await h.page.choosePanelTagColor('#112233');
+    }
+    assert.equal(h.hooks.bookTags[0].name, '新名称'); assert.equal(h.hooks.bookTags[0].color, '#112233');
+    assert.equal(h.calls.some(call => call[0] === 'updateBookTag'), false, 'independent field edits never send a full stale tag');
+    h.hooks.listBookTags = null; await h.page.reloadPanelTags();
+    assert.equal(h.page.bookTags[0].name, '新名称'); assert.equal(h.page.bookTags[0].color, '#112233');
+  }
+});
+
+test('tag write and refresh results after page release persist but cannot revive modal, drafts or notices', async () => {
+  for (const stage of ['write', 'refresh']) {
+    const h = tagsPageHarness(); h.page.openTagPanel(h.page.books[1]); const tag = h.page.bookTags[1]; const previous = clone(h.page.bookTagLinks);
+    const gate = deferred(); if (stage === 'write') h.hooks.addBookTag = () => gate.promise;
+    else h.hooks.listBookTagLinks = async () => { await gate.promise; return h.hooks.bookTagLinks; };
+    const pending = h.page.togglePanelBookTag(tag); await turn(); h.page.aboutToDisappear(); gate.resolve(); await pending;
+    assert.ok(h.hooks.bookTagLinks.some(link => link.bookId === 'tag-book-b' && link.tagId === tag.id));
+    assert.equal(h.page.tagPanel, false); assert.equal(h.page.tagBusy, false); assert.deepEqual(h.page.bookTagLinks, previous); assert.equal(h.page.noticeText, '');
+  }
+});
+
+function detailHarness(overrides = {}) {
+  const h = tagsPageHarness();
+  h.page.context = { filesDir: '/private' };
+  for (const book of h.hooks.books) h.hooks.bookDetails.set(book.id, bookDetailFixture(book));
+  h.detail = h.hooks.bookDetails.get(h.hooks.books[0].id);
+  Object.assign(h.detail, overrides);
+  return h;
+}
+
+test('book detail waits for reading writes, uses the stored last read date and requests daily pages by offset', async () => {
+  const h = detailHarness(); const { page, detail } = h;
+  const gate = deferred(); h.hooks.flush = () => gate.promise;
+  await page.openBookDetail(bookFixture('removed'));
+  assert.equal(page.route, 'shelf'); assert.equal(h.calls.length, 0);
+  const opening = page.openBookDetail(page.books[0]);
+  assert.equal(page.route, 'bookDetail'); assert.equal(page.detailLoading, true);
+  assert.deepEqual(h.calls, [['flush']]);
+  page.editBookDetail(); await page.readBookFromDetail();
+  assert.equal(page.detailEditing, false); assert.equal(page.activeBook, null);
+  detail.book.createdAt = new Date(2020, 4, 6, 12).getTime();
+  detail.book.lastReadAt = new Date(2026, 11, 12, 12).getTime();
+  detail.updatedAt = new Date(2026, 11, 14, 12).getTime();
+  gate.resolve(); await opening;
+  assert.deepEqual(h.calls.filter(c => c[0] === 'loadBookDetails'), [['loadBookDetails', detail.book.id, 0]]);
+  assert.deepEqual(page.bookDetails, detail); assert.equal(page.detailLoading, false);
+  assert.equal(page.detailDate(page.bookDetails.book.lastReadAt, true), '2026-12-12');
+  assert.equal(page.detailDate(0, true), '尚未阅读');
+  assert.match(originalPage, /detailFact\('最近阅读',\s*this\.detailDate\(this\.bookDetails!\.book\.lastReadAt,\s*true\)\)/);
+  assert.equal(h.calls.some(c => ['remember', 'startReading'].includes(c[0])), false);
+  detail.days = Array.from({ length: 51 }, (_, index) => ({
+    date: modelModule.exports.readingDateKey(new Date(2026, 11, 12 - index, 12).getTime()), durationMs: 1000, sessionCount: 1
+  }));
+  detail.dayCount = detail.days.length;
+  await page.reloadBookDetail(50);
+  assert.equal(page.bookDetails.dayOffset, 50); assert.deepEqual(page.bookDetails.days, detail.days.slice(50));
+  await page.changeBookRating(4.5);
+  assert.deepEqual(h.calls.filter(c => c[0] === 'loadBookDetails').at(-1), ['loadBookDetails', detail.book.id, 50]);
+  assert.equal(page.bookDetails.book.lastReadAt, detail.book.lastReadAt);
+});
+
+test('book detail keeps title and author drafts separate from immediate rating and cover changes until explicit save', async () => {
+  const h = detailHarness(); const { page, detail } = h; const original = clone(detail.book);
+  await page.openBookDetail(page.books[0]);
+  await page.chooseBookCover(); assert.equal(h.calls.some(c => c[0] === 'select'), false);
+  page.editBookDetail(); assert.equal(page.detailTitleDraft, original.title); assert.equal(page.detailAuthorDraft, original.author);
+  page.detailTitleDraft = '  我的书名  '; page.detailAuthorDraft = '  我的作者  ';
+  await page.changeBookRating(4.5); assert.equal(page.detailRatingValue, 4.5); assert.equal(detail.rating, 4.5);
+  const before = page.shelfBookKey(page.books[0]);
+  h.hooks.select = async () => ['file://docs/cover.jpg']; await page.chooseBookCover();
+  const options = h.calls.find(c => c[0] === 'select')[1];
+  assert.equal(options.maxSelectNumber, 1); assert.match(options.fileSuffixFilters.join(','), /\.png/);
+  assert.deepEqual(h.calls.filter(c => c[0] === 'replaceBookCover'), [['replaceBookCover', original.id, 'file://docs/cover.jpg']]);
+  assert.equal(page.detailCoverPixelMap.path, detail.coverPath); assert.equal(page.shelfCoverPath(original.id), detail.coverPath);
+  assert.notEqual(page.shelfBookKey(page.books[0]), before);
+  assert.deepEqual(page.bookDetails.book, original); assert.equal(page.detailEditing, true);
+  assert.equal(page.detailTitleDraft, '  我的书名  '); assert.equal(page.detailAuthorDraft, '  我的作者  ');
+  assert.equal(h.calls.some(c => c[0] === 'saveBookMetadata'), false);
+  await page.saveBookDetail();
+  assert.deepEqual(h.calls.filter(c => c[0] === 'saveBookMetadata'), [['saveBookMetadata', original.id, '  我的书名  ', '  我的作者  ']]);
+  assert.equal(page.detailEditing, false); assert.equal(page.detailTitleDraft, ''); assert.equal(page.detailAuthorDraft, '');
+  assert.equal(page.bookDetails.book.title, '我的书名'); assert.equal(page.bookDetails.book.author, '我的作者');
+  assert.equal(page.books[0].title, '我的书名'); assert.equal(page.bookDetails.rating, 4.5);
+  assert.equal(page.bookDetails.coverPath, detail.coverPath); assert.equal(page.bookDetails.metadataEdited, true);
+  await page.changeBookRating(0); assert.equal(page.detailRatingValue, 0); assert.equal(detail.rating, 0);
+  page.closeBookDetail(); assert.equal(page.route, 'shelf');
+});
+
+test('book detail blocks duplicate saves and navigation during a write and preserves newer drafts through confirmation', async () => {
+  const h = detailHarness(); const { page } = h; await page.openBookDetail(page.books[0]); page.editBookDetail();
+  page.detailTitleDraft = '提交中'; page.detailAuthorDraft = '作者';
+  const gate = deferred(); h.hooks.saveBookMetadata = () => gate.promise;
+  const pending = page.saveBookDetail(); assert.equal(page.detailBusy, true);
+  await page.saveBookDetail(); await page.changeBookRating(5); await page.chooseBookCover(); await page.readBookFromDetail();
+  assert.equal(page.onBackPress(), true); page.openShelf(); assert.equal(page.route, 'bookDetail');
+  assert.equal(page.detailEditing, true); assert.equal(h.calls.filter(c => c[0] === 'saveBookMetadata').length, 1);
+  assert.equal(h.calls.some(c => ['setBookRating', 'select'].includes(c[0])), false);
+  page.detailTitleDraft = '后续修改'; gate.resolve(); await pending;
+  assert.equal(page.detailEditing, true); assert.equal(page.detailTitleDraft, '后续修改');
+  assert.equal(page.bookDetails.book.title, '提交中'); assert.equal(page.detailBusy, false);
+});
+
+test('book detail distinguishes failed writes from failed refreshes for metadata, rating and cover, then retries without rewriting', async () => {
+  for (const field of ['saveBookMetadata', 'setBookRating', 'replaceBookCover']) {
+    for (const committed of [false, true]) {
+      const h = detailHarness(); const { page, detail } = h; const previous = clone(detail);
+      await page.openBookDetail(page.books[0]); page.editBookDetail();
+      page.detailTitleDraft = '新书名'; page.detailAuthorDraft = '新作者';
+      h.hooks.select = async () => ['file://docs/new.webp'];
+      const fail = async () => { throw new Error('disk busy'); };
+      if (committed) h.hooks.loadBookDetails = fail;
+      else h.hooks[field] = fail;
+      if (field === 'saveBookMetadata') await page.saveBookDetail();
+      if (field === 'setBookRating') await page.changeBookRating(1.5);
+      if (field === 'replaceBookCover') await page.chooseBookCover();
+      assert.match(page.noticeText, committed ? /已(?:保存|更换).*刷新失败.*disk busy/ : /未(?:保存|更换).*disk busy/);
+      assert.equal(page.detailEditing, true); assert.equal(page.detailTitleDraft, '新书名'); assert.equal(page.detailAuthorDraft, '新作者');
+      assert.equal(page.detailBusy, false); assert.equal(page.detailLoading, false);
+      assert.equal(page.detailRatingValue, committed && field === 'setBookRating' ? 1.5 : previous.rating);
+      if (!committed) assert.deepEqual(detail, previous);
+      else if (field === 'saveBookMetadata') assert.equal(detail.book.title, '新书名');
+      else if (field === 'replaceBookCover') assert.notEqual(detail.coverPath, previous.coverPath);
+      else assert.equal(detail.rating, 1.5);
+      h.hooks.loadBookDetails = null; await page.reloadBookDetail();
+      assert.deepEqual(page.bookDetails, detail); assert.equal(page.detailError, '');
+      assert.equal(h.calls.filter(c => c[0] === field).length, 1, 'refresh must not repeat the write');
+      page.aboutToDisappear();
+    }
+  }
+});
+
+test('book detail tag management targets only the edited book and Back dismisses notice, tag panel, draft and detail in order', async () => {
+  const h = detailHarness(); const { page } = h; const [book, other] = page.books;
+  await page.openBookDetail(book); page.openTagPanel(book); assert.equal(page.tagPanel, false);
+  page.editBookDetail(); page.detailTitleDraft = '暂存'; page.openTagPanel(other); assert.equal(page.tagPanel, false);
+  page.openTagPanel(page.bookDetails.book); assert.equal(page.tagPanel, true); assert.equal(page.tagBookTarget.id, book.id);
+  const tag = page.bookTags[0]; await page.togglePanelBookTag(tag);
+  assert.equal(page.tagsForBook(book.id).some(item => item.id === tag.id), false);
+  assert.equal(page.tagsForBook(other.id).some(item => item.id === tag.id), true);
+  await page.saveBookDetail(); await page.changeBookRating(2); await page.chooseBookCover();
+  assert.equal(h.calls.some(c => ['setBookRating', 'select', 'saveBookMetadata'].includes(c[0])), false);
+  page.tagNameDraft = '临时标签'; page.showNotice('提醒');
+  assert.equal(page.onBackPress(), true); assert.equal(page.noticeText, ''); assert.equal(page.tagPanel, true);
+  assert.equal(page.onBackPress(), true); assert.equal(page.tagPanel, false); assert.equal(page.tagNameDraft, '');
+  assert.equal(page.detailTitleDraft, '暂存'); assert.equal(page.detailEditing, true);
+  assert.equal(page.onBackPress(), true); assert.equal(page.detailEditing, false); assert.equal(page.detailTitleDraft, '');
+  assert.equal(page.route, 'bookDetail'); assert.equal(page.bookDetails.book.title, book.title);
+  assert.equal(page.onBackPress(), true); assert.equal(page.route, 'shelf'); assert.equal(page.bookDetails, null);
+  assert.equal(page.detailSessionId, ''); assert.equal(page.detailBookId, ''); assert.equal(page.onBackPress(), false);
+});
+
+test('book detail picker cancellation, failure and stale same-book selection preserve the current draft', async () => {
+  const h = detailHarness({ coverPath: '/private/old.png' }); const { page } = h;
+  await page.openBookDetail(page.books[0]); page.editBookDetail();
+  const first = page.detailCoverPixelMap; const session = page.detailSessionId;
+  page.detailTitleDraft = '保留草稿';
+  for (const result of [[], [''], ['one', 'two']]) {
+    h.hooks.select = async () => result;
+    await page.chooseBookCover();
+    assert.equal(page.detailBusy, false); assert.equal(page.noticeText, '');
+    assert.equal(page.detailTitleDraft, '保留草稿'); assert.equal(page.detailCoverPixelMap, first);
+  }
+  h.hooks.select = async () => { throw new Error('picker unavailable'); };
+  await page.chooseBookCover(); assert.match(page.noticeText, /封面未更换.*picker unavailable/); page.clearNotice();
+  const oldPicker = deferred(); h.hooks.select = () => oldPicker.promise;
+  const pending = page.chooseBookCover(); assert.equal(page.detailBusy, true);
+  page.aboutToDisappear(); assert.equal(first.releases, 1); assert.equal(page.detailCoverPixelMap, null);
+  page.applicationVisible = true; page.openShelf(); await page.openBookDetail(page.books[0]); page.editBookDetail();
+  assert.notEqual(page.detailSessionId, session); page.detailTitleDraft = '新会话';
+  const newPicker = deferred(); h.hooks.select = () => newPicker.promise;
+  const current = page.chooseBookCover(); oldPicker.resolve(['file://docs/old.jpg']); await pending;
+  assert.equal(page.detailBusy, true); assert.equal(page.detailTitleDraft, '新会话');
+  assert.equal(page.noticeText, ''); assert.equal(h.calls.some(c => c[0] === 'replaceBookCover'), false);
+  newPicker.resolve([]); await current; assert.equal(page.detailBusy, false); page.aboutToDisappear();
+});
+
+test('book detail ignores superseded reads, rejected old requests and mismatched rows', async () => {
+  const h = detailHarness(); const { page, detail } = h;
+  await page.openBookDetail(page.books[0]);
+  for (const lateError of [false, true]) {
+    const gate = deferred(); h.hooks.loadBookDetails = () => gate.promise;
+    const older = page.reloadBookDetail(50); await turn();
+    h.hooks.loadBookDetails = null; await page.reloadBookDetail(0);
+    if (lateError) gate.reject(new Error('obsolete read'));
+    else gate.resolve({ ...detail, rating: 0, dayOffset: 50 });
+    await older; assert.deepEqual(page.bookDetails, detail); assert.equal(page.detailError, '');
+    assert.equal(page.detailLoading, false); assert.equal(page.detailRatingValue, detail.rating);
+  }
+  h.hooks.loadBookDetails = async () => bookDetailFixture(page.books[1]); await page.reloadBookDetail();
+  assert.match(page.detailError, /不匹配/); assert.deepEqual(page.bookDetails, detail);
+  h.hooks.loadBookDetails = null; await page.reloadBookDetail(); assert.equal(page.detailError, '');
+});
+
+test('book detail releases old, superseded and unmounted covers exactly once and retries failed decodes', async () => {
+  const h = detailHarness({ coverPath: 'first.png' }); const { page, detail } = h;
+  await page.openBookDetail(page.books[0]); const first = page.detailCoverPixelMap;
+  await page.reloadBookDetail(); assert.equal(page.detailCoverPixelMap, first); assert.equal(first.releases, 0);
+  const gate = deferred(); const late = coverPixels('late.png'); detail.coverPath = late.path;
+  h.hooks.loadBookCoverPixelMap = () => gate.promise;
+  const older = page.reloadBookDetail(); await turn();
+  h.hooks.loadBookCoverPixelMap = null; detail.coverPath = 'current.png'; await page.reloadBookDetail();
+  const current = page.detailCoverPixelMap; assert.equal(first.releases, 1);
+  gate.resolve(late); await older; assert.equal(late.releases, 1); assert.equal(page.detailCoverPixelMap, current);
+  detail.coverPath = 'broken.png'; h.hooks.loadBookCoverPixelMap = async () => { throw new Error('invalid image'); };
+  await page.reloadBookDetail(); assert.equal(current.releases, 1); assert.equal(page.detailCoverUnavailable, true);
+  assert.equal(page.detailCoverPixelMap, null); assert.equal(page.detailActionReady(), true);
+  h.hooks.loadBookCoverPixelMap = null; await page.reloadBookDetail(); const retried = page.detailCoverPixelMap;
+  assert.equal(retried.path, detail.coverPath); assert.equal(page.detailCoverUnavailable, false);
+  const pending = deferred(); const gone = coverPixels('gone.png'); detail.coverPath = gone.path;
+  h.hooks.loadBookCoverPixelMap = () => pending.promise; const loading = page.reloadBookDetail(); await turn();
+  page.aboutToDisappear(); pending.resolve(gone); await loading;
+  assert.equal(retried.releases, 1); assert.equal(gone.releases, 1); assert.equal(page.detailCoverPixelMap, null);
+  assert.equal(page.bookDetails, null); assert.equal(page.detailLoading, false);
+});
+
+test('book detail returns from reading to the originating session with fresh progress and the same shelf page', async () => {
+  const h = detailHarness({ coverPath: 'a.png' }); const { page } = h;
+  h.hooks.books.push(...Array.from({ length: 50 }, (_, i) => ({ ...bookFixture('new-' + i), lastReadAt: 100 + i })));
+  await page.reloadBooks(); page.shelfPageIndex = 1;
+  const target = page.visibleShelf()[0]; const detail = h.hooks.bookDetails.get(target.id);
+  await page.openBookDetail(target); const session = page.detailSessionId; const original = page.detailCoverPixelMap;
+  assert.ok(original); await page.readBookFromDetail();
+  assert.equal(page.route, 'reader'); assert.equal(page.activeBook.id, target.id);
+  assert.equal(page.readerReturnRoute, 'bookDetail'); assert.equal(page.readerDetailSessionId, session);
+  assert.equal(original.releases, 1); assert.equal(page.detailCoverPixelMap, null);
+  const gate = deferred(); h.hooks.flush = () => gate.promise;
+  const closing = page.closeReader(); await turn(); assert.equal(page.route, 'reader');
+  detail.book.progress = 0.77; detail.book.lastReadAt = 8000; detail.totalDurationMs += 37000;
+  gate.resolve(); await closing;
+  assert.equal(page.route, 'bookDetail'); assert.equal(page.detailSessionId, session);
+  assert.deepEqual(page.bookDetails, detail); assert.equal(page.readerDetailSessionId, '');
+  const restored = page.detailCoverPixelMap; assert.ok(restored); assert.notEqual(restored, original);
+  page.closeBookDetail(); assert.equal(restored.releases, 1); assert.equal(page.route, 'shelf');
+  assert.equal(page.shelfPageIndex, 1); assert.equal(page.books.find(item => item.id === target.id).progress, 0.77);
+});
+
+test('book detail ignores a delayed file check after switching books or entering edit mode', async () => {
+  const h = detailHarness(); const { page } = h; const [a, b] = page.books;
+  await page.openBookDetail(a); const pending = deferred(); page.store.hasBookFile = () => pending.promise;
+  const opening = page.readBookFromDetail(); page.closeBookDetail(); await page.openBookDetail(b);
+  pending.resolve(true); await opening;
+  assert.equal(page.activeBook, null); assert.equal(page.bookDetails.book.id, b.id);
+  const edit = deferred(); page.store.hasBookFile = () => edit.promise;
+  const again = page.readBookFromDetail(); page.editBookDetail(); edit.resolve(true); await again;
+  assert.equal(page.route, 'bookDetail'); assert.equal(page.detailEditing, true); assert.equal(page.activeBook, null);
+  page.cancelBookDetailEdit(); page.store.hasBookFile = async () => false; await page.readBookFromDetail();
+  assert.match(page.noticeText, /文件已丢失/); assert.equal(page.route, 'bookDetail');
+});
+
+test('shelf sort menu keeps direction through filters, reload and group removal, and ignores stale actions', async () => {
+  const h = tagsPageHarness(); const { page, hooks } = h; page.context = {};
+  hooks.books[0].author = 'Ada'; hooks.books[1].author = 'Zoe'; hooks.books[2].author = 'Carl';
+  hooks.groups = [{ id: 'g', name: '小说', createdAt: 1 }];
+  hooks.assignments = hooks.books.map(item => ({ bookId: item.id, groupId: 'g' }));
+  hooks.shelfSettings = { sort: 'title', format: 'epub', status: 'reading', group: 'g' };
+  await page.loadApplication(); assert.equal(page.shelfSortLabel(), '书名 ↑');
+  page.chooseTagFilter('tag-a'); await page.selectShelfSort('author', 'desc');
+  assert.equal(page.shelfSortLabel(), '作者 ↓'); assert.deepEqual(page.shelfBooks.map(b => b.author), ['Zoe', 'Ada']);
+  assert.deepEqual(h.savedShelfSettings.at(-1), { ...page.shelfSettings, sort: 'author', direction: 'desc', group: 'g', format: 'epub', status: 'reading' });
+  await page.updateShelf('author', 'all', 'all'); await page.loadApplication();
+  assert.equal(page.shelfSortLabel(), '作者 ↓'); assert.equal(page.shelfSettings.group, 'g');
+  hooks.groups = []; await page.reloadBooks(); assert.equal(page.shelfSettings.group, 'all');
+  assert.equal(page.shelfSettings.direction, 'desc'); await page.selectShelfSort('author', 'asc');
+  assert.deepEqual(page.shelfBooks.map(b => b.author), ['Ada', 'Zoe']);
+  const count = h.savedShelfSettings.length; page.openTagPanel(); await page.selectShelfSort('recent', 'desc');
+  page.closeTagPanel(); page.openLibrarySearch(); await page.selectShelfSort('progress', 'desc');
+  assert.equal(h.savedShelfSettings.length, count); assert.equal(page.shelfSortLabel(), '作者 ↑');
+});
+
+function folderHarness() {
+  const h = createHarness();
+  h.page.isLoading = false; h.page.applicationVisible = true;
+  h.hooks.books = ['a', 'b', 'c', 'd'].map(id => bookFixture('folder-' + id));
+  h.hooks.groups = [{ id: 'folder-g', name: '小说', createdAt: 1 }];
+  h.hooks.assignments = h.hooks.books.slice(0, 3).map(book => ({ bookId: book.id, groupId: 'folder-g' }));
+  return h;
+}
+
+test('folder derivation groups filtered direct members in sorted order without mutating input or losing stale assignments', () => {
+  const books = ['a', 'c', 'b', 'd', 'e'].map(id => bookFixture(id));
+  const groups = [{ id: 'g1', name: '小说' }, { id: 'g2', name: '历史' }];
+  const assignments = [{ bookId: 'a', groupId: 'g1' }, { bookId: 'b', groupId: 'g1' },
+    { bookId: 'c', groupId: 'g2' }, { bookId: 'd', groupId: 'missing' }];
+  const original = clone({ books, groups, assignments });
+  const entries = shelfModule.exports.deriveShelfEntries(books, assignments, groups);
+  assert.deepEqual(entries.map(entry => [entry.id, entry.books.map(book => book.id)]),
+    [['folder:g1', ['a', 'b']], ['book:c', ['c']], ['book:d', ['d']], ['book:e', ['e']]]);
+  assert.equal(entries[0].name, '小说');
+  assert.deepEqual(shelfModule.exports.deriveShelfEntries(books.filter(book => book.id !== 'b'), assignments, groups)
+    .map(entry => entry.id), ['book:a', 'book:c', 'book:d', 'book:e'], 'filter to one member yields a draggable book');
+  assert.deepEqual(shelfModule.exports.deriveShelfEntries(books, assignments, groups, 'g1')
+    .map(entry => entry.id), ['book:a', 'book:b']);
+  assert.deepEqual({ books, groups, assignments }, original);
+});
+
+test('folder cards paginate after grouping, expand to bounded member pages and restore the parent page', async () => {
+  const h = folderHarness();
+  const members = Array.from({ length: 70 }, (_, i) => ({ ...bookFixture('member-' + i), lastReadAt: 200 + i }));
+  const singles = Array.from({ length: 60 }, (_, i) => ({ ...bookFixture('single-' + i), lastReadAt: 100 + i }));
+  h.hooks.books = [...members, ...singles];
+  h.hooks.assignments = members.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
+  await h.page.reloadBooks();
+  assert.equal(h.page.shelfBooks.length, 130); assert.equal(h.page.shelfEntries.length, 61);
+  assert.equal(h.page.visibleShelfEntries().length, 50); h.page.shelfPageIndex = 1;
+  assert.equal(h.page.visibleShelfEntries().length, 11);
+  h.page.openShelfFolder('folder-g'); assert.equal(h.page.shelfEntries.length, 70);
+  assert.equal(h.page.visibleShelfEntries().length, 50); h.page.shelfPageIndex = 1;
+  assert.equal(h.page.visibleShelfEntries().length, 20); assert.equal(h.page.shelfFolderMemberCount(), 70);
+  assert.equal(h.page.onBackPress(), true); assert.equal(h.page.openedShelfGroupId, '');
+  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries().length, 11);
+  assert.equal(h.page.onBackPress(), false);
+});
+
+test('internal book drag commits once, refreshes membership together and keeps group cards from becoming draggable', async () => {
+  const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
+  assert.deepEqual(h.page.startShelfBookDrag(a), {}, 'collapsed folder is not a draggable book');
+  assert.equal(h.page.startShelfBookDrag(d).extraInfo, d.id);
+  const gate = deferred(); let writes = 0;
+  h.hooks.dropBookOntoBook = async (source, target) => {
+    writes++; assert.deepEqual([source, target], [d.id, a.id]); await gate.promise;
+    h.hooks.assignments.push({ bookId: source, groupId: 'folder-g' }); return h.hooks.groups[0];
+  };
+  const moving = h.page.dropShelfBook(a); assert.equal(h.page.groupBusy, true);
+  assert.equal(h.page.onBackPress(), true); await h.page.openSettings(); assert.equal(h.page.route, 'shelf');
+  h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a); assert.equal(writes, 1);
+  gate.resolve(); await moving;
+  assert.equal(h.page.groupBusy, false); assert.equal(h.page.shelfDraggedBookId, '');
+  assert.equal(h.page.shelfEntries.length, 1); assert.equal(h.page.shelfEntries[0].books.length, 4);
+  assert.deepEqual(h.page.shelfAssignments, h.hooks.assignments); assert.match(h.page.noticeText, /已移入“小说”/);
+});
+
+test('drag ignores external drops, self targets, filtered-out sessions and non-shelf routes', async () => {
+  const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
+  await h.page.dropShelfBook(a); h.page.startShelfBookDrag(d); await h.page.dropShelfBook(d);
+  h.page.startShelfBookDrag(d); h.page.changeShelfQuery('folder-a'); await h.page.dropShelfBook(a);
+  h.page.changeShelfQuery(''); h.page.startShelfBookDrag(d); h.page.route = 'settings'; await h.page.dropShelfBook(a);
+  h.page.route = 'shelf'; h.page.tagPanel = true; h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a);
+  assert.equal(h.calls.filter(call => call[0] === 'dropBookOntoBook').length, 0);
+  assert.equal(h.page.shelfDraggedBookId, ''); assert.equal(h.page.groupBusy, false);
+});
+
+test('drop errors preserve the view and committed refresh failures offer a real recovery path', async () => {
+  const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
+  const previous = clone({ groups: h.page.shelfGroups, assignments: h.page.shelfAssignments, entries: h.page.shelfEntries });
+  h.hooks.dropBookOntoBook = async () => { throw new Error('transaction failed'); };
+  h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a);
+  assert.deepEqual(h.page.shelfAssignments, previous.assignments); assert.match(h.page.noticeText, /拖放分组失败/);
+  h.hooks.dropBookOntoBook = async () => {
+    h.hooks.assignments.push({ bookId: d.id, groupId: 'folder-g' }); h.hooks.groups[0].name = '已提交'; return h.hooks.groups[0];
+  };
+  h.hooks.listShelfBookGroups = async () => { throw new Error('read failed'); };
+  h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a);
+  assert.deepEqual({ groups: h.page.shelfGroups, assignments: h.page.shelfAssignments, entries: h.page.shelfEntries }, previous,
+    'no mixed old/new groups and membership are published');
+  assert.match(h.page.noticeText, /分组已保存，书架刷新失败/); assert.equal(h.page.groupBusy, false);
+  h.hooks.listShelfBookGroups = null; await h.page.reloadShelfOrganization();
+  assert.equal(h.page.shelfGroups[0].name, '已提交'); assert.equal(h.page.shelfEntries[0].books.length, 4);
+});
+
+test('late drag refresh and error callbacks cannot publish after the page is released', async () => {
+  for (const fail of [false, true]) {
+    const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
+    const previous = clone(h.page.shelfAssignments); const gate = deferred();
+    h.hooks.dropBookOntoBook = () => gate.promise;
+    h.page.startShelfBookDrag(d); const moving = h.page.dropShelfBook(a);
+    h.page.aboutToDisappear(); assert.equal(h.page.groupBusy, false);
+    h.page.noticeText = 'new lifecycle';
+    if (fail) gate.reject(new Error('late failure')); else gate.resolve(h.hooks.groups[0]);
+    await moving; assert.deepEqual(h.page.shelfAssignments, previous);
+    assert.equal(h.page.noticeText, 'new lifecycle'); assert.equal(h.page.shelfOrganizationId, '');
+  }
+});
+
+test('opened folder supports rename and single-book move-out with rollback feedback', async () => {
+  const h = folderHarness(); await h.page.reloadBooks(); const [a, b] = h.hooks.books;
+  h.page.openShelfFolder('folder-g'); h.page.editShelfFolder();
+  assert.equal(h.page.groupPanel, true); assert.equal(h.page.renamingGroupId, 'folder-g');
+  h.page.groupNameDraft = '文学'; await h.page.renameShelfGroup(h.page.shelfGroups[0]); h.page.closeGroupPanel();
+  assert.equal(h.page.openedShelfGroupName(), '文学'); assert.equal(h.page.openedShelfGroupId, 'folder-g');
+  h.hooks.setBookShelfGroup = async () => { throw new Error('rollback'); };
+  await h.page.moveBookOutOfFolder(a); assert.equal(h.page.shelfEntries.length, 3); assert.match(h.page.noticeText, /移出文件夹失败/);
+  h.hooks.setBookShelfGroup = null; await h.page.moveBookOutOfFolder(a);
+  assert.equal(h.page.shelfEntries.length, 2); assert.equal(h.page.shelfFolderMemberCount(), 2);
+  assert.ok(h.page.shelfEntries.some(entry => entry.books[0].id === b.id)); assert.equal(h.hooks.books.length, 4);
+  assert.ok(!h.page.shelfAssignments.some(item => item.bookId === a.id));
+  await h.page.moveBookOutOfFolder(a); assert.equal(h.page.shelfEntries.length, 2, 'stale move is ignored');
+});
+
+test('dissolving a filtered folder requires confirmation and removes all direct members including hidden books', async () => {
+  const h = folderHarness(); await h.page.reloadBooks();
+  h.page.openShelfFolder('folder-g'); h.page.changeShelfQuery('folder-a');
+  assert.equal(h.page.shelfEntries.length, 1); assert.equal(h.page.shelfFolderMemberCount(), 3);
+  await h.page.dissolveShelfFolder(); assert.equal(h.hooks.groups.length, 1);
+  assert.equal(h.page.confirmDeleteGroupId, 'folder-g');
+  await h.page.dissolveShelfFolder();
+  assert.deepEqual(h.hooks.assignments, []); assert.equal(h.hooks.groups.length, 0);
+  assert.equal(h.page.openedShelfGroupId, ''); assert.equal(h.page.confirmDeleteGroupId, '');
+  assert.equal(h.hooks.books.length, 4); assert.equal(h.page.shelfBooks.length, 1, 'query is retained');
+  h.page.changeShelfQuery(''); assert.equal(h.page.shelfEntries.length, 4);
+});
+
+test('detail navigation returns to the same opened folder and member page', async () => {
+  const h = folderHarness();
+  h.hooks.books = Array.from({ length: 65 }, (_, i) => ({ ...bookFixture('folder-member-' + i), lastReadAt: i }));
+  h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
+  for (const book of h.hooks.books) h.hooks.bookDetails.set(book.id, bookDetailFixture(book));
+  await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
+  const book = h.page.visibleShelfEntries()[0].books[0];
+  await h.page.openBookDetail(book); assert.equal(h.page.route, 'bookDetail'); h.page.closeBookDetail();
+  assert.equal(h.page.route, 'shelf'); assert.equal(h.page.openedShelfGroupId, 'folder-g');
+  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries()[0].books[0].id, book.id);
+});
+
+test('direct reading returns to the opened folder member page and clamps after filtered members disappear', async () => {
+  const h = folderHarness();
+  h.hooks.books = Array.from({ length: 65 }, (_, i) => ({ ...bookFixture('direct-folder-' + i), lastReadAt: i }));
+  h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
+  await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
+  let book = h.page.visibleShelfEntries()[0].books[0];
+  await h.page.openBook(book); await h.page.closeReader();
+  assert.equal(h.page.route, 'shelf'); assert.equal(h.page.openedShelfGroupId, 'folder-g');
+  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries()[0].books[0].id, book.id);
+  await h.page.openBook(book); h.hooks.books = h.hooks.books.slice(0, 10); await h.page.closeReader();
+  assert.equal(h.page.shelfPageIndex, 0); assert.equal(h.page.shelfEntries.length, 10);
+});
+
+test('folder rename and move-out keep the current member page, with a bounded last page', async () => {
+  const h = folderHarness();
+  h.hooks.books = Array.from({ length: 52 }, (_, i) => ({ ...bookFixture('paged-folder-' + i), lastReadAt: i }));
+  h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
+  await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
+  h.page.editShelfFolder(); h.page.groupNameDraft = '保留页码';
+  await h.page.renameShelfGroup(h.page.shelfGroups[0]); h.page.closeGroupPanel();
+  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.openedShelfGroupName(), '保留页码');
+  await h.page.moveBookOutOfFolder(h.page.visibleShelfEntries()[0].books[0]);
+  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries().length, 1);
+  await h.page.moveBookOutOfFolder(h.page.visibleShelfEntries()[0].books[0]);
+  assert.equal(h.page.shelfPageIndex, 0); assert.equal(h.page.visibleShelfEntries().length, 50);
+});
+
+test('pending folder refresh and rename never restore an old page onto changed filters', async () => {
+  for (const action of ['refresh', 'rename']) {
+    const h = folderHarness();
+    h.hooks.books = Array.from({ length: 120 }, (_, i) => ({ ...bookFixture('filter-folder-' + i), lastReadAt: i }));
+    h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
+    await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
+    const gate = deferred();
+    h.hooks.listShelfGroups = () => gate.promise;
+    h.page.groupNameDraft = '新名称';
+    const operation = action === 'refresh' ? h.page.reloadShelfOrganization() : h.page.renameShelfGroup(h.page.shelfGroups[0]);
+    await turn();
+    h.page.changeShelfQuery('filter-folder-1');
+    assert.equal(h.page.shelfPageIndex, 0);
+    gate.resolve(clone(h.hooks.groups)); await operation;
+    assert.equal(h.page.shelfPageIndex, 0, action + ' respects the newer query');
+    assert.ok(h.page.shelfEntries.every(entry => entry.books[0].title.includes('filter-folder-1')));
+  }
+});
+
+test('legacy four-field reader settings load, persist and remain backward compatible', async () => {
+  const h = createHarness();
+  const legacy = { fontSize: 23, lineHeight: 1.7, theme: 'paper', flow: 'paginated' };
+  h.hooks.readerSettings = legacy;
+  h.page.settings = await h.store.loadSettings();
+  assert.deepEqual(h.page.settings, legacy);
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('legacy-settings'); h.page.activeSessionId = 'legacy-session';
+  await h.page.cycleTheme();
+  assert.deepEqual(h.page.settings, { ...legacy, theme: 'sepia' });
+  assert.deepEqual(h.savedReaderSettings.at(-1), { ...legacy, theme: 'sepia' });
+  const command = h.commands.find(item => item.type === 'settings');
+  assert.deepEqual(command.settings, { ...legacy, theme: 'sepia' });
+  assert.equal(Object.hasOwn(command.settings, 'typography'), false);
+});
+
+test('reader typography patches are bounded, persisted and sent without losing legacy settings', async () => {
+  const h = createHarness();
+  const legacy = { fontSize: 21, lineHeight: 1.9, theme: 'sepia', flow: 'paginated' };
+  h.page.settings = legacy;
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('typography-settings'); h.page.activeSessionId = 'typography-session';
+  await h.page.patchReaderTypography({ useBookStyles: true, paragraphSpacing: 99, letterSpacing: -99,
+    wordSpacing: 99, fontWeight: 450, headingScale: 9, indent: -9, textAlign: 'unknown', sideMargin: 99,
+    topMargin: -10, bottomMargin: 999, maxColumnCount: 3, columnThreshold: 1, writingMode: 'vertical-rl', fontFamily: 'book' });
+
+  const expectedTypography = {
+    useBookStyles: true, paragraphSpacing: 5, letterSpacing: -3, wordSpacing: 7, fontWeight: 500,
+    headingScale: 2, indent: -0.5, textAlign: 'justify', sideMargin: 20, topMargin: 0, bottomMargin: 200,
+    maxColumnCount: 1, columnThreshold: 400, writingMode: 'vertical-rl', fontFamily: 'book', customFontId: ''
+  };
+  assert.deepEqual(h.page.settings, { ...legacy, typography: expectedTypography });
+  assert.deepEqual(h.savedReaderSettings.at(-1), h.page.settings);
+  assert.deepEqual(h.hooks.readerSettings, h.page.settings);
+  assert.deepEqual(h.commands.at(-1).settings, h.page.settings);
+
+  const writes = h.savedReaderSettings.length;
+  const commandCount = h.commands.length;
+  await h.page.changeFont(1);
+  assert.equal(h.savedReaderSettings.length, writes, 'book styles keep the font-size control inert');
+  assert.equal(h.commands.length, commandCount);
+
+  await h.page.cycleTheme();
+  assert.deepEqual(h.page.settings.typography, expectedTypography, 'theme changes preserve typography preferences');
+  assert.deepEqual(h.commands.at(-1).settings.typography, expectedTypography);
+});
+
+test('ReaderValidation keeps old payloads compact and rejects malformed typography values', () => {
+  const legacy = { fontSize: 14, lineHeight: 1.2, theme: 'dark', flow: 'scrolled' };
+  assert.deepEqual(readerValidationModule.exports.normalizeSettings(legacy), legacy);
+  const safe = readerValidationModule.exports.normalizeSettings({ ...legacy, typography: null });
+  assert.deepEqual(safe, legacy);
+  assert.deepEqual(readerValidationModule.exports.normalizeSettings(null), modelModule.exports.defaultReaderSettings());
+  assert.deepEqual(readerValidationModule.exports.normalizeTypography([]), modelModule.exports.defaultReaderTypography());
+  const validId = '12345678-1234-4234-8234-123456789abc';
+  const typography = modelModule.exports.defaultReaderTypography();
+  assert.equal(readerValidationModule.exports.normalizeTypography({ ...typography, customFontId: validId.toUpperCase() }).customFontId, validId);
+  for (const customFontId of ['not-a-uuid', '12345678-1234-4234-8234-123456789abz', '']) {
+    assert.equal(readerValidationModule.exports.normalizeTypography({ ...typography, customFontId }).customFontId, '');
+  }
+});
+
+test('generic reader font selection clears the custom font id and legacy settings stay four-field until typography is changed', async () => {
+  const h = createHarness();
+  const asset = fontFixture();
+  const legacy = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
+  h.page.settings = { ...legacy, typography: { ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id } };
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('font-selection'); h.page.activeSessionId = 'font-selection-session';
+  h.page.selectReaderFontFamily('serif');
+  for (let index = 0; index < 4; index++) await turn();
+  assert.equal(h.page.settings.typography.fontFamily, 'serif');
+  assert.equal(h.page.settings.typography.customFontId, '');
+  assert.equal(h.commands.at(-1).settings.typography.customFontId, '');
+  assert.deepEqual(h.savedReaderSettings.at(-1), h.page.settings);
+
+  h.page.settings = legacy;
+  await h.page.cycleTheme();
+  assert.deepEqual(h.page.settings, { ...legacy, theme: 'sepia' });
+  assert.equal(Object.hasOwn(h.page.settings, 'typography'), false);
+});
+
+test('font import cancellation and stale picker returns after panel or reader changes never import or apply', async () => {
+  for (const staleAction of ['cancel', 'panel', 'session', 'closed-reader']) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture('font-picker-' + staleAction));
+    prepareFontPanel(h);
+    const pickerResult = deferred();
+    h.hooks.select = () => pickerResult.promise;
+    const importing = h.page.importReaderFont();
+    await turn();
+    if (staleAction === 'panel') h.page.closeReaderTypography();
+    if (staleAction === 'session') {
+      h.page.activeBook = bookFixture('later-book'); h.page.activeSessionId = 'later-session';
+    }
+    if (staleAction === 'closed-reader') {
+      h.page.route = 'shelf'; h.page.activeBook = null; h.page.activeSessionId = '';
+      h.page.closeReaderTypography();
+    }
+    pickerResult.resolve(staleAction === 'cancel' ? [] : ['/picker/font.ttf']);
+    await importing;
+    assert.equal(h.calls.some(call => call[0] === 'fontImport'), false, staleAction + ' must not start storage import');
+    assert.equal(h.page.readerTypography().customFontId, '');
+    assert.equal(h.page.readerFontImporting, false, staleAction + ' must release the picker busy state');
+  }
+});
+
+test('a completed import refreshes the global font catalog but cannot apply after its panel closes', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture('font-import-close'));
+  prepareFontPanel(h);
+  h.hooks.select = async () => ['/picker/font.ttf'];
+  const gate = deferred(); h.hooks.fontImport = () => gate.promise;
+  const importing = h.page.importReaderFont();
+  for (let index = 0; index < 8 && !h.calls.some(call => call[0] === 'fontImport'); index++) await turn();
+  assert.ok(h.calls.some(call => call[0] === 'fontImport'));
+  h.page.closeReaderTypography();
+  const asset = fontFixture(); gate.resolve(asset); await importing;
+  assert.deepEqual(h.page.readerFonts, [asset], 'durable import is reflected by an unconditional catalog refresh');
+  assert.equal(h.page.readerTypography().customFontId, '');
+  assert.equal(h.page.readerFontImporting, false);
+});
+
+test('an import that crosses reader sessions refreshes the catalog without changing the later reader settings', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture('font-import-old'));
+  prepareFontPanel(h);
+  h.hooks.select = async () => ['/picker/font.ttf'];
+  const gate = deferred(); h.hooks.fontImport = () => gate.promise;
+  const importing = h.page.importReaderFont();
+  for (let index = 0; index < 8 && !h.calls.some(call => call[0] === 'fontImport'); index++) await turn();
+  const laterBook = bookFixture('font-import-new');
+  h.page.activeBook = laterBook; h.page.activeSessionId = 'font-import-new-session';
+  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: modelModule.exports.defaultReaderTypography() };
+  const asset = fontFixture(); gate.resolve(asset); await importing;
+  assert.deepEqual(h.page.readerFonts, [asset]);
+  assert.equal(h.page.readerTypography().customFontId, '');
+  assert.equal(h.commands.some(command => command.type === 'settings' && command.bookId === laterBook.id), false);
+  assert.equal(h.page.readerFontImporting, false);
+});
+
+test('deleting the current font saves its replacement first, refuses removal on persistence failure, and clears busy state across sessions', async () => {
+  const asset = fontFixture();
+  const h = createHarness();
+  await h.openReadyBook(bookFixture('font-delete'));
+  prepareFontPanel(h, [asset]);
+  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
+    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
+  } };
+  h.page.readerFontPendingDeleteId = asset.id;
+  await h.page.removeReaderFont(asset);
+  assert.equal(h.page.readerTypography().customFontId, '');
+  const writeIndex = h.calls.findIndex(call => call[0] === 'saveSettings');
+  const removeIndex = h.calls.findIndex(call => call[0] === 'fontRemove');
+  assert.ok(writeIndex >= 0 && removeIndex > writeIndex, 'persisting the generic font precedes deleting the asset');
+  assert.deepEqual(h.page.readerFonts, []);
+  assert.equal(h.page.readerFontImporting, false);
+
+  const failed = createHarness();
+  await failed.openReadyBook(bookFixture('font-delete-failed'));
+  prepareFontPanel(failed, [asset]);
+  failed.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
+    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
+  } };
+  failed.page.readerFontPendingDeleteId = asset.id;
+  failed.hooks.saveSettings = async () => { throw new Error('disk unavailable'); };
+  await failed.page.removeReaderFont(asset);
+  assert.equal(failed.calls.some(call => call[0] === 'fontRemove'), false);
+  assert.equal(failed.page.readerTypography().customFontId, asset.id, 'failed settings save rolls back selection');
+  assert.equal(failed.page.readerFontImporting, false);
+  assert.match(failed.page.noticeText, /无法确认保存字体切换/);
+
+  const switched = createHarness();
+  await switched.openReadyBook(bookFixture('font-delete-old'));
+  prepareFontPanel(switched, [asset]);
+  switched.page.readerFontPendingDeleteId = asset.id;
+  const removeGate = deferred(); switched.hooks.fontRemove = () => removeGate.promise;
+  const removing = switched.page.removeReaderFont(asset);
+  for (let index = 0; index < 8 && !switched.calls.some(call => call[0] === 'fontRemove'); index++) await turn();
+  switched.page.activeBook = bookFixture('font-delete-new'); switched.page.activeSessionId = 'font-delete-new-session';
+  removeGate.resolve(); await removing;
+  assert.equal(switched.page.readerFontImporting, false, 'operation token releases busy state after a session switch');
+  assert.deepEqual(switched.page.readerFonts, []);
+});
+
+test('deleting a font after a pending generic selection waits for a second confirmed settings save', async () => {
+  const asset = fontFixture();
+  for (const secondWriteFails of [true, false]) {
+    const h = createHarness();
+    await h.openReadyBook(bookFixture('font-delete-pending-' + secondWriteFails));
+    prepareFontPanel(h, [asset]);
+    const selected = { ...modelModule.exports.defaultReaderSettings(), typography: {
+      ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
+    } };
+    h.page.settings = selected;
+    h.hooks.readerSettings = clone(selected);
+
+    const firstWrite = deferred();
+    const secondWrite = deferred();
+    let writeCount = 0;
+    h.hooks.saveSettings = () => (++writeCount === 1 ? firstWrite.promise : secondWrite.promise);
+
+    h.page.selectReaderFontFamily('system');
+    assert.equal(writeCount, 1, 'the generic selection starts the first pending write');
+    assert.equal(h.page.readerTypography().customFontId, '', 'the UI optimistically shows the replacement');
+    h.page.readerFontPendingDeleteId = asset.id;
+    const removing = h.page.removeReaderFont(asset);
+    assert.equal(writeCount, 2, 'deletion explicitly saves the currently visible replacement again');
+    assert.deepEqual(h.savedReaderSettings[1].typography.customFontId, '');
+    assert.equal(h.calls.some(call => call[0] === 'fontRemove'), false, 'the font stays until the second write settles');
+
+    firstWrite.reject(new Error('first settings flush failed'));
+    await turn();
+    assert.equal(h.page.readerTypography().customFontId, '', 'the stale first failure cannot roll back the replacement');
+    assert.equal(h.calls.some(call => call[0] === 'fontRemove'), false, 'the second write remains a deletion barrier');
+
+    if (secondWriteFails) {
+      secondWrite.reject(new Error('second settings flush failed'));
+      await removing;
+      assert.equal(h.hooks.readerSettings.typography.customFontId, asset.id, 'failed writes leave the persisted selection on A');
+      assert.deepEqual(h.page.readerFonts, [asset], 'failed confirmation preserves A on disk');
+      assert.equal(h.calls.some(call => call[0] === 'fontRemove'), false, 'unconfirmed settings never remove A');
+    } else {
+      secondWrite.resolve();
+      await removing;
+      assert.equal(h.page.readerTypography().customFontId, '', 'the confirmed replacement is not rolled back to A');
+      assert.equal(h.hooks.readerSettings.typography.customFontId, '', 'the confirmed replacement is persisted');
+      assert.deepEqual(h.page.readerFonts, [], 'A is removed only after the second write succeeds');
+      const removeIndex = h.calls.findIndex(call => call[0] === 'fontRemove');
+      const secondWriteIndex = h.calls.map(call => call[0]).lastIndexOf('saveSettings');
+      assert.ok(removeIndex > secondWriteIndex, 'the removal follows the confirmed second write');
+    }
+    assert.equal(h.page.readerFontImporting, false, 'the delete operation releases its busy state');
+  }
+});
+
+test('font failure stays visible until the selected font is applied successfully, and stale errors are ignored', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture('font-error'));
+  const asset = fontFixture();
+  h.page.readerFontLibraryReady = true;
+  h.page.readerFonts = [asset];
+  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
+    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
+  } };
+  await h.page.handleReaderEvent(eventFor(h.page, 'fontError', { fontAssetId: asset.id, message: '字体损坏' }));
+  assert.equal(h.page.readerFontErrorId, asset.id);
+  assert.equal(h.page.readerFontErrorText, '字体损坏');
+  assert.match(h.page.noticeText, /字体损坏/);
+  await h.page.handleReaderEvent(eventFor(h.page, 'fontError', { fontAssetId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', message: '旧字体错误' }));
+  assert.equal(h.page.readerFontErrorId, asset.id, 'error for another asset does not replace current status');
+  await h.page.handleReaderEvent(eventFor(h.page, 'fontApplied', { fontAssetId: asset.id }));
+  assert.equal(h.page.readerFontErrorId, ''); assert.equal(h.page.readerFontErrorText, '');
+
+  await h.page.handleReaderEvent(eventFor(h.page, 'fontError', { fontAssetId: asset.id, message: '字体损坏' }));
+  h.page.selectReaderFontFamily('system');
+  for (let index = 0; index < 4; index++) await turn();
+  assert.equal(h.page.readerTypography().customFontId, '');
+  h.page.readerFontPendingDeleteId = asset.id;
+  await h.page.removeReaderFont(asset);
+  assert.equal(h.calls.some(call => call[0] === 'fontRemove' && call[1] === asset.id), true,
+    'a failed custom font remains available for explicit deletion after switching away');
+  assert.deepEqual(h.page.readerFonts, []);
+});
+
+test('font reply rejects malformed or unselected requests and filters each read by its original reader session', async () => {
+  const h = createHarness();
+  await h.openReadyBook(bookFixture('font-reply'));
+  const asset = fontFixture(); h.page.readerFonts = [asset];
+  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
+    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
+  } };
+  await h.page.handleReaderEvent(eventFor(h.page, 'fontRequest', { requestId: 'bad-request', fontAssetId: asset.id }));
+  await h.page.handleReaderEvent(eventFor(h.page, 'fontRequest', { requestId: 'font-1', fontAssetId: 'bad-id' }));
+  assert.equal(h.calls.some(call => call[0] === 'fontChunk'), false);
+  assert.equal(h.commands.some(command => command.type === 'fontChunk'), false);
+
+  const commandGate = deferred(); h.hooks.command = command => command.type === 'fontChunk' ? commandGate.promise : 'accepted';
+  h.hooks.fontChunk = async (_id, offset) => ({
+    base64: Buffer.alloc(2, offset + 1).toString('base64'), offset, length: 2, total: 4, eof: false
+  });
+  const replying = h.page.handleReaderEvent(eventFor(h.page, 'fontRequest', { requestId: 'font-12', fontAssetId: asset.id }));
+  for (let index = 0; index < 8 && !h.commands.some(command => command.type === 'fontChunk'); index++) await turn();
+  const first = h.commands.find(command => command.type === 'fontChunk');
+  assert.ok(first); assert.equal(first.offset, 0); assert.equal(first.bookId, 'font-reply');
+  assert.equal(first.sessionId, h.page.activeSessionId);
+  h.page.activeBook = bookFixture('font-reply-later'); h.page.activeSessionId = 'font-reply-later-session';
+  commandGate.resolve('accepted'); await replying;
+  assert.equal(h.calls.filter(call => call[0] === 'fontChunk').length, 1, 'no next chunk is read after the owning session ends');
+  assert.equal(h.commands.filter(command => command.type === 'fontChunk').length, 1);
+});
+
+test('a pending settings write never sends reader commands after the route changes', async () => {
+  const h = createHarness();
+  const gate = deferred(); h.hooks.saveSettings = () => gate.promise;
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('late-settings'); h.page.activeSessionId = 'late-session';
+  const update = h.page.patchReaderTypography({ letterSpacing: 2 });
+  await turn();
+  h.page.route = 'shelf'; gate.resolve(); await update;
+  assert.equal(h.savedReaderSettings.length, 1);
+  assert.equal(h.commands.some(item => item.type === 'settings'), false);
+});
+
+test('a pending global settings write cannot address a later reader session', async () => {
+  const h = createHarness();
+  const gate = deferred(); h.hooks.saveSettings = () => gate.promise;
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('old-settings'); h.page.activeSessionId = 'old-settings-session';
+  const update = h.page.patchReaderTypography({ topMargin: 36 });
+  await turn();
+  h.page.activeBook = bookFixture('new-settings'); h.page.activeSessionId = 'new-settings-session';
+  gate.resolve(); await update;
+  assert.equal(h.commands.some(item => item.type === 'settings'), false);
+  assert.equal(h.savedReaderSettings.at(-1).typography.topMargin, 36, 'Global preference is still saved for the next open');
+});
+
+test('rapid settings saves only send the latest values and expose persistence failures', async () => {
+  const h = createHarness();
+  h.page.applicationVisible = true;
+  const first = deferred(); const second = deferred();
+  let writes = 0; h.hooks.saveSettings = () => (++writes === 1 ? first.promise : second.promise);
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('rapid-settings'); h.page.activeSessionId = 'rapid-session';
+  const older = h.page.patchReaderTypography({ topMargin: 36 });
+  const newer = h.page.patchReaderTypography({ bottomMargin: 72 });
+  first.resolve(); await older;
+  assert.equal(h.commands.some(item => item.type === 'settings'), false);
+  second.resolve(); await newer;
+  const sent = h.commands.filter(item => item.type === 'settings');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].bookId, 'rapid-settings'); assert.equal(sent[0].sessionId, 'rapid-session');
+  assert.equal(sent[0].settings.typography.topMargin, 36); assert.equal(sent[0].settings.typography.bottomMargin, 72);
+  h.hooks.saveSettings = async () => { throw new Error('preference flush failed'); };
+  await h.page.patchReaderTypography({ topMargin: 40 });
+  assert.match(h.page.noticeText, /阅读设置未能确认保存/);
+  assert.equal(h.commands.filter(item => item.type === 'settings').length, 1, 'Unconfirmed settings are not sent to the renderer');
+});

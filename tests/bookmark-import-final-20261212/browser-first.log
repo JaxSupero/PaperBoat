@@ -1,0 +1,127 @@
+﻿node.exe : {
+所在位置 行:1 字符: 241
++ ... ser-first'; & 'C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\d ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ({:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  "origin": "https://reader.local.invalid",
+  "transport": "CDP Fetch fulfills packaged bytes; no application HTTP server",
+  "arkwebDeviceTested": false,
+  "checks": [],
+  "consoleErrors": [],
+  "consoleMessages": [],
+  "networkEvents": [],
+  "externalRequests": [],
+  "localRequests": [],
+  "fulfilledResources": [],
+  "interceptionErrors": [],
+  "startupFailures": [],
+  "targets": [
+    {
+      "description": "",
+      "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/insp
+ector.html?ws=127.0.0.1:56071/devtools/page/4A2F97B7A8356AC8FBCC137124A367FC",
+      "id": "4A2F97B7A8356AC8FBCC137124A367FC",
+      "title": "Microsoft Voices",
+      "type": "background_page",
+      "url": "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold/_generated_background_page.html",
+      "webSocketDebuggerUrl": "ws://127.0.0.1:56071/devtools/page/4A2F97B7A8356AC8FBCC137124A367FC"
+    },
+    {
+      "description": "",
+      "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/insp
+ector.html?ws=127.0.0.1:56071/devtools/page/7B26C888CF4490654CFBEC64595F3F18",
+      "id": "7B26C888CF4490654CFBEC64595F3F18",
+      "title": "WebRTC Internals Extension",
+      "type": "background_page",
+      "url": "chrome-extension://ncbjelpjchkpbikbpkcchkhkblodoama/_generated_background_page.html",
+      "webSocketDebuggerUrl": "ws://127.0.0.1:56071/devtools/page/7B26C888CF4490654CFBEC64595F3F18"
+    },
+    {
+      "description": "",
+      "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/insp
+ector.html?ws=127.0.0.1:56071/devtools/page/AF38E0C5E7F946DBA13EE4E90DBA1F65",
+      "id": "AF38E0C5E7F946DBA13EE4E90DBA1F65",
+      "title": "Media Internals Services Extension",
+      "type": "background_page",
+      "url": "chrome-extension://fikbjbembnmfhppjfnmfkahdhfohhjmg/_generated_background_page.html",
+      "webSocketDebuggerUrl": "ws://127.0.0.1:56071/devtools/page/AF38E0C5E7F946DBA13EE4E90DBA1F65"
+    },
+    {
+      "description": "",
+      "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/insp
+ector.html?ws=127.0.0.1:56071/devtools/page/9E0F33D1A07EF7C00A61515C78239526",
+      "id": "9E0F33D1A07EF7C00A61515C78239526",
+      "title": "Edge 反馈",
+      "type": "background_page",
+      "url": "chrome-extension://ihmafllikibpmigkcoadcmckbfhibefp/_generated_background_page.html",
+      "webSocketDebuggerUrl": "ws://127.0.0.1:56071/devtools/page/9E0F33D1A07EF7C00A61515C78239526"
+    },
+    {
+      "description": "",
+      "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/insp
+ector.html?ws=127.0.0.1:56071/devtools/page/C95ADF56EBDA8873D17E7EF8AFC378F0",
+      "id": "C95ADF56EBDA8873D17E7EF8AFC378F0",
+      "title": "",
+      "type": "page",
+      "url": "about:blank",
+      "webSocketDebuggerUrl": "ws://127.0.0.1:56071/devtools/page/C95ADF56EBDA8873D17E7EF8AFC378F0"
+    }
+  ],
+  "target": {
+    "description": "",
+    "devtoolsFrontendUrl": "https://aka.ms/docs-landing-page/serve_rev/@933a6f1fcbadb6aa7d2048f66b7228145e38e68d/inspec
+tor.html?ws=127.0.0.1:56071/devtools/page/C95ADF56EBDA8873D17E7EF8AFC378F0",
+    "id": "C95ADF56EBDA8873D17E7EF8AFC378F0",
+    "title": "",
+    "type": "page",
+    "url": "about:blank",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:56071/devtools/page/C95ADF56EBDA8873D17E7EF8AFC378F0"
+  },
+  "page": {
+    "url": "about:blank",
+    "title": "",
+    "state": "complete",
+    "html": "<html><head></head><body></body></html>",
+    "bridge": "undefined",
+    "reader": "undefined"
+  },
+  "frames": {
+    "frameTree": {
+      "frame": {
+        "id": "C95ADF56EBDA8873D17E7EF8AFC378F0",
+        "loaderId": "BC004CA6041EFFBDE28D4C52400A03C6",
+        "url": "about:blank",
+        "domainAndRegistry": "",
+        "securityOrigin": "://",
+        "securityOriginDetails": {
+          "isLocalhost": false
+        },
+        "mimeType": "text/html",
+        "adFrameStatus": {
+          "adFrameType": "none"
+        },
+        "secureContextType": "InsecureScheme",
+        "crossOriginIsolatedContextType": "NotIsolated",
+        "gatedAPIFeatures": []
+      }
+    }
+  },
+  "error": "ReferenceError: documentSession is not defined\n    at navigate (file:///F:/DSH/%E9%B8%BF%E8%92%99%E9%98%85
+%E8%AF%BB%E5%B7%A5%E4%BD%9C%E5%8C%BA/anx-harmony-reader/tests/engine-browser.mjs:225:21)\n    at file:///F:/DSH/%E9%B8%
+BF%E8%92%99%E9%98%85%E8%AF%BB%E5%B7%A5%E4%BD%9C%E5%8C%BA/anx-harmony-reader/tests/engine-browser.mjs:235:33\n    at pro
+cess.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+ReferenceError: documentSession is not defined
+    at navigate (file:///F:/DSH/%E9%B8%BF%E8%92%99%E9%98%85%E8%AF%BB%E5%B7%A5%E4%BD%9C%E5%8C%BA/anx-harmony-reader/test
+s/engine-browser.mjs:225:21)
+    at file:///F:/DSH/%E9%B8%BF%E8%92%99%E9%98%85%E8%AF%BB%E5%B7%A5%E4%BD%9C%E5%8C%BA/anx-harmony-reader/tests/engine-b
+rowser.mjs:235:33
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+Node.js v24.21.0

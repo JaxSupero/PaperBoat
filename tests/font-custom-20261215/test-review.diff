@@ -1,0 +1,1271 @@
+--- a/tests/engine-browser.mjs
++++ b/tests/engine-browser.mjs
+@@ -12,6 +12,8 @@
+ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ const assets = path.join(root, 'entry/src/main/resources/rawfile/reader');
+ const output = path.resolve(process.env.READER_TEST_OUTPUT || path.join(root, 'tests/engine-output'));
++const testOnly = process.env.READER_TEST_ONLY || '';
++assert.ok(['', 'fonts'].includes(testOnly), 'READER_TEST_ONLY must be empty or fonts');
+ await mkdir(output, { recursive: true });
+ // Fixtures are retained in the project; this regression never downloads dependencies.
+ const fixtures = path.join(root, 'tests/engine-output');
+@@ -76,7 +78,7 @@
+ const interceptionErrors = [];
+ const startupFailures = [];
+ let fault = null;
+-const diagnostics = { origin, transport: 'CDP Fetch fulfills packaged bytes; no application HTTP server', arkwebDeviceTested: false, checks, consoleErrors, consoleMessages, networkEvents, externalRequests, localRequests: hits, fulfilledResources, interceptionErrors, startupFailures };
++const diagnostics = { origin, testOnly, transport: 'CDP Fetch fulfills packaged bytes; no application HTTP server', arkwebDeviceTested: false, checks, consoleErrors, consoleMessages, networkEvents, externalRequests, localRequests: hits, fulfilledResources, interceptionErrors, startupFailures };
+ let capturePage = async () => {};
+ try {
+   let pages;
+@@ -260,6 +262,7 @@
+   assert.equal(await evaluate(`__events.filter(e=>e.type==='ready'&&e.requestId===${JSON.stringify(documentSession)}).length`), 1);
+   checks.push('Late native bridge injection reconnects through a session-scoped ready handshake');
+ 
++  if (!testOnly) {
+   // Probe with the next session while the old document is still current, then
+   // navigate and verify that the new document alone can acknowledge it.
+   const nextDocumentSession = randomUUID();
+@@ -927,7 +930,334 @@
+   assert.ok(normalResources.some(r => r.name === 'vendor/foliate/paginator.js' && r.mime === 'text/javascript'));
+   checks.push('Static module graph and dynamic paginator load exact packaged bytes with correct MIME at fixed HTTPS origin');
+   checks.push('No external HTTP requests while reading, including hostile remote image/CSS');
+-  const summary = { testedAt: new Date().toISOString(), passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, images: diagnostics.images, imagePreview: diagnostics.imagePreview, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
++  }
++
++  // Host-local licensed system bytes are read, not distributed as a fixture or
++  // included in the application. This is genuine Chromium FontFace decoding;
++  // it does not claim native picker/import coverage or ArkWeb compatibility.
++  const fontFixturePath = path.resolve(process.env.READER_TEST_TTF || path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'arial.ttf'));
++  const customFontBytes = await readFile(fontFixturePath);
++  const fontFixtureExtension = path.extname(fontFixturePath).slice(1).toLowerCase();
++  assert.ok(['ttf', 'otf'].includes(fontFixtureExtension), 'READER_TEST_TTF must identify a local .ttf or .otf');
++  assert.ok(customFontBytes.length > 0 && customFontBytes.length <= 8 * 1024 * 1024);
++  assert.ok(customFontBytes.readUInt32BE(0) === 0x00010000 || customFontBytes.toString('ascii', 0, 4) === 'OTTO', 'Host fixture is an actual SFNT font, not the WOFF2 EPUB fixture');
++  diagnostics.customFonts = {
++    source: fontFixturePath, bytes: customFontBytes.length,
++    sha256: createHash('sha256').update(customFontBytes).digest('hex'), extension: fontFixtureExtension,
++    distribution: 'Host system font read-only; bytes are not copied into deliverables or HAP',
++    boundary: 'Real Edge FontFace success/failure; accelerated watchdog and deferred-load injection only for timeout/cancellation. Not ArkWeb or native font import.',
++    cases: [],
++  };
++  await command({ type: 'close' });
++  await evaluate(`(() => {
++    window.__fontTrace={blobs:[],revoked:[],faces:[],added:[],deleted:[],gates:[],timers:[],mode:'native',accelerate:''};
++    const trace=__fontTrace;
++    const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
++    const NativeFontFace=window.FontFace,add=document.fonts.add.bind(document.fonts),remove=document.fonts.delete.bind(document.fonts);
++    const timeout=window.setTimeout.bind(window);
++    window.setTimeout=(fn,ms,...args)=>{
++      const fast=(trace.accelerate==='decode'&&ms===20000)||(trace.accelerate==='transfer'&&ms===60000);
++      if(fast)trace.timers.push({requested:ms,actual:10});
++      return timeout(fn,fast?10:ms,...args);
++    };
++    URL.createObjectURL=blob=>{
++      const url=create(blob);
++      if(blob.type.startsWith('font/'))trace.blobs.push({url,type:blob.type,size:blob.size,blob});
++      return url;
++    };
++    URL.revokeObjectURL=url=>{if(trace.blobs.some(b=>b.url===url))trace.revoked.push(url);return revoke(url)};
++    window.FontFace=function(family,source,descriptors){
++      const face=new NativeFontFace(family,source,descriptors),load=face.load.bind(face);
++      trace.faces.push({face,family,source});
++      face.load=()=>{
++        if(trace.mode==='deferred')return new Promise((resolve,reject)=>trace.gates.push({face,resolve:()=>load().then(resolve,reject),reject}));
++        if(trace.mode==='unresolved')return new Promise(()=>{});
++        return load();
++      };
++      return face;
++    };
++    document.fonts.add=face=>{trace.added.push(face);return add(face)};
++    document.fonts.delete=face=>{trace.deleted.push(face);return remove(face)};
++  })()`);
++  const fontBaseSettings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
++  const fontManifest = {
++    type: 'begin', format: 'txt', bookId: 'font-control', title: 'Font protocol fixture',
++    chapters: [{ id: 'font-chapter', index: 0, title: '字体测试', href: 'txt:0', charCount: 100, size: 100 }],
++    settings: fontBaseSettings,
++  };
++  await evaluate(`__chapters=['Actual system TTF decoding and cancellation. 字体分块测试。'];__events=[]`);
++  const fontEventCount = type => evaluate(`__events.filter(e=>e.type===${JSON.stringify(type)}).length`);
++  const fontState = () => evaluate(`({
++    blobs:__fontTrace.blobs.map(({url,type,size})=>({url,type,size})),revoked:__fontTrace.revoked.slice(),
++    faces:__fontTrace.faces.length,added:__fontTrace.added.length,deleted:__fontTrace.deleted.length,
++    gates:__fontTrace.gates.length,timers:__fontTrace.timers.slice(),
++    registered:Array.from(document.fonts).filter(face=>face.family==='PaperBoatImportedFont').length
++  })`);
++  const fontStyle = () => evaluate(`(()=>{
++    const doc=document.getElementById('reader').firstChild.renderer.getContents()[0].doc;
++    const p=doc.querySelector('p'),body=getComputedStyle(doc.body),style=getComputedStyle(p);
++    return {fontSize:body.fontSize,lineHeight:body.lineHeight,fontFamily:style.fontFamily,marginTop:style.marginTop,
++      css:Array.from(doc.querySelectorAll('style')).map(s=>s.textContent).join('\\n')};
++  })()`);
++  const fontDrain = async () => {
++    const requestId='font-barrier-'+randomUUID();
++    await command({type:'snapshot',requestId});
++    await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId===${JSON.stringify(requestId)})`);
++  };
++  const fontOpen = async (bookId='font-control', settings=fontBaseSettings) => {
++    await command({...fontManifest,bookId,settings});
++    await wait(`__events.some(e=>e.type==='opened'&&e.bookId===${JSON.stringify(bookId)}&&e.sessionId===${JSON.stringify(activeSession)})`);
++  };
++  const fontSelect = async (fontAssetId=randomUUID()) => {
++    const before=await fontEventCount('fontRequest');
++    await command({type:'settings',settings:{...fontBaseSettings,typography:{fontFamily:'serif',customFontId:fontAssetId}}});
++    const request=await wait(`__events.filter(e=>e.type==='fontRequest').length>${before}&&__events.filter(e=>e.type==='fontRequest').at(-1)`);
++    assert.equal(request.fontAssetId,fontAssetId.toLowerCase());
++    assert.equal(request.sessionId,activeSession);
++    return request;
++  };
++  const fontReply = (request, overrides={}) => command({
++    type:'fontChunk', bookId:request.bookId, sessionId:request.sessionId,
++    requestId:request.requestId,fontAssetId:request.fontAssetId,offset:0,total:4,
++    fontExtension:fontFixtureExtension,data:'AAECAw==',final:true,...overrides,
++  });
++  const fontSend = async (request, bytes=customFontBytes) => {
++    for(let offset=0;offset<bytes.length;offset+=256*1024){
++      const chunk=bytes.subarray(offset,offset+256*1024);
++      assert.equal(await fontReply(request,{offset,total:bytes.length,data:chunk.toString('base64'),final:offset+chunk.length===bytes.length}),'accepted');
++    }
++  };
++  await fontOpen();
++  const legacyFontStyle = await fontStyle();
++  const importedFontId=randomUUID();
++  const genuineRequest=await fontSelect(importedFontId.toUpperCase());
++  const beforeGenuine=await fontState();
++  await fontSend(genuineRequest);
++  await fontDrain();
++  const genuineState=await fontState();
++  const genuineStyle=await fontStyle();
++  assert.equal(genuineState.faces,beforeGenuine.faces+1);
++  assert.equal(genuineState.added,beforeGenuine.added+1);
++  assert.equal(genuineState.registered,1);
++  assert.equal(genuineState.blobs.at(-1).type,'font/'+fontFixtureExtension);
++  assert.equal(genuineState.blobs.at(-1).size,customFontBytes.length);
++  assert.match(genuineStyle.fontFamily,/PaperBoatImportedFont/);
++  assert.match(genuineStyle.css,/@font-face[\s\S]*blob:/);
++  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.getContents()[0].doc.fonts.load('20px PaperBoatImportedFont').then(f=>f.length>0&&f.every(x=>x.status==='loaded'))`),true);
++  const receivedDigest=await evaluate(`(async()=>{
++    const bytes=await __fontTrace.blobs.at(-1).blob.arrayBuffer();
++    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
++  })()`);
++  assert.equal(receivedDigest,diagnostics.customFonts.sha256,'Browser reassembled Blob equals actual host TTF bytes');
++  assert.equal(await evaluate(`__events.filter(e=>e.type==='fontApplied').at(-1).fontAssetId`),importedFontId);
++  diagnostics.customFonts.cases.push({name:'genuine-system-font',request:genuineRequest,receivedDigest,blob:genuineState.blobs.at(-1),style:genuineStyle.fontFamily});
++  checks.push('Real local SFNT TTF/OTF bytes survive 256KiB bridge chunks unchanged and decode/apply in outer FontFaceSet and publication CSS');
++
++  const repeatedRequests=await fontEventCount('fontRequest');
++  await command({type:'settings',settings:{...fontBaseSettings,fontSize:22,typography:{customFontId:importedFontId}}});
++  await fontDrain();
++  assert.equal(await fontEventCount('fontRequest'),repeatedRequests);
++  assert.equal((await fontState()).faces,genuineState.faces);
++  assert.equal(await fontReply(genuineRequest),'stale','Completed font request cannot be replayed');
++  checks.push('Repeated selection reuses the loaded custom font without another request/blob/FontFace; completed replies are stale');
++
++  await command({type:'settings',settings:fontBaseSettings});
++  await fontDrain();
++  const restoredLegacy=await fontStyle();
++  const releasedState=await fontState();
++  for(const key of ['fontSize','lineHeight','fontFamily','marginTop'])assert.equal(restoredLegacy[key],legacyFontStyle[key],'Four-field legacy CSS restored: '+key);
++  assert.ok(!restoredLegacy.css.includes('PaperBoatImportedFont'));
++  assert.ok(releasedState.revoked.includes(genuineState.blobs.at(-1).url));
++  assert.equal(releasedState.registered,0);
++  checks.push('Four-field legacy settings clear custom font/CSS, restore original spacing/family and revoke its Blob/FontFace');
++
++  const invalidIdRequests=await fontEventCount('fontRequest');
++  for(const customFontId of ['../../private/font.ttf','url(https://blocked.invalid/font)','not-a-uuid','',null,5]){
++    await command({type:'settings',settings:{...fontBaseSettings,typography:{fontFamily:'serif',customFontId}}});
++    await fontDrain();
++    assert.equal(await fontEventCount('fontRequest'),invalidIdRequests);
++    assert.equal((await fontStyle()).fontFamily,'serif');
++  }
++  checks.push('Malformed or path/CSS-shaped custom font IDs never request data or enter generated CSS');
++
++  const badFontCases=[
++    ['out-of-order-offset',[{offset:1}]],
++    ['negative-offset',[{offset:-1}]],
++    ['fractional-total',[{total:4.5}]],
++    ['empty-total',[{total:0}]],
++    ['over-8MiB-total',[{total:8*1024*1024+1}]],
++    ['oversized-base64',[{data:'A'.repeat(400001)}]],
++    ['over-256KiB-decoded',[{data:Buffer.alloc(256*1024+1).toString('base64'),total:256*1024+1}]],
++    ['invalid-extension',[{fontExtension:'woff2'}]],
++    ['invalid-base64',[{data:'!invalid base64!'}]],
++    ['empty-data',[{data:''}]],
++    ['premature-final',[{total:8,final:true}]],
++    ['missing-final',[{final:false}]],
++    ['overflow-total',[{total:3}]],
++    ['changed-total',[{total:8,final:false},{offset:4,total:9,final:false}]],
++    ['changed-extension',[{total:8,final:false},{offset:4,total:8,fontExtension:fontFixtureExtension==='ttf'?'otf':'ttf'}]],
++    ['duplicate-offset',[{total:8,final:false},{offset:0,total:8,final:false}]],
++    ['native-error',[{error:'Native font unavailable '+ 'x'.repeat(400)}]],
++  ];
++  for(const [label,chunks] of badFontCases){
++    const request=await fontSelect();
++    const before=await fontState();
++    const firstError=await fontEventCount('fontError');
++    for(const chunk of chunks)assert.equal(await fontReply(request,chunk),'accepted',label);
++    const error=await wait(`__events.filter(e=>e.type==='fontError').length>${firstError}&&__events.filter(e=>e.type==='fontError').at(-1)`);
++    await fontDrain();
++    assert.equal(error.fontAssetId,request.fontAssetId,label);
++    assert.equal(error.sessionId,request.sessionId,label);
++    assert.ok(error.message.length>0&&error.message.length<=300,label);
++    assert.equal((await fontState()).faces,before.faces,'Rejected protocol never constructs FontFace: '+label);
++    assert.equal((await fontStyle()).fontFamily,'system-ui','Malformed font response explicitly falls back to system-ui: '+label);
++    assert.equal(await fontReply(request),'stale','Failed request cannot be resurrected: '+label);
++    diagnostics.customFonts.cases.push({name:label,error});
++    checks.push('Font bridge rejects '+label+' with scoped error, fallback and discarded request');
++  }
++
++  const wrongOwner=await fontSelect();
++  assert.equal(await fontReply(wrongOwner,{sessionId:'previous-session'}),'stale');
++  assert.equal(await fontReply(wrongOwner,{bookId:'wrong-book'}),'stale');
++  assert.equal(await fontReply(wrongOwner,{requestId:'unknown-request'}),'stale');
++  assert.equal(await fontReply(wrongOwner,{fontAssetId:randomUUID()}),'stale');
++  await fontSend(wrongOwner);
++  await fontDrain();
++  assert.equal(await evaluate(`__events.filter(e=>e.type==='fontApplied').at(-1).fontAssetId`),wrongOwner.fontAssetId);
++  checks.push('Wrong session/book/request/font replies are stale without poisoning the pending valid font transfer');
++
++  const decodeFailure=await fontSelect();
++  const decodeBefore=await fontState();
++  const decodeErrorCount=await fontEventCount('fontError');
++  await fontSend(decodeFailure,Buffer.from('This is not a TrueType font'));
++  await wait(`__events.filter(e=>e.type==='fontError').length>${decodeErrorCount}`);
++  await fontDrain();
++  const decodeState=await fontState();
++  assert.equal(decodeState.added,decodeBefore.added);
++  assert.ok(decodeState.revoked.includes(decodeState.blobs.at(-1).url));
++  assert.equal((await fontStyle()).fontFamily,'system-ui');
++  checks.push('Native Chromium FontFace decode failure revokes the candidate Blob, emits fontError and explicitly falls back to system-ui');
++
++  await evaluate(`__fontTrace.mode='unresolved';__fontTrace.accelerate='decode'`);
++  const timeoutRequest=await fontSelect();
++  const timeoutErrors=await fontEventCount('fontError');
++  await fontSend(timeoutRequest);
++  await wait(`__events.filter(e=>e.type==='fontError').length>${timeoutErrors}`);
++  await fontDrain();
++  const timeoutState=await fontState();
++  assert.ok(timeoutState.timers.some(t=>t.requested===20000));
++  assert.ok(timeoutState.revoked.includes(timeoutState.blobs.at(-1).url));
++  assert.match(await evaluate(`__events.filter(e=>e.type==='fontError').at(-1).message`),/解码超时/);
++  assert.equal((await fontStyle()).fontFamily,'system-ui');
++  await evaluate(`__fontTrace.mode='native';__fontTrace.accelerate='transfer'`);
++  const transferTimeout=await fontSelect();
++  await wait(`__events.some(e=>e.type==='fontError'&&e.fontAssetId===${JSON.stringify(transferTimeout.fontAssetId)})`);
++  await fontDrain();
++  assert.ok((await fontState()).timers.some(t=>t.requested===60000));
++  assert.equal((await fontStyle()).fontFamily,'system-ui');
++  assert.equal(await fontReply(transferTimeout),'stale');
++  await evaluate(`__fontTrace.accelerate=''`);
++  checks.push('Accelerated watchdog injection verifies requested 20s decode/60s transfer deadlines, fallback, Blob cleanup and expired reply rejection');
++
++  // Changing settings must abort IO without waiting behind its own queued load.
++  const changedSelection=await fontSelect();
++  const cancelledErrors=await fontEventCount('fontError');
++  await command({type:'settings',settings:fontBaseSettings});
++  await fontDrain();
++  assert.equal(await fontReply(changedSelection),'stale');
++  assert.equal(await fontEventCount('fontError'),cancelledErrors);
++  assert.ok(!(await fontStyle()).css.includes('PaperBoatImportedFont'));
++  checks.push('Switching to a generic/legacy font immediately cancels pending transfer without blocking the settings queue or emitting a false error');
++
++  // Send both selections from one task before promise-queued settings can run.
++  // A superseded closure must not start font IO after the newer command already
++  // performed cancellation; otherwise A would hold the queue for its watchdog.
++  const queuedFontA=randomUUID(),queuedFontB=randomUUID();
++  const rapidRequests=await fontEventCount('fontRequest');
++  const rapidErrors=await fontEventCount('fontError');
++  const rapidSession=activeSession;
++  const rapidCommands=[queuedFontA,queuedFontB].map(customFontId=>({
++    type:'settings',sessionId:rapidSession,
++    settings:{...fontBaseSettings,typography:{fontFamily:'book',customFontId}},
++  }));
++  assert.deepEqual(await evaluate(`(()=>${JSON.stringify(rapidCommands)}.map(message=>Reader.command(message)))()`),['accepted','accepted']);
++  const rapidRequest=await wait(`__events.filter(e=>e.type==='fontRequest').length>${rapidRequests}&&__events.filter(e=>e.type==='fontRequest').at(-1)`);
++  assert.equal(rapidRequest.fontAssetId,queuedFontB,'Only the latest same-task font selection may begin IO');
++  assert.equal(rapidRequest.sessionId,rapidSession);
++  await fontSend(rapidRequest);
++  await fontDrain();
++  assert.deepEqual(await evaluate(`__events.filter(e=>e.type==='fontRequest').slice(${rapidRequests}).map(e=>e.fontAssetId)`),[queuedFontB]);
++  assert.equal(await fontEventCount('fontError'),rapidErrors);
++  assert.equal(await evaluate(`__events.filter(e=>e.type==='fontApplied').at(-1).fontAssetId`),queuedFontB);
++  assert.match((await fontStyle()).fontFamily,/PaperBoatImportedFont/);
++  diagnostics.customFonts.cases.push({name:'same-task-selections',superseded:queuedFontA,selected:queuedFontB,request:rapidRequest});
++  await command({type:'settings',settings:fontBaseSettings});
++  await fontDrain();
++  checks.push('Same-task settings A/B skip the superseded queued closure: only B requests font data, applies and completes without watchdog blockage');
++
++  for(const action of ['close','begin']){
++    const request=await fontSelect();
++    await fontReply(request,{total:8,final:false});
++    const errors=await fontEventCount('fontError'),applied=await fontEventCount('fontApplied');
++    if(action==='close')await command({type:'close'});
++    await fontOpen('font-after-transfer-'+action);
++    await fontDrain();
++    assert.equal(await fontReply(request,{offset:4,total:8}),'stale');
++    assert.equal(await fontReply(request,{sessionId:activeSession,bookId:'font-after-transfer-'+action,offset:4,total:8}),'stale');
++    assert.equal(await fontEventCount('fontError'),errors);
++    assert.equal(await fontEventCount('fontApplied'),applied);
++    assert.ok(!(await fontStyle()).css.includes('PaperBoatImportedFont'));
++    diagnostics.customFonts.cases.push({name:'partial-transfer-'+action,oldSession:request.sessionId,newSession:activeSession});
++    checks.push('Partial font transfer '+action+' clears its pending request; late replies cannot alter or report errors against the replacement session');
++  }
++
++  for(const action of ['close','begin']){
++    await evaluate(`__fontTrace.mode='deferred'`);
++    const request=await fontSelect();
++    const before=await fontState();
++    await fontSend(request);
++    await wait(`__fontTrace.gates.length>${before.gates}`);
++    const pending=await fontState();
++    const errors=await fontEventCount('fontError'),applied=await fontEventCount('fontApplied');
++    if(action==='close')await command({type:'close'});
++    await fontOpen('font-after-decode-'+action);
++    await fontDrain();
++    const cancelled=await fontState();
++    assert.ok(cancelled.revoked.includes(pending.blobs.at(-1).url));
++    assert.equal(cancelled.added,before.added);
++    await evaluate(`__fontTrace.mode='native';__fontTrace.gates[${before.gates}].reject(new Error('Late rejected font decoder'))`);
++    await fontDrain();
++    assert.equal(await fontEventCount('fontError'),errors);
++    assert.equal(await fontEventCount('fontApplied'),applied);
++    assert.equal((await fontState()).registered,0);
++    assert.ok(!(await fontStyle()).css.includes('PaperBoatImportedFont'));
++    diagnostics.customFonts.cases.push({name:'pending-decode-'+action,url:pending.blobs.at(-1).url,revoked:true});
++    checks.push('Deferred FontFace '+action+' cancels immediately, releases the Blob and ignores a later decoder rejection without cross-session errors');
++  }
++
++  // Also interrupt the initial applySettings before a publication iframe exists.
++  const initialFontId=randomUUID(),initialRequests=await fontEventCount('fontRequest');
++  await command({...fontManifest,bookId:'font-initial-pending',settings:{...fontBaseSettings,typography:{customFontId:initialFontId}}});
++  const initialSession=activeSession;
++  const initialRequest=await wait(`__events.filter(e=>e.type==='fontRequest').length>${initialRequests}&&__events.filter(e=>e.type==='fontRequest').at(-1)`);
++  const initialErrors=await fontEventCount('fontError');
++  await fontOpen('font-after-initial');
++  await fontDrain();
++  assert.equal(await fontReply(initialRequest),'stale');
++  assert.equal(await evaluate(`__events.filter(e=>e.type==='opened'&&e.sessionId===${JSON.stringify(initialSession)}).length`),0);
++  assert.equal(await fontEventCount('fontError'),initialErrors);
++  checks.push('Replacing a book during its initial font request abandons the old render before init/opened and cannot tag a font error onto the new book');
++
++  await command({type:'close'});
++  const finalFontState=await fontState();
++  assert.equal(finalFontState.registered,0);
++  assert.ok(finalFontState.blobs.every(blob=>finalFontState.revoked.includes(blob.url)),'Every custom font Blob is eventually revoked');
++  diagnostics.customFonts.final=finalFontState;
++  assert.equal(externalRequests.length,0);
++  assert.equal(consoleErrors.length-normalConsoleErrorStart,0,'Font fault injection must not cause uncaught browser exceptions');
++  assert.equal(interceptionErrors.length,0);
++  checks.push('Custom font regressions finish with zero registered font faces, zero live custom font URLs, no uncaught exceptions and no external requests');
++  const summary = { testedAt: new Date().toISOString(), testOnly, passed: checks.length, checks, browser: (await cdp('Browser.getVersion')).product, origin, transport: diagnostics.transport, arkwebDeviceTested: false, images: diagnostics.images, imagePreview: diagnostics.imagePreview, customFonts: diagnostics.customFonts, consoleErrors: consoleErrors.slice(normalConsoleErrorStart), expectedStartupFailures: startupFailures, externalRequests, localRequests: hits, fulfilledResources };
+   await capturePage();
+   await writeFile(path.join(output, 'diagnostics.json'), JSON.stringify(diagnostics, null, 2) + '\n');
+   await writeFile(path.join(output, 'results.json'), JSON.stringify(summary, null, 2) + '\n');
+--- a/tests/engine-commands.mjs
++++ b/tests/engine-commands.mjs
+@@ -219,7 +219,7 @@
+     paragraphSpacing: 0, letterSpacing: 7, wordSpacing: -3, fontWeight: 900,
+     headingScale: 2, indent: -0.5, textAlign: 'left', sideMargin: 20,
+     topMargin: 200, bottomMargin: 0, maxColumnCount: 1, columnThreshold: 1200,
+-    writingMode: 'auto', fontFamily: 'book',
++    writingMode: 'auto', fontFamily: 'book', customFontId: '',
+   });
+   assert.ok(!renderer.styles.includes('bad.invalid') && !renderer.styles.includes('color:red'), 'Invalid CSS enum input cannot reach publication styles');
+   assert.ok(!renderer.styles.includes('text-indent:'), 'Negative indentation preserves book indentation by omitting the declaration');
+--- a/tests/native-page.test.cjs
++++ b/tests/native-page.test.cjs
+@@ -138,6 +138,19 @@
+   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+   return { promise, resolve, reject };
+ }
++function fontFixture(id = '12345678-1234-4234-8234-123456789abc', overrides = {}) {
++  return { id, name: '离线测试字体', extension: 'ttf', size: 768,
++    sha256: 'a'.repeat(64), importedAt: 1, ...overrides };
++}
++function prepareFontPanel(h, fonts = []) {
++  h.page.context = {};
++  h.page.applicationVisible = true;
++  h.page.readerFontLibraryReady = true;
++  h.hooks.fonts = clone(fonts);
++  h.page.readerFonts = clone(fonts);
++  h.page.panel = 'settings';
++  h.page.readerTypographyOpen = true;
++}
+ function bookFixture(id = 'book-a', format = 'epub') {
+   return { id, title: '测试书 ' + id, author: '', format, path: '/private/' + id,
+     size: 128, createdAt: 1, lastReadAt: 0, progress: 0.1,
+@@ -197,7 +210,7 @@
+   const importedUris = [];
+   const removedBooks = [];
+   const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [], bookTags: [], bookTagLinks: [],
+-    bookDetails: new Map() };
++    bookDetails: new Map(), fonts: [] };
+   let timerNumber = 0;
+   let now = 0;
+   const store = {
+@@ -559,6 +572,30 @@
+         return hooks.command ? hooks.command(recorded) : 'accepted';
+       } } } }, { timeout: 1000 });
+       return JSON.stringify(result);
++    }
++  }
++  class HostReaderFontLibrary {
++    async init(context) { calls.push(['fontInit', context]); if (hooks.fontInit) await hooks.fontInit(context); }
++    async list() {
++      calls.push(['fontList']);
++      return clone(hooks.fontList ? await hooks.fontList() : hooks.fonts);
++    }
++    async importUri(uri) {
++      calls.push(['fontImport', uri]);
++      const asset = clone(hooks.fontImport ? await hooks.fontImport(uri) : fontFixture());
++      if (!hooks.fonts.some(item => item.id === asset.id)) hooks.fonts.push(asset);
++      return asset;
++    }
++    async remove(id) {
++      calls.push(['fontRemove', id]);
++      if (hooks.fontRemove) await hooks.fontRemove(id);
++      hooks.fonts = hooks.fonts.filter(item => item.id !== id);
++    }
++    async readBase64Chunk(id, offset, maxBytes) {
++      calls.push(['fontChunk', id, offset, maxBytes]);
++      if (hooks.fontChunk) return hooks.fontChunk(id, offset, maxBytes);
++      const bytes = Buffer.alloc(8, 0x31);
++      return { base64: bytes.toString('base64'), offset: 0, length: bytes.length, total: bytes.length, eof: true };
+     }
+   }
+   const kits = {
+@@ -613,6 +650,7 @@
+      '../data/NoteTransfer': noteTransferModule.exports,
+      '../data/NotesImport': notesImportModule.exports,
+     '../data/ReaderStore': {},
++    '../data/ReaderFontLibrary': { ReaderFontLibrary: HostReaderFontLibrary },
+     '../data/NotesLibrary': notesLibraryModule.exports,
+     '../data/NotesExport': notesExportModule.exports,
+     '../data/NotesExportEncoding': { encodeNotesExport(raw, gbk) {
+@@ -4080,7 +4118,7 @@
+   const expectedTypography = {
+     useBookStyles: true, paragraphSpacing: 5, letterSpacing: -3, wordSpacing: 7, fontWeight: 500,
+     headingScale: 2, indent: -0.5, textAlign: 'justify', sideMargin: 20, topMargin: 0, bottomMargin: 200,
+-    maxColumnCount: 1, columnThreshold: 400, writingMode: 'vertical-rl', fontFamily: 'book'
++    maxColumnCount: 1, columnThreshold: 400, writingMode: 'vertical-rl', fontFamily: 'book', customFontId: ''
+   };
+   assert.deepEqual(h.page.settings, { ...legacy, typography: expectedTypography });
+   assert.deepEqual(h.savedReaderSettings.at(-1), h.page.settings);
+@@ -4105,6 +4143,241 @@
+   assert.deepEqual(safe, legacy);
+   assert.deepEqual(readerValidationModule.exports.normalizeSettings(null), modelModule.exports.defaultReaderSettings());
+   assert.deepEqual(readerValidationModule.exports.normalizeTypography([]), modelModule.exports.defaultReaderTypography());
++  const validId = '12345678-1234-4234-8234-123456789abc';
++  const typography = modelModule.exports.defaultReaderTypography();
++  assert.equal(readerValidationModule.exports.normalizeTypography({ ...typography, customFontId: validId.toUpperCase() }).customFontId, validId);
++  for (const customFontId of ['not-a-uuid', '12345678-1234-4234-8234-123456789abz', '']) {
++    assert.equal(readerValidationModule.exports.normalizeTypography({ ...typography, customFontId }).customFontId, '');
++  }
++});
++
++test('generic reader font selection clears the custom font id and legacy settings stay four-field until typography is changed', async () => {
++  const h = createHarness();
++  const asset = fontFixture();
++  const legacy = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
++  h.page.settings = { ...legacy, typography: { ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id } };
++  h.page.route = 'reader'; h.page.activeBook = bookFixture('font-selection'); h.page.activeSessionId = 'font-selection-session';
++  h.page.selectReaderFontFamily('serif');
++  for (let index = 0; index < 4; index++) await turn();
++  assert.equal(h.page.settings.typography.fontFamily, 'serif');
++  assert.equal(h.page.settings.typography.customFontId, '');
++  assert.equal(h.commands.at(-1).settings.typography.customFontId, '');
++  assert.deepEqual(h.savedReaderSettings.at(-1), h.page.settings);
++
++  h.page.settings = legacy;
++  await h.page.cycleTheme();
++  assert.deepEqual(h.page.settings, { ...legacy, theme: 'sepia' });
++  assert.equal(Object.hasOwn(h.page.settings, 'typography'), false);
++});
++
++test('font import cancellation and stale picker returns after panel or reader changes never import or apply', async () => {
++  for (const staleAction of ['cancel', 'panel', 'session', 'closed-reader']) {
++    const h = createHarness();
++    await h.openReadyBook(bookFixture('font-picker-' + staleAction));
++    prepareFontPanel(h);
++    const pickerResult = deferred();
++    h.hooks.select = () => pickerResult.promise;
++    const importing = h.page.importReaderFont();
++    await turn();
++    if (staleAction === 'panel') h.page.closeReaderTypography();
++    if (staleAction === 'session') {
++      h.page.activeBook = bookFixture('later-book'); h.page.activeSessionId = 'later-session';
++    }
++    if (staleAction === 'closed-reader') {
++      h.page.route = 'shelf'; h.page.activeBook = null; h.page.activeSessionId = '';
++      h.page.closeReaderTypography();
++    }
++    pickerResult.resolve(staleAction === 'cancel' ? [] : ['/picker/font.ttf']);
++    await importing;
++    assert.equal(h.calls.some(call => call[0] === 'fontImport'), false, staleAction + ' must not start storage import');
++    assert.equal(h.page.readerTypography().customFontId, '');
++    assert.equal(h.page.readerFontImporting, false, staleAction + ' must release the picker busy state');
++  }
++});
++
++test('a completed import refreshes the global font catalog but cannot apply after its panel closes', async () => {
++  const h = createHarness();
++  await h.openReadyBook(bookFixture('font-import-close'));
++  prepareFontPanel(h);
++  h.hooks.select = async () => ['/picker/font.ttf'];
++  const gate = deferred(); h.hooks.fontImport = () => gate.promise;
++  const importing = h.page.importReaderFont();
++  for (let index = 0; index < 8 && !h.calls.some(call => call[0] === 'fontImport'); index++) await turn();
++  assert.ok(h.calls.some(call => call[0] === 'fontImport'));
++  h.page.closeReaderTypography();
++  const asset = fontFixture(); gate.resolve(asset); await importing;
++  assert.deepEqual(h.page.readerFonts, [asset], 'durable import is reflected by an unconditional catalog refresh');
++  assert.equal(h.page.readerTypography().customFontId, '');
++  assert.equal(h.page.readerFontImporting, false);
++});
++
++test('an import that crosses reader sessions refreshes the catalog without changing the later reader settings', async () => {
++  const h = createHarness();
++  await h.openReadyBook(bookFixture('font-import-old'));
++  prepareFontPanel(h);
++  h.hooks.select = async () => ['/picker/font.ttf'];
++  const gate = deferred(); h.hooks.fontImport = () => gate.promise;
++  const importing = h.page.importReaderFont();
++  for (let index = 0; index < 8 && !h.calls.some(call => call[0] === 'fontImport'); index++) await turn();
++  const laterBook = bookFixture('font-import-new');
++  h.page.activeBook = laterBook; h.page.activeSessionId = 'font-import-new-session';
++  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: modelModule.exports.defaultReaderTypography() };
++  const asset = fontFixture(); gate.resolve(asset); await importing;
++  assert.deepEqual(h.page.readerFonts, [asset]);
++  assert.equal(h.page.readerTypography().customFontId, '');
++  assert.equal(h.commands.some(command => command.type === 'settings' && command.bookId === laterBook.id), false);
++  assert.equal(h.page.readerFontImporting, false);
++});
++
++test('deleting the current font saves its replacement first, refuses removal on persistence failure, and clears busy state across sessions', async () => {
++  const asset = fontFixture();
++  const h = createHarness();
++  await h.openReadyBook(bookFixture('font-delete'));
++  prepareFontPanel(h, [asset]);
++  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
++    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
++  } };
++  h.page.readerFontPendingDeleteId = asset.id;
++  await h.page.removeReaderFont(asset);
++  assert.equal(h.page.readerTypography().customFontId, '');
++  const writeIndex = h.calls.findIndex(call => call[0] === 'saveSettings');
++  const removeIndex = h.calls.findIndex(call => call[0] === 'fontRemove');
++  assert.ok(writeIndex >= 0 && removeIndex > writeIndex, 'persisting the generic font precedes deleting the asset');
++  assert.deepEqual(h.page.readerFonts, []);
++  assert.equal(h.page.readerFontImporting, false);
++
++  const failed = createHarness();
++  await failed.openReadyBook(bookFixture('font-delete-failed'));
++  prepareFontPanel(failed, [asset]);
++  failed.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
++    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
++  } };
++  failed.page.readerFontPendingDeleteId = asset.id;
++  failed.hooks.saveSettings = async () => { throw new Error('disk unavailable'); };
++  await failed.page.removeReaderFont(asset);
++  assert.equal(failed.calls.some(call => call[0] === 'fontRemove'), false);
++  assert.equal(failed.page.readerTypography().customFontId, asset.id, 'failed settings save rolls back selection');
++  assert.equal(failed.page.readerFontImporting, false);
++  assert.match(failed.page.noticeText, /无法确认保存字体切换/);
++
++  const switched = createHarness();
++  await switched.openReadyBook(bookFixture('font-delete-old'));
++  prepareFontPanel(switched, [asset]);
++  switched.page.readerFontPendingDeleteId = asset.id;
++  const removeGate = deferred(); switched.hooks.fontRemove = () => removeGate.promise;
++  const removing = switched.page.removeReaderFont(asset);
++  for (let index = 0; index < 8 && !switched.calls.some(call => call[0] === 'fontRemove'); index++) await turn();
++  switched.page.activeBook = bookFixture('font-delete-new'); switched.page.activeSessionId = 'font-delete-new-session';
++  removeGate.resolve(); await removing;
++  assert.equal(switched.page.readerFontImporting, false, 'operation token releases busy state after a session switch');
++  assert.deepEqual(switched.page.readerFonts, []);
++});
++
++test('deleting a font after a pending generic selection waits for a second confirmed settings save', async () => {
++  const asset = fontFixture();
++  for (const secondWriteFails of [true, false]) {
++    const h = createHarness();
++    await h.openReadyBook(bookFixture('font-delete-pending-' + secondWriteFails));
++    prepareFontPanel(h, [asset]);
++    const selected = { ...modelModule.exports.defaultReaderSettings(), typography: {
++      ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
++    } };
++    h.page.settings = selected;
++    h.hooks.readerSettings = clone(selected);
++
++    const firstWrite = deferred();
++    const secondWrite = deferred();
++    let writeCount = 0;
++    h.hooks.saveSettings = () => (++writeCount === 1 ? firstWrite.promise : secondWrite.promise);
++
++    h.page.selectReaderFontFamily('system');
++    assert.equal(writeCount, 1, 'the generic selection starts the first pending write');
++    assert.equal(h.page.readerTypography().customFontId, '', 'the UI optimistically shows the replacement');
++    h.page.readerFontPendingDeleteId = asset.id;
++    const removing = h.page.removeReaderFont(asset);
++    assert.equal(writeCount, 2, 'deletion explicitly saves the currently visible replacement again');
++    assert.deepEqual(h.savedReaderSettings[1].typography.customFontId, '');
++    assert.equal(h.calls.some(call => call[0] === 'fontRemove'), false, 'the font stays until the second write settles');
++
++    firstWrite.reject(new Error('first settings flush failed'));
++    await turn();
++    assert.equal(h.page.readerTypography().customFontId, '', 'the stale first failure cannot roll back the replacement');
++    assert.equal(h.calls.some(call => call[0] === 'fontRemove'), false, 'the second write remains a deletion barrier');
++
++    if (secondWriteFails) {
++      secondWrite.reject(new Error('second settings flush failed'));
++      await removing;
++      assert.equal(h.hooks.readerSettings.typography.customFontId, asset.id, 'failed writes leave the persisted selection on A');
++      assert.deepEqual(h.page.readerFonts, [asset], 'failed confirmation preserves A on disk');
++      assert.equal(h.calls.some(call => call[0] === 'fontRemove'), false, 'unconfirmed settings never remove A');
++    } else {
++      secondWrite.resolve();
++      await removing;
++      assert.equal(h.page.readerTypography().customFontId, '', 'the confirmed replacement is not rolled back to A');
++      assert.equal(h.hooks.readerSettings.typography.customFontId, '', 'the confirmed replacement is persisted');
++      assert.deepEqual(h.page.readerFonts, [], 'A is removed only after the second write succeeds');
++      const removeIndex = h.calls.findIndex(call => call[0] === 'fontRemove');
++      const secondWriteIndex = h.calls.map(call => call[0]).lastIndexOf('saveSettings');
++      assert.ok(removeIndex > secondWriteIndex, 'the removal follows the confirmed second write');
++    }
++    assert.equal(h.page.readerFontImporting, false, 'the delete operation releases its busy state');
++  }
++});
++
++test('font failure stays visible until the selected font is applied successfully, and stale errors are ignored', async () => {
++  const h = createHarness();
++  await h.openReadyBook(bookFixture('font-error'));
++  const asset = fontFixture();
++  h.page.readerFontLibraryReady = true;
++  h.page.readerFonts = [asset];
++  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
++    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
++  } };
++  await h.page.handleReaderEvent(eventFor(h.page, 'fontError', { fontAssetId: asset.id, message: '字体损坏' }));
++  assert.equal(h.page.readerFontErrorId, asset.id);
++  assert.equal(h.page.readerFontErrorText, '字体损坏');
++  assert.match(h.page.noticeText, /字体损坏/);
++  await h.page.handleReaderEvent(eventFor(h.page, 'fontError', { fontAssetId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', message: '旧字体错误' }));
++  assert.equal(h.page.readerFontErrorId, asset.id, 'error for another asset does not replace current status');
++  await h.page.handleReaderEvent(eventFor(h.page, 'fontApplied', { fontAssetId: asset.id }));
++  assert.equal(h.page.readerFontErrorId, ''); assert.equal(h.page.readerFontErrorText, '');
++
++  await h.page.handleReaderEvent(eventFor(h.page, 'fontError', { fontAssetId: asset.id, message: '字体损坏' }));
++  h.page.selectReaderFontFamily('system');
++  for (let index = 0; index < 4; index++) await turn();
++  assert.equal(h.page.readerTypography().customFontId, '');
++  h.page.readerFontPendingDeleteId = asset.id;
++  await h.page.removeReaderFont(asset);
++  assert.equal(h.calls.some(call => call[0] === 'fontRemove' && call[1] === asset.id), true,
++    'a failed custom font remains available for explicit deletion after switching away');
++  assert.deepEqual(h.page.readerFonts, []);
++});
++
++test('font reply rejects malformed or unselected requests and filters each read by its original reader session', async () => {
++  const h = createHarness();
++  await h.openReadyBook(bookFixture('font-reply'));
++  const asset = fontFixture(); h.page.readerFonts = [asset];
++  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: {
++    ...modelModule.exports.defaultReaderTypography(), customFontId: asset.id
++  } };
++  await h.page.handleReaderEvent(eventFor(h.page, 'fontRequest', { requestId: 'bad-request', fontAssetId: asset.id }));
++  await h.page.handleReaderEvent(eventFor(h.page, 'fontRequest', { requestId: 'font-1', fontAssetId: 'bad-id' }));
++  assert.equal(h.calls.some(call => call[0] === 'fontChunk'), false);
++  assert.equal(h.commands.some(command => command.type === 'fontChunk'), false);
++
++  const commandGate = deferred(); h.hooks.command = command => command.type === 'fontChunk' ? commandGate.promise : 'accepted';
++  h.hooks.fontChunk = async (_id, offset) => ({
++    base64: Buffer.alloc(2, offset + 1).toString('base64'), offset, length: 2, total: 4, eof: false
++  });
++  const replying = h.page.handleReaderEvent(eventFor(h.page, 'fontRequest', { requestId: 'font-12', fontAssetId: asset.id }));
++  for (let index = 0; index < 8 && !h.commands.some(command => command.type === 'fontChunk'); index++) await turn();
++  const first = h.commands.find(command => command.type === 'fontChunk');
++  assert.ok(first); assert.equal(first.offset, 0); assert.equal(first.bookId, 'font-reply');
++  assert.equal(first.sessionId, h.page.activeSessionId);
++  h.page.activeBook = bookFixture('font-reply-later'); h.page.activeSessionId = 'font-reply-later-session';
++  commandGate.resolve('accepted'); await replying;
++  assert.equal(h.calls.filter(call => call[0] === 'fontChunk').length, 1, 'no next chunk is read after the owning session ends');
++  assert.equal(h.commands.filter(command => command.type === 'fontChunk').length, 1);
+ });
+ 
+ test('a pending settings write never sends reader commands after the route changes', async () => {
+--- a/tests/reader-fonts.test.cjs
++++ b/tests/reader-fonts.test.cjs
+@@ -0,0 +1,444 @@
++'use strict';
++// Execute the real ArkTS library and parser with real temporary files and Node crypto.
++// renameSync deliberately rejects an existing destination: native replace-existing behavior is not assumed.
++// These structural/storage checks do not emulate a font decoder; real FontFace tests run separately.
++const assert = require('node:assert/strict');
++const crypto = require('node:crypto');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const { fileURLToPath, pathToFileURL } = require('node:url');
++const { test } = require('node:test');
++const ts = require(process.env.READER_TYPESCRIPT || 'D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
++const sourceRoot = path.resolve(__dirname, '../entry/src/main/ets');
++const compiled = new Map();
++const MiB = 1024 * 1024;
++
++function checksum(bytes, skip = -1) {
++  let value = 0;
++  for (let i = 0; i < bytes.length; i += 4) {
++    let word = 0;
++    for (let j = 0; j < 4; j++) word = word * 256 + (i + j < bytes.length && !(skip >= 0 && i + j >= skip && i + j < skip + 4) ? bytes[i + j] : 0);
++    value = (value + word) >>> 0;
++  }
++  return value;
++}
++function tables(bytes) {
++  const result = new Map();
++  for (let i = 0; i < bytes.readUInt16BE(4); i++) {
++    const at = 12 + i * 16;
++    result.set(bytes.toString('ascii', at, at + 4), { at, offset: bytes.readUInt32BE(at + 8), length: bytes.readUInt32BE(at + 12) });
++  }
++  return result;
++}
++function repair(bytes) {
++  const entries = tables(bytes);
++  const head = entries.get('head');
++  if (head) bytes.writeUInt32BE(0, head.offset + 8);
++  for (const [tag, entry] of entries) bytes.writeUInt32BE(checksum(bytes.subarray(entry.offset, entry.offset + entry.length), tag === 'head' ? 8 : -1), entry.at + 4);
++  if (head) bytes.writeUInt32BE((0xb1b0afba - checksum(bytes)) >>> 0, head.offset + 8);
++  return bytes;
++}
++function makeFont(label = '纸舟 Test', extension = 'ttf', paddedSize = 0) {
++  const head = Buffer.alloc(54); head.writeUInt32BE(0x10000); head.writeUInt32BE(0x10000, 4);
++  head.writeUInt32BE(0x5f0f3cf5, 12); head.writeUInt16BE(1000, 18); head.writeInt16BE(500, 40); head.writeInt16BE(500, 42);
++  const maxp = Buffer.alloc(extension === 'ttf' ? 32 : 6); maxp.writeUInt32BE(extension === 'ttf' ? 0x10000 : 0x5000); maxp.writeUInt16BE(2, 4);
++  if (extension === 'ttf') { maxp.writeUInt16BE(3, 6); maxp.writeUInt16BE(1, 8); maxp.writeUInt16BE(2, 14); }
++  const hhea = Buffer.alloc(36); hhea.writeUInt32BE(0x10000); hhea.writeInt16BE(800, 4); hhea.writeInt16BE(-200, 6); hhea.writeUInt16BE(1000, 10); hhea.writeUInt16BE(2, 34);
++  const hmtx = Buffer.alloc(8); hmtx.writeUInt16BE(1000); hmtx.writeUInt16BE(1000, 4);
++  const post = Buffer.alloc(32); post.writeUInt32BE(0x30000);
++  const os2 = Buffer.alloc(96); os2.writeUInt16BE(4); os2.writeInt16BE(1000, 2); os2.writeUInt16BE(400, 4); os2.writeUInt16BE(5, 6);
++  os2.writeUInt16BE(0x40, 62); os2.writeUInt16BE(65, 64); os2.writeUInt16BE(65, 66); os2.writeInt16BE(800, 68); os2.writeInt16BE(-200, 70); os2.writeUInt16BE(800, 74); os2.writeUInt16BE(200, 76);
++  const labels = [label, 'Regular', label + ' Regular', label, 'Version 1.0', 'PaperBoatTest'];
++  const names = labels.map(value => Buffer.from(value, 'utf16le').swap16());
++  const name = Buffer.alloc(6 + names.length * 12 + names.reduce((sum, value) => sum + value.length, 0));
++  name.writeUInt16BE(names.length, 2); name.writeUInt16BE(6 + names.length * 12, 4);
++  let stringOffset = 0;
++  names.forEach((value, index) => {
++    const at = 6 + index * 12; name.writeUInt16BE(3, at); name.writeUInt16BE(1, at + 2); name.writeUInt16BE(0x409, at + 4);
++    name.writeUInt16BE(index + 1, at + 6); name.writeUInt16BE(value.length, at + 8); name.writeUInt16BE(stringOffset, at + 10);
++    value.copy(name, 6 + names.length * 12 + stringOffset); stringOffset += value.length;
++  });
++  const cmap4 = Buffer.alloc(32); cmap4.writeUInt16BE(4); cmap4.writeUInt16BE(32, 2); cmap4.writeUInt16BE(4, 6); cmap4.writeUInt16BE(4, 8); cmap4.writeUInt16BE(1, 10);
++  cmap4.writeUInt16BE(65, 14); cmap4.writeUInt16BE(0xffff, 16); cmap4.writeUInt16BE(65, 20); cmap4.writeUInt16BE(0xffff, 22); cmap4.writeInt16BE(-64, 24); cmap4.writeUInt16BE(1, 26);
++  const cmap = Buffer.alloc(12 + cmap4.length); cmap.writeUInt16BE(1, 2); cmap.writeUInt16BE(3, 4); cmap.writeUInt16BE(1, 6); cmap.writeUInt32BE(12, 8); cmap4.copy(cmap, 12);
++  const parts = new Map([['OS/2', os2], ['cmap', cmap], ['head', head], ['hhea', hhea], ['hmtx', hmtx], ['maxp', maxp], ['name', name], ['post', post]]);
++  if (extension === 'ttf') {
++    const glyf = Buffer.alloc(30); glyf.writeInt16BE(1); glyf.writeInt16BE(500, 6); glyf.writeInt16BE(500, 8); glyf.writeUInt16BE(2, 10);
++    glyf[14] = glyf[15] = glyf[16] = 1; glyf.writeInt16BE(500, 19); glyf.writeInt16BE(-500, 21); glyf.writeInt16BE(500, 27);
++    const loca = Buffer.alloc(6); loca.writeUInt16BE(15, 4); parts.set('glyf', glyf); parts.set('loca', loca);
++  } else {
++    const cffName = Buffer.from('PaperBoatTest');
++    const nameIndex = Buffer.concat([Buffer.from([0, 1, 1, 1, cffName.length + 1]), cffName]);
++    const charOffset = 4 + nameIndex.length + 11 + 4;
++    const dict = Buffer.alloc(6); dict[0] = 29; dict.writeUInt32BE(charOffset, 1); dict[5] = 17;
++    parts.set('CFF ', Buffer.concat([Buffer.from([1, 0, 4, 4]), nameIndex, Buffer.from([0, 1, 1, 1, 7]), dict,
++      Buffer.from([0, 0, 0, 0]), Buffer.from([0, 2, 1, 1, 2, 3, 14, 14])]));
++  }
++  const ordered = [...parts].sort((a, b) => a[0].localeCompare(b[0], 'en'));
++  let length = 12 + ordered.length * 16;
++  for (const [, bytes] of ordered) length += Math.ceil(bytes.length / 4) * 4;
++  const bytes = Buffer.alloc(Math.max(length, paddedSize)); bytes.writeUInt32BE(extension === 'ttf' ? 0x10000 : 0x4f54544f); bytes.writeUInt16BE(ordered.length, 4);
++  const power = 2 ** Math.floor(Math.log2(ordered.length)); bytes.writeUInt16BE(power * 16, 6); bytes.writeUInt16BE(Math.log2(power), 8); bytes.writeUInt16BE(ordered.length * 16 - power * 16, 10);
++  let offset = 12 + ordered.length * 16;
++  ordered.forEach(([tag, data], index) => { const at = 12 + index * 16; bytes.write(tag, at); bytes.writeUInt32BE(offset, at + 8); bytes.writeUInt32BE(data.length, at + 12); data.copy(bytes, offset); offset += Math.ceil(data.length / 4) * 4; });
++  return repair(bytes);
++}
++function loader(kits) {
++  const modules = new Map();
++  function load(filename) {
++    if (modules.has(filename)) return modules.get(filename).exports;
++    if (!compiled.has(filename)) {
++      const output = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { fileName: filename.replace(/\.ets$/, '.ts'), reportDiagnostics: true,
++        compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } });
++      const errors = output.diagnostics.filter(item => item.category === ts.DiagnosticCategory.Error);
++      assert.equal(errors.length, 0, errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('\n'));
++      compiled.set(filename, new Function('require', 'module', 'exports', output.outputText));
++    }
++    const module = { exports: {} }; modules.set(filename, module);
++    compiled.get(filename)(name => {
++      if (kits[name]) return kits[name];
++      if (name.startsWith('.')) return load(path.resolve(path.dirname(filename), name + '.ets'));
++      throw new Error('Unexpected module: ' + name);
++    }, module, module.exports);
++    return module.exports;
++  }
++  return name => load(path.join(sourceRoot, 'data', name + '.ets'));
++}
++async function fixture(t, bytes = makeFont()) {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paperboat-fonts-'));
++  const f = { dir, filesDir: path.join(dir, 'app'), picker: path.join(dir, 'picked.ttf'), fds: new Map(), opens: [], events: [], hooks: {} };
++  f.root = path.join(f.filesDir, 'reader-fonts'); f.catalog = path.join(f.root, 'catalog.json');
++  f.safe = value => {
++    const absolute = path.resolve(typeof value === 'string' && value.startsWith('file://') ? fileURLToPath(value) : value);
++    assert.ok(absolute.startsWith(dir + path.sep), 'fixture operation stays in its actual temporary directory'); return absolute;
++  };
++  const wrap = fn => (...args) => { try { return fn(...args); } catch (error) { if (error.code === 'ENOENT') error.code = 13900002; throw error; } };
++  const stat = value => {
++    const info = typeof value === 'number' ? fs.fstatSync(value) : fs.lstatSync(f.safe(value));
++    if (f.hooks.linkReport === path.resolve(String(value))) info.isSymbolicLink = () => true;
++    return { ino: BigInt(info.ino), size: info.size, mtime: info.mtimeMs, isFile: () => info.isFile(), isDirectory: () => info.isDirectory(), isSymbolicLink: () => info.isSymbolicLink() };
++  };
++  const OpenMode = { READ_ONLY: 0, WRITE_ONLY: 1, READ_WRITE: 2, CREATE: 64, NOFOLLOW: 131072 };
++  const api = {
++    OpenMode,
++    openSync(value, mode = 0) {
++      const filename = f.safe(value); f.hooks.beforeOpen?.(filename, mode);
++      if ((mode & OpenMode.NOFOLLOW) && fs.existsSync(filename) && stat(filename).isSymbolicLink()) throw new Error('NOFOLLOW');
++      let flags = (mode & 2) ? fs.constants.O_RDWR : (mode & 1) ? fs.constants.O_WRONLY : fs.constants.O_RDONLY;
++      if (mode & OpenMode.CREATE) flags |= fs.constants.O_CREAT;
++      const fd = fs.openSync(filename, flags); f.fds.set(fd, { path: filename, position: 0 }); f.opens.push({ filename, mode }); return { fd };
++    },
++    async open(value, mode = 0) { return this.openSync(value, mode); },
++    async close(value) { const fd = typeof value === 'number' ? value : value.fd; assert.ok(f.fds.has(fd)); fs.closeSync(fd); f.fds.delete(fd); },
++    lseek(fd, offset) { f.fds.get(fd).position = offset; return offset; },
++    async read(fd, buffer, options = {}) {
++      const file = f.fds.get(fd); await f.hooks.beforeRead?.(file.path);
++      const length = options.length ?? buffer.byteLength;
++      const count = fs.readSync(fd, new Uint8Array(buffer), 0, f.hooks.shortRead ? Math.max(0, length - 1) : length, file.position);
++      file.position += count; await f.hooks.afterRead?.(file.path); return count;
++    },
++    async write(fd, buffer) {
++      const file = f.fds.get(fd); await f.hooks.beforeWrite?.(file.path);
++      const data = Buffer.from(buffer); const length = f.hooks.zeroWrite ? 0 : Math.min(data.length, f.hooks.partialWrite || data.length);
++      const count = fs.writeSync(fd, data, 0, length, file.position); file.position += count; f.events.push(['write', file.path, count]);
++      await f.hooks.afterWrite?.(file.path); return count;
++    },
++    async fsync(fd) { const filename = f.fds.get(fd).path; f.events.push(['fsync', filename]); fs.fsyncSync(fd); await f.hooks.afterSync?.(filename); },
++    lstatSync: wrap(stat), statSync: wrap(stat),
++    async stat(value) { await f.hooks.beforeStat?.(value); return this.statSync(value); },
++    accessSync(value) { return fs.existsSync(f.safe(value)); },
++    mkdirSync(value, recursive) { fs.mkdirSync(f.safe(value), { recursive: !!recursive }); f.events.push(['mkdir', value]); },
++    unlinkSync(value) { const filename = f.safe(value); f.hooks.beforeUnlink?.(filename); fs.unlinkSync(filename); f.events.push(['unlink', filename]); },
++    rmdirSync(value) { fs.rmSync(f.safe(value), { recursive: true }); },
++    listFileSync(value) { return fs.readdirSync(f.safe(value)); },
++    renameSync(source, target) {
++      const src = f.safe(source); const dest = f.safe(target); f.hooks.beforeRename?.(src, dest);
++      if (fs.existsSync(dest)) throw new Error('native adapter: rename destination already exists');
++      fs.renameSync(src, dest); f.events.push(['rename', src, dest]); if (dest.endsWith('catalog.json')) f.catalog = dest;
++    }
++  };
++  const load = loader({
++    '@kit.AbilityKit': {},
++    '@kit.CoreFileKit': { fileIo: api, fileUri: { FileUri: class { constructor(uri) { this.name = path.basename(fileURLToPath(uri)); } } } },
++    '@kit.ArkTS': { util: { generateRandomUUID: () => f.hooks.uuid ?? crypto.randomUUID(), TextEncoder: class { encodeInto(value) { return new TextEncoder().encode(value); } },
++      TextDecoder: { create(encoding, options) { const decoder = new TextDecoder(encoding, options); return { decodeToString(value) { return decoder.decode(value); } }; } },
++      Base64Helper: class { async encodeToString(value) { return Buffer.from(value).toString('base64'); } } } },
++    '@kit.CryptoArchitectureKit': { cryptoFramework: { createMd(algorithm) {
++      assert.equal(algorithm, 'SHA256'); const md = crypto.createHash('sha256');
++      return { async update(blob) { md.update(blob.data); }, async digest() { const data = md.digest(); await f.hooks.afterDigest?.(); return { data }; } };
++    } } }
++  });
++  fs.mkdirSync(f.filesDir); fs.writeFileSync(f.picker, bytes); f.uri = pathToFileURL(f.picker).href;
++  const { ReaderFontLibrary } = load('ReaderFontLibrary'); f.parse = load('OpenTypeFont').parseOpenTypeFont;
++  f.open = async () => { const library = new ReaderFontLibrary(); await library.init({ filesDir: f.filesDir }); return library; };
++  f.library = await f.open(); f.fontPath = asset => path.join(f.root, asset.id, asset.id + '.' + asset.extension);
++  f.metadata = () => fs.existsSync(f.catalog) ? JSON.parse(fs.readFileSync(f.catalog, 'utf8')) : [];
++  // Current library projection; immutable catalog history is checked independently below.
++  f.contents = () => fs.readdirSync(f.root).filter(name => !name.startsWith('catalog-')).concat(
++    f.catalog !== path.join(f.root, 'catalog.json') && fs.existsSync(f.catalog) ? ['catalog.json'] : []).sort();
++  f.generations = () => fs.readdirSync(f.root).filter(name => name.startsWith('catalog-')).sort();
++  t.after(() => {
++    try { assert.equal(f.fds.size, 0, 'all real file descriptors close'); } finally {
++      for (const fd of f.fds.keys()) fs.closeSync(fd);
++      assert.equal(path.dirname(path.resolve(dir)), path.resolve(os.tmpdir())); assert.match(path.basename(dir), /^paperboat-fonts-[A-Za-z0-9]+$/);
++      fs.rmSync(dir, { recursive: true, force: true });
++    }
++  });
++  return f;
++}
++
++for (const extension of ['ttf', 'otf']) test('imports complete ' + extension.toUpperCase() + ' and reopens the actual atomic catalog', async t => {
++  const bytes = makeFont('内部字体族', extension); const f = await fixture(t, bytes);
++  const asset = await f.library.importUri(f.uri, 'external.' + extension.toUpperCase());
++  assert.deepEqual(Object.keys(asset).sort(), ['extension', 'id', 'name', 'sha256', 'size']); assert.equal(asset.name, '内部字体族'); assert.equal(asset.extension, extension);
++  assert.equal(asset.sha256, crypto.createHash('sha256').update(bytes).digest('hex')); assert.equal(asset.size, bytes.length);
++  assert.deepEqual(fs.readFileSync(f.fontPath(asset)), bytes); assert.deepEqual(f.metadata(), [asset]);
++  assert.deepEqual(await (await f.open()).list(), [asset]);
++  const chunk = await f.library.readBase64Chunk(asset.id, 7, 23); assert.deepEqual(Buffer.from(chunk.base64, 'base64'), bytes.subarray(7, 30)); assert.equal(chunk.eof, false);
++  assert.deepEqual(await f.library.readBase64Chunk(asset.id, bytes.length, 1), { offset: bytes.length, length: 0, total: bytes.length, base64: '', eof: true });
++  const rename = f.events.findIndex(event => event[0] === 'rename'); assert.ok(rename > 0);
++  assert.ok(f.events.slice(0, rename).some(event => event[0] === 'fsync' && event[1].endsWith('catalog.tmp')));
++  assert.deepEqual(f.contents(), [asset.id, 'catalog.json'].sort());
++});
++
++test('rejects invalid input IDs, raw paths, extensions, signatures and extension mismatch before publishing', async t => {
++  const f = await fixture(t);
++  for (const uri of ['', f.picker, 'https://example.test/font.ttf', 'file://bad\n.ttf']) await assert.rejects(f.library.importUri(uri), /URI/);
++  for (const name of ['font.woff', 'font.ttc', '.ttf']) await assert.rejects(f.library.importUri(f.uri, name));
++  await assert.rejects(f.library.importUri(f.uri, 'wrong.otf'), /不匹配/);
++  for (const bytes of [Buffer.alloc(31), Buffer.alloc(32), Buffer.alloc(8 * MiB + 1)]) {
++    fs.writeFileSync(f.picker, bytes); await assert.rejects(f.library.importUri(f.uri));
++  }
++  for (const id of ['../catalog.json', '/private/font', 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA', undefined]) await assert.rejects(f.library.remove(id));
++  assert.deepEqual(f.metadata(), []); assert.deepEqual(f.contents(), []);
++});
++
++test('checks bounds and semantic table/glyph errors even when every checksum was repaired', async t => {
++  const f = await fixture(t);
++  const cases = [
++    ['head magic', (b, m) => b.writeUInt32BE(0, m.get('head').offset + 12)],
++    ['missing outline', (b, m) => b.write('zzzz', m.get('glyf').at)],
++    ['bad metrics', (b, m) => b.writeUInt16BE(3, m.get('hhea').offset + 34)],
++    ['loca past end', (b, m) => b.writeUInt16BE(0xffff, m.get('loca').offset + 4)],
++    ['mapped missing glyph', (b, m) => b.writeInt16BE(50, m.get('cmap').offset + 12 + 24)],
++    ['glyph endpoints', (b, m) => b.writeUInt16BE(100, m.get('glyf').offset + 10)],
++    ['glyph instructions', (b, m) => b.writeUInt16BE(500, m.get('glyf').offset + 12)],
++    ['table overlap', (b, m) => b.writeUInt32BE(m.get('head').offset, m.get('name').at + 8)],
++    ['duplicate table tag', (b, m) => b.write('head', m.get('post').at)],
++    ['name strings', (b, m) => b.writeUInt16BE(0xffff, m.get('name').offset + 4)]
++  ];
++  for (const [label, mutate] of cases) {
++    const bytes = makeFont(); mutate(bytes, tables(bytes)); repair(bytes); fs.writeFileSync(f.picker, bytes);
++    await assert.rejects(f.library.importUri(f.uri), undefined, label); assert.deepEqual(f.metadata(), [], label);
++  }
++  const bytes = makeFont(); bytes[bytes.length - 1] ^= 1; fs.writeFileSync(f.picker, bytes); await assert.rejects(f.library.importUri(f.uri), /校验和/);
++  assert.deepEqual(f.contents(), []);
++});
++
++test('checks CFF INDEX and CharStrings bounds independently of the SFNT checksum', async t => {
++  const f = await fixture(t, makeFont('CFF test', 'otf')); const original = fs.readFileSync(f.picker);
++  const entry = tables(original).get('CFF '); const charStart = entry.offset + entry.length - 8;
++  for (const change of [b => { b[charStart + 3] = 0; }, b => { b[charStart + 5] = 255; }, b => b.writeUInt16BE(3, charStart)]) {
++    const bytes = Buffer.from(original); change(bytes); repair(bytes); fs.writeFileSync(f.picker, bytes);
++    await assert.rejects(f.library.importUri(f.uri, 'test.otf'), /CFF/);
++  }
++  assert.deepEqual(f.metadata(), []);
++});
++
++test('rejects recursive composite glyphs even with valid table checksums', async t => {
++  const f = await fixture(t); const bytes = makeFont(); const glyf = tables(bytes).get('glyf').offset;
++  bytes.writeInt16BE(-1, glyf); bytes.writeUInt16BE(0, glyf + 10); bytes.writeUInt16BE(1, glyf + 12); repair(bytes);
++  fs.writeFileSync(f.picker, bytes); await assert.rejects(f.library.importUri(f.uri), /循环/);
++});
++
++test('same SHA-256 bytes reuse the original record and remain reusable at 16 files', async t => {
++  const f = await fixture(t); let first;
++  for (let i = 0; i < 16; i++) { fs.writeFileSync(f.picker, makeFont('Font ' + i)); const item = await f.library.importUri(f.uri); if (i === 0) first = item; }
++  const before = fs.readFileSync(f.catalog); fs.writeFileSync(f.picker, makeFont('Font 0'));
++  assert.deepEqual(await f.library.importUri(f.uri, 'different-name.ttf'), first); assert.deepEqual(fs.readFileSync(f.catalog), before); assert.equal(f.contents().length, 17);
++  fs.writeFileSync(f.picker, makeFont('Over limit')); await assert.rejects(f.library.importUri(f.uri), /16/); assert.deepEqual(fs.readFileSync(f.catalog), before);
++});
++
++test('enforces 64 MiB and 8 MiB limits while allowing a duplicate at exact capacity', async t => {
++  const f = await fixture(t); let first;
++  for (let i = 0; i < 8; i++) { fs.writeFileSync(f.picker, makeFont('Large ' + i, 'ttf', 8 * MiB)); const item = await f.library.importUri(f.uri); if (i === 0) first = item; }
++  assert.equal(f.metadata().reduce((sum, item) => sum + item.size, 0), 64 * MiB);
++  fs.writeFileSync(f.picker, makeFont('Large 0', 'ttf', 8 * MiB)); assert.deepEqual(await f.library.importUri(f.uri), first);
++  fs.writeFileSync(f.picker, makeFont('Too much')); await assert.rejects(f.library.importUri(f.uri), /64 MiB/); assert.equal(f.metadata().length, 8);
++});
++
++test('retains missing and same-size damaged metadata during later imports, and permits removing each', async t => {
++  const f = await fixture(t); const first = await f.library.importUri(f.uri);
++  fs.writeFileSync(f.picker, makeFont('Second')); const second = await f.library.importUri(f.uri);
++  fs.unlinkSync(f.fontPath(first)); const bytes = fs.readFileSync(f.fontPath(second)); bytes[bytes.length - 1] ^= 1; fs.writeFileSync(f.fontPath(second), bytes);
++  assert.deepEqual(await f.library.list(), [first, second]);
++  await assert.rejects(f.library.readBase64Chunk(first.id, 0, 10)); await assert.rejects(f.library.readBase64Chunk(second.id, 23, 10), /内容已变化/);
++  fs.writeFileSync(f.picker, makeFont('Third')); const third = await f.library.importUri(f.uri); assert.deepEqual(f.metadata(), [first, second, third]);
++  await f.library.remove(first.id); await f.library.remove(second.id); assert.deepEqual(f.metadata(), [third]);
++  assert.deepEqual(Buffer.from((await f.library.readBase64Chunk(third.id, 0)).base64, 'base64'), fs.readFileSync(f.picker));
++});
++
++test('a size change and non-first request cannot bypass full file validation; chunk limits are exact', async t => {
++  const f = await fixture(t); const asset = await f.library.importUri(f.uri);
++  for (const args of [[asset.id, -1, 1], [asset.id, 1.1, 2], [asset.id, 0, 0], [asset.id, 0, 262145], [asset.id, asset.size + 1, 1], ['../secret', 0, 1]]) {
++    await assert.rejects(f.library.readBase64Chunk(...args));
++  }
++  fs.appendFileSync(f.fontPath(asset), 'x'); await assert.rejects(f.library.readBase64Chunk(asset.id, 10, 10), /大小/); await f.library.remove(asset.id); assert.deepEqual(f.metadata(), []);
++});
++
++test('copy/sync/rename/read failures leave old catalog bytes and assets intact, then retry', async t => {
++  for (const failure of ['partial-copy', 'sync', 'rename', 'short-read']) {
++    await t.test(failure, async st => {
++      const f = await fixture(st); const old = await f.library.importUri(f.uri); const before = fs.readFileSync(f.catalog); const oldBytes = fs.readFileSync(f.fontPath(old));
++      fs.writeFileSync(f.picker, makeFont('Replacement'));
++      if (failure === 'partial-copy') f.hooks.zeroWrite = true;
++      if (failure === 'sync') f.hooks.afterSync = filename => { if (filename.endsWith('catalog.tmp')) throw new Error('injected sync'); };
++      if (failure === 'rename') f.hooks.beforeRename = () => { throw new Error('injected rename'); };
++      if (failure === 'short-read') f.hooks.shortRead = true;
++      await assert.rejects(f.library.importUri(f.uri)); f.hooks = {};
++      assert.deepEqual(fs.readFileSync(f.catalog), before); assert.deepEqual(fs.readFileSync(f.fontPath(old)), oldBytes); assert.deepEqual(await (await f.open()).list(), [old]);
++      assert.deepEqual(f.contents(), [old.id, 'catalog.json'].sort()); assert.equal((await f.library.importUri(f.uri)).name, 'Replacement');
++    });
++  }
++});
++
++test('handles partial successful writes and closes all descriptors', async t => {
++  const f = await fixture(t); f.hooks.partialWrite = 17; const asset = await f.library.importUri(f.uri);
++  assert.deepEqual(fs.readFileSync(f.fontPath(asset)), fs.readFileSync(f.picker)); assert.ok(f.events.filter(event => event[0] === 'write').length > 5);
++});
++
++test('same-size source mutation during copying is detected even with a restored mtime', async t => {
++  const f = await fixture(t); const original = fs.statSync(f.picker); let mutated = false;
++  f.hooks.afterWrite = filename => {
++    if (filename.endsWith('.ttf') && !mutated) {
++      mutated = true; const bytes = fs.readFileSync(f.picker); bytes[bytes.length - 1] ^= 1; fs.writeFileSync(f.picker, bytes); fs.utimesSync(f.picker, original.atime, original.mtime);
++    }
++  };
++  await assert.rejects(f.library.importUri(f.uri), /变化/); assert.deepEqual(f.metadata(), []); assert.deepEqual(f.contents(), []);
++});
++
++test('pre-existing UUID directories are neither overwritten nor cleaned by a failed import', async t => {
++  const f = await fixture(t); const id = crypto.randomUUID(); f.hooks.uuid = id;
++  const directory = path.join(f.root, id); fs.mkdirSync(directory); const witness = path.join(directory, id + '.ttf'); fs.writeFileSync(witness, 'unrelated old file');
++  await assert.rejects(f.library.importUri(f.uri)); assert.equal(fs.readFileSync(witness, 'utf8'), 'unrelated old file'); assert.deepEqual(f.metadata(), []);
++});
++
++test('symlink reports on the private font directory fail reads without deleting their target', async t => {
++  const f = await fixture(t); const asset = await f.library.importUri(f.uri); const witness = fs.readFileSync(f.fontPath(asset));
++  f.hooks.linkReport = path.dirname(f.fontPath(asset)); await assert.rejects(f.library.readBase64Chunk(asset.id, 0, 10), /目录/);
++  await f.library.remove(asset.id); assert.deepEqual(f.metadata(), []); assert.deepEqual(fs.readFileSync(f.fontPath(asset)), witness);
++});
++
++test('real directory junction replacement rejects the root and never touches the outside witness', async t => {
++  const f = await fixture(t); const original = f.root + '-saved'; const outside = path.join(f.dir, 'outside'); fs.mkdirSync(outside); fs.writeFileSync(path.join(outside, 'witness'), 'keep');
++  fs.renameSync(f.root, original);
++  try { fs.symlinkSync(outside, f.root, process.platform === 'win32' ? 'junction' : 'dir'); } catch (error) {
++    fs.renameSync(original, f.root); if (['EPERM', 'EACCES'].includes(error.code)) { t.skip('host cannot create a real directory junction'); return; } throw error;
++  }
++  try {
++    await assert.rejects(f.library.list(), /目录/); await assert.rejects(f.library.importUri(f.uri), /目录/);
++    assert.deepEqual(fs.readdirSync(outside), ['witness']); assert.equal(fs.readFileSync(path.join(outside, 'witness'), 'utf8'), 'keep');
++  } finally { fs.unlinkSync(f.root); fs.renameSync(original, f.root); }
++});
++
++test('malformed catalog is rejected and preserved instead of becoming an empty library', async t => {
++  const f = await fixture(t); fs.writeFileSync(f.catalog, '[{"id":"../../other"}]'); const before = fs.readFileSync(f.catalog);
++  await assert.rejects(f.library.list(), /记录/); await assert.rejects(f.library.importUri(f.uri), /记录/); await assert.rejects(f.open(), /记录/);
++  assert.deepEqual(fs.readFileSync(f.catalog), before); assert.deepEqual(f.contents(), ['catalog.json']);
++});
++
++test('concurrent imports serialize duplicate publication and a failed task does not poison the queue', async t => {
++  const f = await fixture(t); const one = f.library.importUri(f.uri); const bad = f.library.importUri(f.uri, 'wrong.otf'); const two = f.library.importUri(f.uri);
++  const results = await Promise.allSettled([one, bad, two]); assert.equal(results[0].status, 'fulfilled'); assert.equal(results[1].status, 'rejected'); assert.equal(results[2].status, 'fulfilled');
++  assert.deepEqual(results[0].value, results[2].value); assert.equal(f.metadata().length, 1);
++});
++
++test('two library instances serialize fresh catalog writes without losing either import', async t => {
++  const f = await fixture(t); const second = await f.open();
++  const other = path.join(f.dir, 'other.ttf'); fs.writeFileSync(other, makeFont('Other owner'));
++  const imported = await Promise.all([f.library.importUri(f.uri), second.importUri(pathToFileURL(other).href)]);
++  assert.deepEqual(f.metadata(), imported); assert.deepEqual(await f.library.list(), imported);
++});
++
++test('one verified snapshot serves a transfer, and offset zero refreshes and rejects tampering', async t => {
++  const f = await fixture(t); const asset = await f.library.importUri(f.uri); const original = fs.readFileSync(f.fontPath(asset));
++  let hashes = 0; f.hooks.afterDigest = () => { hashes++; };
++  const first = await f.library.readBase64Chunk(asset.id, 0, 16); assert.equal(hashes, 1);
++  const corrupt = Buffer.from(original); corrupt[23] ^= 1; fs.writeFileSync(f.fontPath(asset), corrupt);
++  const next = await f.library.readBase64Chunk(asset.id, 16, 16); assert.equal(hashes, 1, 'streaming uses its existing verified bytes');
++  assert.deepEqual(Buffer.concat([Buffer.from(first.base64, 'base64'), Buffer.from(next.base64, 'base64')]), original.subarray(0, 32));
++  await assert.rejects(f.library.readBase64Chunk(asset.id, 0, 16), /内容已变化/); assert.equal(hashes, 2);
++  await assert.rejects(f.library.readBase64Chunk(asset.id, 16, 16), /内容已变化/); assert.equal(hashes, 3, 'failed refresh must clear the previous snapshot');
++});
++
++test('EOF, remove and choosing another font clear the private verified snapshot', async t => {
++  const f = await fixture(t); const a = await f.library.importUri(f.uri);
++  fs.writeFileSync(f.picker, makeFont('Another')); const b = await f.library.importUri(f.uri);
++  let hashes = 0; f.hooks.afterDigest = () => { hashes++; };
++  await f.library.readBase64Chunk(a.id, 0, 16); assert.equal(hashes, 1);
++  await f.library.readBase64Chunk(b.id, 16, 16); assert.equal(hashes, 2, 'a different id replaces the only cached buffer');
++  await f.library.readBase64Chunk(a.id, 16, 16); assert.equal(hashes, 3);
++  await f.library.readBase64Chunk(a.id, a.size - 1, 1); assert.equal(hashes, 3);
++  await f.library.readBase64Chunk(a.id, 16, 16); assert.equal(hashes, 4, 'EOF released the old snapshot');
++  await f.library.remove(a.id); await assert.rejects(f.library.readBase64Chunk(a.id, 16, 16), /不存在/);
++  assert.deepEqual(f.metadata(), [b]);
++});
++
++test('failed deletion commit preserves the font and metadata for a later retry', async t => {
++  const f = await fixture(t); const asset = await f.library.importUri(f.uri); const before = fs.readFileSync(f.catalog);
++  f.hooks.beforeRename = () => { throw new Error('injected delete rename'); };
++  await assert.rejects(f.library.remove(asset.id), /injected delete rename/); f.hooks = {};
++  assert.deepEqual(fs.readFileSync(f.catalog), before); assert.ok(fs.existsSync(f.fontPath(asset)));
++  assert.deepEqual(await (await f.open()).list(), [asset]); await f.library.remove(asset.id); assert.deepEqual(f.metadata(), []);
++});
++
++test('catalog commits use absent destinations and preserve immutable previous generations', async t => {
++  const f = await fixture(t); const a = await f.library.importUri(f.uri); const firstPath = f.catalog; const firstBytes = fs.readFileSync(firstPath);
++  fs.writeFileSync(f.picker, makeFont('New generation')); const b = await f.library.importUri(f.uri); const secondPath = f.catalog;
++  assert.notEqual(secondPath, firstPath); assert.deepEqual(fs.readFileSync(firstPath), firstBytes); assert.equal(f.generations().length, 2);
++  assert.deepEqual(await (await f.open()).list(), [a, b]); await f.library.remove(a.id);
++  assert.deepEqual(fs.readFileSync(firstPath), firstBytes); assert.ok(fs.existsSync(secondPath)); assert.equal(f.generations().length, 3);
++  assert.deepEqual(await (await f.open()).list(), [b]);
++});
++
++test('a crash-like uncommitted generation cannot hide the highest complete catalog', async t => {
++  const f = await fixture(t); const asset = await f.library.importUri(f.uri);
++  const incomplete = path.join(f.root, 'catalog-999999999999-' + crypto.randomUUID()); fs.mkdirSync(incomplete); fs.writeFileSync(path.join(incomplete, 'catalog.tmp'), 'unfinished');
++  assert.deepEqual(await (await f.open()).list(), [asset]); fs.writeFileSync(f.picker, makeFont('After crash'));
++  const next = await f.library.importUri(f.uri); assert.deepEqual(await (await f.open()).list(), [asset, next]);
++  assert.equal(fs.readFileSync(path.join(incomplete, 'catalog.tmp'), 'utf8'), 'unfinished', 'recovery never cleans another operation\'s incomplete files');
++});
++
++test('a corrupt highest committed generation fails closed rather than resurrecting older metadata', async t => {
++  const f = await fixture(t); const asset = await f.library.importUri(f.uri); const old = fs.readFileSync(f.catalog);
++  const bad = path.join(f.root, 'catalog-000000000002-' + crypto.randomUUID()); fs.mkdirSync(bad); fs.writeFileSync(path.join(bad, 'catalog.json'), '{broken');
++  await assert.rejects(f.library.list(), /记录/); await assert.rejects(f.open(), /记录/);
++  assert.deepEqual(fs.readFileSync(f.catalog), old); assert.ok(fs.existsSync(f.fontPath(asset)));
++});
++
++test('imports the real installed Arial TTF through the actual library and transfers exact source bytes', async t => {
++  const source = process.env.READER_REAL_FONT || 'C:/Windows/Fonts/arial.ttf';
++  if (!fs.existsSync(source)) { t.skip('the independently installed real TTF fixture is absent'); return; }
++  const bytes = fs.readFileSync(source); const digest = crypto.createHash('sha256').update(bytes).digest('hex');
++  const f = await fixture(t, bytes); const asset = await f.library.importUri(f.uri, 'arial.ttf');
++  assert.equal(asset.size, bytes.length); assert.equal(asset.sha256, digest); assert.ok(asset.name.length > 0);
++  const chunks = [];
++  for (let offset = 0; offset < asset.size; offset += 262144) chunks.push(Buffer.from((await f.library.readBase64Chunk(asset.id, offset, 262144)).base64, 'base64'));
++  assert.deepEqual(Buffer.concat(chunks), bytes); assert.deepEqual(await (await f.open()).list(), [asset]);
++  assert.deepEqual(fs.readFileSync(source), bytes, 'installed fixture is read-only; only a temporary copy is imported');
++  console.log('Real TTF fixture: ' + bytes.length + ' bytes; SHA-256 ' + digest);
++});
++
++test('recursive native rmdir semantics cannot remove an unrelated file after failed import or deletion', async t => {
++  const f = await fixture(t); let witness;
++  f.hooks.beforeWrite = filename => {
++    if (filename.endsWith('.ttf')) {
++      witness = path.join(path.dirname(filename), 'unrelated'); fs.writeFileSync(witness, 'keep'); throw new Error('injected write');
++    }
++  };
++  await assert.rejects(f.library.importUri(f.uri), /injected write/); f.hooks = {};
++  assert.equal(fs.readFileSync(witness, 'utf8'), 'keep');
++  const asset = await f.library.importUri(f.uri); const second = path.join(path.dirname(f.fontPath(asset)), 'unrelated'); fs.writeFileSync(second, 'keep too');
++  await f.library.remove(asset.id); assert.equal(fs.readFileSync(second, 'utf8'), 'keep too'); assert.deepEqual(f.metadata(), []);
++});
+--- a/tests/text-import.test.cjs
++++ b/tests/text-import.test.cjs
+@@ -355,7 +355,7 @@
+   const defaults = {
+     useBookStyles: false, paragraphSpacing: 0.65, letterSpacing: 0, wordSpacing: 0, fontWeight: 400, headingScale: 1, indent: 0,
+     textAlign: 'justify', sideMargin: 8, topMargin: 24, bottomMargin: 24, maxColumnCount: 1,
+-    columnThreshold: 720, writingMode: 'auto', fontFamily: 'book'
++    columnThreshold: 720, writingMode: 'auto', fontFamily: 'book', customFontId: ''
+   };
+   assert.deepEqual(defaultReaderSettings(), { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' });
+   assert.deepEqual(defaultReaderTypography(), defaults);
+@@ -375,7 +375,7 @@
+   }), {
+     useBookStyles: true, paragraphSpacing: 0, letterSpacing: -3, wordSpacing: -3, fontWeight: 100, headingScale: 0.5, indent: -0.5,
+     textAlign: 'left', sideMargin: 0, topMargin: 0, bottomMargin: 200, maxColumnCount: 0,
+-    columnThreshold: 400, writingMode: 'auto', fontFamily: 'book'
++    columnThreshold: 400, writingMode: 'auto', fontFamily: 'book', customFontId: ''
+   }, 'lower bounds and negative indent normalization');
+   assert.deepEqual(normalizeTypography({
+     useBookStyles: false, paragraphSpacing: 9, letterSpacing: 9, wordSpacing: 9, fontWeight: 851, headingScale: 9,
+@@ -384,7 +384,7 @@
+   }), {
+     useBookStyles: false, paragraphSpacing: 5, letterSpacing: 7, wordSpacing: 7, fontWeight: 900, headingScale: 2, indent: 8,
+     textAlign: 'center', sideMargin: 20, topMargin: 200, bottomMargin: 200, maxColumnCount: 2,
+-    columnThreshold: 1200, writingMode: 'vertical-rl', fontFamily: 'sans-serif'
++    columnThreshold: 1200, writingMode: 'vertical-rl', fontFamily: 'sans-serif', customFontId: ''
+   }, 'upper bounds and nearest hundred font weight');
+   assert.equal(normalizeTypography({ ...defaults, fontWeight: 451 }).fontWeight, 500);
+   assert.equal(normalizeTypography({ ...defaults, fontWeight: 449 }).fontWeight, 400);
+@@ -498,17 +498,20 @@
+   const draft = { ...originalReading, typography: {
+     useBookStyles: true, paragraphSpacing: 1.25, letterSpacing: 0.5, wordSpacing: 1, fontWeight: 550, headingScale: 1.2,
+     indent: 2, textAlign: 'center', sideMargin: 8, topMargin: 30, bottomMargin: 32,
+-    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif'
++    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif',
++    customFontId: 'A0B1C2D3-1111-4222-8333-ABCDEF012345'
+   } };
+   const expected = { ...originalReading, typography: {
+     useBookStyles: true, paragraphSpacing: 1.25, letterSpacing: 0.5, wordSpacing: 1, fontWeight: 600, headingScale: 1.2,
+     indent: 2, textAlign: 'center', sideMargin: 8, topMargin: 30, bottomMargin: 32,
+-    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif'
++    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif',
++    customFontId: 'a0b1c2d3-1111-4222-8333-abcdef012345'
+   } };
+   const queued = store.saveSettings(draft).then(() => { queuedSettled = true; });
+   draft.fontSize = 14;
+   draft.typography.paragraphSpacing = 4.75;
+   draft.typography.textAlign = 'left';
++  draft.typography.customFontId = '';
+   const read = store.loadSettings().then(value => { readSettled = true; return value; });
+   try {
+     await new Promise(resolve => setImmediate(resolve));
+@@ -521,7 +524,7 @@
+   assert.deepEqual(draft.typography, {
+     useBookStyles: true, paragraphSpacing: 4.75, letterSpacing: 0.5, wordSpacing: 1, fontWeight: 550, headingScale: 1.2,
+     indent: 2, textAlign: 'left', sideMargin: 8, topMargin: 30, bottomMargin: 32,
+-    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif'
++    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif', customFontId: ''
+   });
+   const savedPreferences = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
+   for (const key of Object.keys(priorPreferences)) {
+--- a/tools/run-regression.mjs
++++ b/tools/run-regression.mjs
+@@ -0,0 +1,64 @@
++// Run the local suites with stdout/stderr attached directly to log files.
++// No piped child-process IPC is needed; preserve actual exit codes and source hashes.
++import assert from 'node:assert/strict';
++import { openSync, closeSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
++import { spawnSync } from 'node:child_process';
++import { createHash } from 'node:crypto';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
++const output = process.env.PAPERBOAT_TEST_OUTPUT
++  ? path.resolve(root, process.env.PAPERBOAT_TEST_OUTPUT)
++  : path.join(root, 'tests/engine-output');
++mkdirSync(output, { recursive: true });
++const sha = bytes => createHash('sha256').update(bytes).digest('hex');
++function sources() {
++  const files = {};
++  function walk(relative) {
++    for (const entry of readdirSync(path.join(root, relative), { withFileTypes: true })) {
++      assert.ok(!entry.isSymbolicLink(), 'No linked regression inputs: ' + relative);
++      const name = relative + '/' + entry.name;
++      if (entry.isDirectory()) walk(name);
++      else files[name] = sha(readFileSync(path.join(root, name)));
++    }
++  }
++  walk('entry/src');
++  for (const name of readdirSync(path.join(root, 'tests')).filter(name => /\.(?:mjs|cjs)$/.test(name)).sort()) {
++    files['tests/' + name] = sha(readFileSync(path.join(root, 'tests', name)));
++  }
++  files['tools/run-regression.mjs'] = sha(readFileSync(path.join(root, 'tools/run-regression.mjs')));
++  return files;
++}
++const before = sources();
++const specs = [
++  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/reader-fonts.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/book-cover.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs', 'tests/book-tags.test.cjs'] },
++  { name: 'statistics', log: 'reading-stats-regression.log', argv: ['--test', '--test-isolation=none', 'tests/reading-stats.test.cjs'] },
++  { name: 'commands', log: 'command-regression.log', argv: ['tests/engine-commands.mjs'] },
++  { name: 'zip', log: 'zip-regression.log', argv: ['tests/engine-zip.mjs'] },
++];
++const receipt = { executable: process.execPath, node: process.version, runs: [], sourceHashesBefore: before };
++for (const spec of specs) {
++  const startedAt = new Date().toISOString();
++  const filename = path.join(output, spec.log);
++  writeFileSync(filename, 'START ' + startedAt + '\nNODE ' + process.execPath + ' (' + process.version + ')\nARGS ' + JSON.stringify(spec.argv) + '\n');
++  const fd = openSync(filename, 'a');
++  let result;
++  try { result = spawnSync(process.execPath, spec.argv, { cwd: root, stdio: ['ignore', fd, fd] }); }
++  finally { closeSync(fd); }
++  if (result.error) throw result.error;
++  const run = { ...spec, startedAt, finishedAt: new Date().toISOString(), exitCode: result.status, signal: result.signal };
++  const content = readFileSync(filename, 'utf8');
++  const count = /(?:ℹ|#) tests (\d+)/.exec(content);
++  const passed = /(?:ℹ|#) pass (\d+)/.exec(content);
++  if (count) { run.tests = Number(count[1]); run.passed = Number(passed?.[1] || 0); }
++  writeFileSync(filename, content + '\nEND ' + run.finishedAt + '\nRESULT ' + JSON.stringify({ exitCode: run.exitCode, signal: run.signal }) + '\n');
++  run.logSha256 = sha(readFileSync(filename));
++  receipt.runs.push(run);
++  receipt.sourceHashesAfter = sources();
++  receipt.sourcesUnchanged = JSON.stringify(receipt.sourceHashesAfter) === JSON.stringify(before);
++  writeFileSync(path.join(output, 'host-runs.json'), JSON.stringify(receipt, null, 2) + '\n');
++  console.log(JSON.stringify(run));
++  if (result.status !== 0) process.exit(result.status || 1);
++  assert.ok(receipt.sourcesUnchanged, 'Regression sources changed during execution');
++}
++console.log('PASS: all local suites exited zero; runtime and test inputs stayed unchanged.');

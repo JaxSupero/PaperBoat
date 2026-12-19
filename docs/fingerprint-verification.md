@@ -35,10 +35,10 @@
 
 最终 Hvigor 构建成功，退出 **0**，**34 个任务全部执行**，耗时 **31 秒 800 毫秒**，构建前后核对 **61** 个输入。日志：[实际构建](<../tests/fingerprint-final-20261212/build-confirmed.log>)。保留可抛异常、`getContext` 弃用、模块 SemVer 和无 signingConfig 警告，不称零警告或已签名。
 
-[最终未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-fingerprint-20261212-unsigned.hap)：**1,514,910 字节**，SHA-256 `b910af144be3831fbda13daf673693f0f9e3c5dc403f59b88ba1bc5cb7a6f2d1`；[构建日志副本](<../deliverables/build-fingerprint-20261212.log>)。独立[包核验](<../tests/fingerprint-final-20261212/hap-verification.log>)退出 **0**：bundle `com.example.harmonyreader`、phone、目标 API `260001026`、最低 API `50000012`、ArkTS 字节码 **805,856**、阅读器资源 **20** 项、包条目 **28**、无 INTERNET 权限；签名状态为未签名、无匹配 debug profile。
+[最终未签名 HAP](<../deliverables/PaperBoat-fingerprint-20261212-unsigned.hap>)：**1,514,910 字节**，SHA-256 `b910af144be3831fbda13daf673693f0f9e3c5dc403f59b88ba1bc5cb7a6f2d1`；[构建日志副本](<../deliverables/build-fingerprint-20261212.log>)。独立[包核验](<../tests/fingerprint-final-20261212/hap-verification.log>)退出 **0**：bundle `com.example.harmonyreader`、phone、目标 API `260001026`、最低 API `50000012`、ArkTS 字节码 **805,856**、阅读器资源 **20** 项、包条目 **28**、无 INTERNET 权限；签名状态为未签名、无匹配 debug profile。
 
 [最终证据绑定](<../tests/fingerprint-final-20261212/final-verification.json>)重新检查当前源码、240+14 回归、原始日志哈希、编译输入和交付副本。20 个阅读器资源哈希与此前记录完全一致，本批未重跑 Edge；已有正文证据不用于证明新原生 UI。初次专项有 1 个失败（进度/元数据更新遗漏新字段），修复后完整回归通过；239 项及第一份成功构建在最后面板同步修复之前，只作中间证据，最终以 `final/host-runs.json` 和 `build-confirmed.log` 为准。
 
-此前[笔记五格式导出 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)在本次修改前已按源码哈希和 SHA-256 重新核实，见[已有产物核验](<../tests/fingerprint-final-20261212/prior-export-verification.json>)；所有历史交付按原名保留。
+此前[笔记五格式导出 HAP](<../deliverables/PaperBoat-notes-export-20261212-unsigned.hap>)在本次修改前已按源码哈希和 SHA-256 重新核实，见[已有产物核验](<../tests/fingerprint-final-20261212/prior-export-verification.json>)；所有历史交付按原名保留。
 
 下一步仍需书签 JSON 导入和混合批注/书签的本机往返、原版客户端真实往返、重复书处理，再按[完整矩阵](<anx-v1.15.0-beta.3-matrix.md>)继续导航、书架、六格式及服务能力。所有必验项有真实证据前不报告 100%。

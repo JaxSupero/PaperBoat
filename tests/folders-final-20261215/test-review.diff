@@ -1,0 +1,360 @@
+--- a/tests/native-page.test.cjs
++++ b/tests/native-page.test.cjs
+@@ -347,6 +347,11 @@
+       hooks.assignments = hooks.assignments.filter(item => item.bookId !== bookId);
+       if (groupId.length > 0) hooks.assignments.push({ bookId, groupId });
+     },
++    async dropBookOntoBook(bookId, targetId) {
++      calls.push(['dropBookOntoBook', bookId, targetId]);
++      assert.ok(hooks.dropBookOntoBook, 'explicit store response for the page drag test');
++      return clone(await hooks.dropBookOntoBook(bookId, targetId));
++    },
+     async importBook(uri, displayName = '', policy = 'skip') {
+       calls.push(['importBook', uri, displayName, policy]);
+       if (hooks.importBook) {
+@@ -3839,3 +3844,193 @@
+   page.closeTagPanel(); page.openLibrarySearch(); await page.selectShelfSort('progress', 'desc');
+   assert.equal(h.savedShelfSettings.length, count); assert.equal(page.shelfSortLabel(), '作者 ↑');
+ });
++
++function folderHarness() {
++  const h = createHarness();
++  h.page.isLoading = false; h.page.applicationVisible = true;
++  h.hooks.books = ['a', 'b', 'c', 'd'].map(id => bookFixture('folder-' + id));
++  h.hooks.groups = [{ id: 'folder-g', name: '小说', createdAt: 1 }];
++  h.hooks.assignments = h.hooks.books.slice(0, 3).map(book => ({ bookId: book.id, groupId: 'folder-g' }));
++  return h;
++}
++
++test('folder derivation groups filtered direct members in sorted order without mutating input or losing stale assignments', () => {
++  const books = ['a', 'c', 'b', 'd', 'e'].map(id => bookFixture(id));
++  const groups = [{ id: 'g1', name: '小说' }, { id: 'g2', name: '历史' }];
++  const assignments = [{ bookId: 'a', groupId: 'g1' }, { bookId: 'b', groupId: 'g1' },
++    { bookId: 'c', groupId: 'g2' }, { bookId: 'd', groupId: 'missing' }];
++  const original = clone({ books, groups, assignments });
++  const entries = shelfModule.exports.deriveShelfEntries(books, assignments, groups);
++  assert.deepEqual(entries.map(entry => [entry.id, entry.books.map(book => book.id)]),
++    [['folder:g1', ['a', 'b']], ['book:c', ['c']], ['book:d', ['d']], ['book:e', ['e']]]);
++  assert.equal(entries[0].name, '小说');
++  assert.deepEqual(shelfModule.exports.deriveShelfEntries(books.filter(book => book.id !== 'b'), assignments, groups)
++    .map(entry => entry.id), ['book:a', 'book:c', 'book:d', 'book:e'], 'filter to one member yields a draggable book');
++  assert.deepEqual(shelfModule.exports.deriveShelfEntries(books, assignments, groups, 'g1')
++    .map(entry => entry.id), ['book:a', 'book:b']);
++  assert.deepEqual({ books, groups, assignments }, original);
++});
++
++test('folder cards paginate after grouping, expand to bounded member pages and restore the parent page', async () => {
++  const h = folderHarness();
++  const members = Array.from({ length: 70 }, (_, i) => ({ ...bookFixture('member-' + i), lastReadAt: 200 + i }));
++  const singles = Array.from({ length: 60 }, (_, i) => ({ ...bookFixture('single-' + i), lastReadAt: 100 + i }));
++  h.hooks.books = [...members, ...singles];
++  h.hooks.assignments = members.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
++  await h.page.reloadBooks();
++  assert.equal(h.page.shelfBooks.length, 130); assert.equal(h.page.shelfEntries.length, 61);
++  assert.equal(h.page.visibleShelfEntries().length, 50); h.page.shelfPageIndex = 1;
++  assert.equal(h.page.visibleShelfEntries().length, 11);
++  h.page.openShelfFolder('folder-g'); assert.equal(h.page.shelfEntries.length, 70);
++  assert.equal(h.page.visibleShelfEntries().length, 50); h.page.shelfPageIndex = 1;
++  assert.equal(h.page.visibleShelfEntries().length, 20); assert.equal(h.page.shelfFolderMemberCount(), 70);
++  assert.equal(h.page.onBackPress(), true); assert.equal(h.page.openedShelfGroupId, '');
++  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries().length, 11);
++  assert.equal(h.page.onBackPress(), false);
++});
++
++test('internal book drag commits once, refreshes membership together and keeps group cards from becoming draggable', async () => {
++  const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
++  assert.deepEqual(h.page.startShelfBookDrag(a), {}, 'collapsed folder is not a draggable book');
++  assert.equal(h.page.startShelfBookDrag(d).extraInfo, d.id);
++  const gate = deferred(); let writes = 0;
++  h.hooks.dropBookOntoBook = async (source, target) => {
++    writes++; assert.deepEqual([source, target], [d.id, a.id]); await gate.promise;
++    h.hooks.assignments.push({ bookId: source, groupId: 'folder-g' }); return h.hooks.groups[0];
++  };
++  const moving = h.page.dropShelfBook(a); assert.equal(h.page.groupBusy, true);
++  assert.equal(h.page.onBackPress(), true); await h.page.openSettings(); assert.equal(h.page.route, 'shelf');
++  h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a); assert.equal(writes, 1);
++  gate.resolve(); await moving;
++  assert.equal(h.page.groupBusy, false); assert.equal(h.page.shelfDraggedBookId, '');
++  assert.equal(h.page.shelfEntries.length, 1); assert.equal(h.page.shelfEntries[0].books.length, 4);
++  assert.deepEqual(h.page.shelfAssignments, h.hooks.assignments); assert.match(h.page.noticeText, /已移入“小说”/);
++});
++
++test('drag ignores external drops, self targets, filtered-out sessions and non-shelf routes', async () => {
++  const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
++  await h.page.dropShelfBook(a); h.page.startShelfBookDrag(d); await h.page.dropShelfBook(d);
++  h.page.startShelfBookDrag(d); h.page.changeShelfQuery('folder-a'); await h.page.dropShelfBook(a);
++  h.page.changeShelfQuery(''); h.page.startShelfBookDrag(d); h.page.route = 'settings'; await h.page.dropShelfBook(a);
++  h.page.route = 'shelf'; h.page.tagPanel = true; h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a);
++  assert.equal(h.calls.filter(call => call[0] === 'dropBookOntoBook').length, 0);
++  assert.equal(h.page.shelfDraggedBookId, ''); assert.equal(h.page.groupBusy, false);
++});
++
++test('drop errors preserve the view and committed refresh failures offer a real recovery path', async () => {
++  const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
++  const previous = clone({ groups: h.page.shelfGroups, assignments: h.page.shelfAssignments, entries: h.page.shelfEntries });
++  h.hooks.dropBookOntoBook = async () => { throw new Error('transaction failed'); };
++  h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a);
++  assert.deepEqual(h.page.shelfAssignments, previous.assignments); assert.match(h.page.noticeText, /拖放分组失败/);
++  h.hooks.dropBookOntoBook = async () => {
++    h.hooks.assignments.push({ bookId: d.id, groupId: 'folder-g' }); h.hooks.groups[0].name = '已提交'; return h.hooks.groups[0];
++  };
++  h.hooks.listShelfBookGroups = async () => { throw new Error('read failed'); };
++  h.page.startShelfBookDrag(d); await h.page.dropShelfBook(a);
++  assert.deepEqual({ groups: h.page.shelfGroups, assignments: h.page.shelfAssignments, entries: h.page.shelfEntries }, previous,
++    'no mixed old/new groups and membership are published');
++  assert.match(h.page.noticeText, /分组已保存，书架刷新失败/); assert.equal(h.page.groupBusy, false);
++  h.hooks.listShelfBookGroups = null; await h.page.reloadShelfOrganization();
++  assert.equal(h.page.shelfGroups[0].name, '已提交'); assert.equal(h.page.shelfEntries[0].books.length, 4);
++});
++
++test('late drag refresh and error callbacks cannot publish after the page is released', async () => {
++  for (const fail of [false, true]) {
++    const h = folderHarness(); await h.page.reloadBooks(); const [a, , , d] = h.hooks.books;
++    const previous = clone(h.page.shelfAssignments); const gate = deferred();
++    h.hooks.dropBookOntoBook = () => gate.promise;
++    h.page.startShelfBookDrag(d); const moving = h.page.dropShelfBook(a);
++    h.page.aboutToDisappear(); assert.equal(h.page.groupBusy, false);
++    h.page.noticeText = 'new lifecycle';
++    if (fail) gate.reject(new Error('late failure')); else gate.resolve(h.hooks.groups[0]);
++    await moving; assert.deepEqual(h.page.shelfAssignments, previous);
++    assert.equal(h.page.noticeText, 'new lifecycle'); assert.equal(h.page.shelfOrganizationId, '');
++  }
++});
++
++test('opened folder supports rename and single-book move-out with rollback feedback', async () => {
++  const h = folderHarness(); await h.page.reloadBooks(); const [a, b] = h.hooks.books;
++  h.page.openShelfFolder('folder-g'); h.page.editShelfFolder();
++  assert.equal(h.page.groupPanel, true); assert.equal(h.page.renamingGroupId, 'folder-g');
++  h.page.groupNameDraft = '文学'; await h.page.renameShelfGroup(h.page.shelfGroups[0]); h.page.closeGroupPanel();
++  assert.equal(h.page.openedShelfGroupName(), '文学'); assert.equal(h.page.openedShelfGroupId, 'folder-g');
++  h.hooks.setBookShelfGroup = async () => { throw new Error('rollback'); };
++  await h.page.moveBookOutOfFolder(a); assert.equal(h.page.shelfEntries.length, 3); assert.match(h.page.noticeText, /移出文件夹失败/);
++  h.hooks.setBookShelfGroup = null; await h.page.moveBookOutOfFolder(a);
++  assert.equal(h.page.shelfEntries.length, 2); assert.equal(h.page.shelfFolderMemberCount(), 2);
++  assert.ok(h.page.shelfEntries.some(entry => entry.books[0].id === b.id)); assert.equal(h.hooks.books.length, 4);
++  assert.ok(!h.page.shelfAssignments.some(item => item.bookId === a.id));
++  await h.page.moveBookOutOfFolder(a); assert.equal(h.page.shelfEntries.length, 2, 'stale move is ignored');
++});
++
++test('dissolving a filtered folder requires confirmation and removes all direct members including hidden books', async () => {
++  const h = folderHarness(); await h.page.reloadBooks();
++  h.page.openShelfFolder('folder-g'); h.page.changeShelfQuery('folder-a');
++  assert.equal(h.page.shelfEntries.length, 1); assert.equal(h.page.shelfFolderMemberCount(), 3);
++  await h.page.dissolveShelfFolder(); assert.equal(h.hooks.groups.length, 1);
++  assert.equal(h.page.confirmDeleteGroupId, 'folder-g');
++  await h.page.dissolveShelfFolder();
++  assert.deepEqual(h.hooks.assignments, []); assert.equal(h.hooks.groups.length, 0);
++  assert.equal(h.page.openedShelfGroupId, ''); assert.equal(h.page.confirmDeleteGroupId, '');
++  assert.equal(h.hooks.books.length, 4); assert.equal(h.page.shelfBooks.length, 1, 'query is retained');
++  h.page.changeShelfQuery(''); assert.equal(h.page.shelfEntries.length, 4);
++});
++
++test('detail navigation returns to the same opened folder and member page', async () => {
++  const h = folderHarness();
++  h.hooks.books = Array.from({ length: 65 }, (_, i) => ({ ...bookFixture('folder-member-' + i), lastReadAt: i }));
++  h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
++  for (const book of h.hooks.books) h.hooks.bookDetails.set(book.id, bookDetailFixture(book));
++  await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
++  const book = h.page.visibleShelfEntries()[0].books[0];
++  await h.page.openBookDetail(book); assert.equal(h.page.route, 'bookDetail'); h.page.closeBookDetail();
++  assert.equal(h.page.route, 'shelf'); assert.equal(h.page.openedShelfGroupId, 'folder-g');
++  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries()[0].books[0].id, book.id);
++});
++
++test('direct reading returns to the opened folder member page and clamps after filtered members disappear', async () => {
++  const h = folderHarness();
++  h.hooks.books = Array.from({ length: 65 }, (_, i) => ({ ...bookFixture('direct-folder-' + i), lastReadAt: i }));
++  h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
++  await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
++  let book = h.page.visibleShelfEntries()[0].books[0];
++  await h.page.openBook(book); await h.page.closeReader();
++  assert.equal(h.page.route, 'shelf'); assert.equal(h.page.openedShelfGroupId, 'folder-g');
++  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries()[0].books[0].id, book.id);
++  await h.page.openBook(book); h.hooks.books = h.hooks.books.slice(0, 10); await h.page.closeReader();
++  assert.equal(h.page.shelfPageIndex, 0); assert.equal(h.page.shelfEntries.length, 10);
++});
++
++test('folder rename and move-out keep the current member page, with a bounded last page', async () => {
++  const h = folderHarness();
++  h.hooks.books = Array.from({ length: 52 }, (_, i) => ({ ...bookFixture('paged-folder-' + i), lastReadAt: i }));
++  h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
++  await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
++  h.page.editShelfFolder(); h.page.groupNameDraft = '保留页码';
++  await h.page.renameShelfGroup(h.page.shelfGroups[0]); h.page.closeGroupPanel();
++  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.openedShelfGroupName(), '保留页码');
++  await h.page.moveBookOutOfFolder(h.page.visibleShelfEntries()[0].books[0]);
++  assert.equal(h.page.shelfPageIndex, 1); assert.equal(h.page.visibleShelfEntries().length, 1);
++  await h.page.moveBookOutOfFolder(h.page.visibleShelfEntries()[0].books[0]);
++  assert.equal(h.page.shelfPageIndex, 0); assert.equal(h.page.visibleShelfEntries().length, 50);
++});
++
++test('pending folder refresh and rename never restore an old page onto changed filters', async () => {
++  for (const action of ['refresh', 'rename']) {
++    const h = folderHarness();
++    h.hooks.books = Array.from({ length: 120 }, (_, i) => ({ ...bookFixture('filter-folder-' + i), lastReadAt: i }));
++    h.hooks.assignments = h.hooks.books.map(book => ({ bookId: book.id, groupId: 'folder-g' }));
++    await h.page.reloadBooks(); h.page.openShelfFolder('folder-g'); h.page.shelfPageIndex = 1;
++    const gate = deferred();
++    h.hooks.listShelfGroups = () => gate.promise;
++    h.page.groupNameDraft = '新名称';
++    const operation = action === 'refresh' ? h.page.reloadShelfOrganization() : h.page.renameShelfGroup(h.page.shelfGroups[0]);
++    await turn();
++    h.page.changeShelfQuery('filter-folder-1');
++    assert.equal(h.page.shelfPageIndex, 0);
++    gate.resolve(clone(h.hooks.groups)); await operation;
++    assert.equal(h.page.shelfPageIndex, 0, action + ' respects the newer query');
++    assert.ok(h.page.shelfEntries.every(entry => entry.books[0].title.includes('filter-folder-1')));
++  }
++});
+--- a/tests/text-import.test.cjs
++++ b/tests/text-import.test.cjs
+@@ -628,6 +628,149 @@
+   } finally { raw.close(); }
+ });
+ 
++async function dropGroupFixture(contextOptions = {}) {
++  const filesDir = path.join(temp, 'drop-groups-' + (++fixtureNumber)); fs.mkdirSync(filesDir);
++  const context = { filesDir, sqliteTrace: [], ...contextOptions };
++  const store = new ReaderStore(); await store.init(context);
++  const books = [];
++  for (let index = 0; index < 4; index++) {
++    const source = path.join(filesDir, 'picked-' + index + '.txt');
++    fs.writeFileSync(source, '第一章 拖放\n独立内容 ' + index);
++    books.push(await store.importUri(source));
++  }
++  context.sqliteTrace.length = 0;
++  return { filesDir, context, store, books };
++}
++
++test('dropping books creates one atomic group and preserves payload, notes, tags, progress and history across reopen', async () => {
++  const h = await dropGroupFixture(); const [a, b] = h.books;
++  const location = 'epubcfi(/6/4!/4/2/1:8)';
++  await h.store.saveProgress(a.id, location, 0.625, '保留章节');
++  await h.store.addBookmark(a.id, location, '书签', 0.625, '摘录');
++  await h.store.saveAnnotation({ id: 'drop-note', bookId: a.id, location, text: '引用', chapter: '保留章节',
++    kind: 'highlight', color: '#66ccff', note: '想法', createdAt: 1, updatedAt: 2, progress: 0.625 });
++  await h.store.saveReadingActivity({ batchId: 'drop-batch', sessionId: 'drop-session', bookId: a.id,
++    date: '2026-12-15', durationMs: 4321, lastReadAt: 12345 });
++  const tag = await h.store.createBookTag('保留标签', '#123456'); await h.store.addBookTag(a.id, tag.id);
++  await h.store.saveBookMetadata(a.id, '手改书名', '作者'); await h.store.setBookRating(a.id, 4.5);
++  const raw = new DatabaseSync(safePrivatePath(path.join(h.filesDir, 'reader.db')));
++  const tables = ['books', 'chapters', 'bookmarks', 'reading_annotations', 'reading_activity', 'book_tags', 'book_tag_links', 'book_details'];
++  const snapshot = () => Object.fromEntries(tables.map(table => [table, raw.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()]));
++  try {
++    const before = snapshot(); const payload = fs.readFileSync(a.path);
++    h.context.sqliteTrace.length = 0;
++    const group = await h.store.dropBookOntoBook(a.id, b.id);
++    assert.equal(group.name, '未命名分组'); assert.ok(group.id); assert.ok(group.createdAt > 0);
++    assert.deepEqual(h.context.sqliteTrace.filter(item => ['beginTransaction', 'commit', 'rollBack'].includes(item.type)).map(item => item.type),
++      ['beginTransaction', 'commit']);
++    assert.deepEqual(await h.store.listShelfGroups(), [group]);
++    const expected = [a, b].map(book => ({ bookId: book.id, groupId: group.id })).sort((x, y) => x.bookId.localeCompare(y.bookId));
++    assert.deepEqual(await h.store.listShelfBookGroups(), expected);
++    assert.deepEqual(snapshot(), before); assert.deepEqual(fs.readFileSync(a.path), payload);
++    await h.store.flush(); closeConnections();
++    const reopened = new ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++    assert.deepEqual(await reopened.listShelfGroups(), [group]);
++    assert.deepEqual(await reopened.listShelfBookGroups(), expected);
++    assert.deepEqual(snapshot(), before); assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
++  } finally { raw.close(); }
++});
++
++test('dropping into a one-book group moves only the source and same-group drops issue no membership writes', async () => {
++  const h = await dropGroupFixture(); const [a, b, c] = h.books;
++  const old = await h.store.createShelfGroup('旧组'); const target = await h.store.createShelfGroup('目标组');
++  await h.store.setBookShelfGroup(a.id, old.id); await h.store.setBookShelfGroup(c.id, old.id);
++  await h.store.setBookShelfGroup(b.id, target.id);
++  assert.deepEqual(await h.store.dropBookOntoBook(a.id, b.id), target);
++  const expected = [a, b].map(book => ({ bookId: book.id, groupId: target.id }))
++    .concat({ bookId: c.id, groupId: old.id }).sort((x, y) => x.bookId.localeCompare(y.bookId));
++  assert.deepEqual(await h.store.listShelfBookGroups(), expected);
++  assert.equal((await h.store.listShelfGroups()).length, 2);
++  const raw = new DatabaseSync(safePrivatePath(path.join(h.filesDir, 'reader.db')));
++  try {
++    raw.exec("CREATE TRIGGER no_reinsert BEFORE INSERT ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'unexpected insert'); END");
++    raw.exec("CREATE TRIGGER no_rewrite BEFORE UPDATE ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'unexpected update'); END");
++    raw.exec("CREATE TRIGGER no_delete BEFORE DELETE ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'unexpected delete'); END");
++    assert.deepEqual(await h.store.dropBookOntoBook(a.id, b.id), target);
++    assert.deepEqual(await h.store.listShelfBookGroups(), expected);
++  } finally { raw.close(); }
++});
++
++test('book drops reject invalid, identical and absent books without changing groups and the queue remains usable', async () => {
++  const h = await dropGroupFixture(); const [a, b] = h.books;
++  for (const id of ['', '../bad', 'x'.repeat(81), 'bad id']) {
++    await assert.rejects(h.store.dropBookOntoBook(id, b.id), /^Error: 书籍标识无效$/);
++    await assert.rejects(h.store.dropBookOntoBook(a.id, id), /^Error: 书籍标识无效$/);
++  }
++  await assert.rejects(h.store.dropBookOntoBook(a.id, a.id), /^Error: 不能将书籍拖到自身$/);
++  await assert.rejects(h.store.dropBookOntoBook('missing-book', b.id), /^Error: 这本书已从书架移除$/);
++  await assert.rejects(h.store.dropBookOntoBook(a.id, 'missing-book'), /^Error: 这本书已从书架移除$/);
++  assert.deepEqual(await h.store.listShelfGroups(), []); assert.deepEqual(await h.store.listShelfBookGroups(), []);
++  assert.equal((await h.store.dropBookOntoBook(a.id, b.id)).name, '未命名分组');
++});
++
++test('real SQLite trigger failures roll back group creation, both memberships and moves while hiding SQL details', async () => {
++  for (const stage of ['group', 'target', 'source-new', 'source-move']) {
++    const h = await dropGroupFixture(); const [a, b, c] = h.books;
++    const old = await h.store.createShelfGroup('原组');
++    await h.store.setBookShelfGroup(a.id, old.id); await h.store.setBookShelfGroup(c.id, old.id);
++    if (stage === 'source-move') {
++      const target = await h.store.createShelfGroup('既有目标'); await h.store.setBookShelfGroup(b.id, target.id);
++    }
++    const groups = await h.store.listShelfGroups(); const assignments = await h.store.listShelfBookGroups();
++    const raw = new DatabaseSync(safePrivatePath(path.join(h.filesDir, 'reader.db')));
++    try {
++      const trigger = stage === 'group' ? 'BEFORE INSERT ON shelf_groups' : stage === 'source-move' ?
++        "BEFORE UPDATE ON shelf_book_groups WHEN NEW.book_id = '" + a.id + "'" :
++        "BEFORE INSERT ON shelf_book_groups WHEN NEW.book_id = '" + (stage === 'target' ? b.id : a.id) + "'";
++      raw.exec("CREATE TRIGGER fail_drop " + trigger + " BEGIN SELECT RAISE(ABORT, 'private SQL detail'); END");
++      await assert.rejects(h.store.dropBookOntoBook(a.id, b.id), /^Error: 无法保存书籍分组，请稍后重试$/);
++      assert.deepEqual(await h.store.listShelfGroups(), groups, stage + ' restores groups');
++      assert.deepEqual(await h.store.listShelfBookGroups(), assignments, stage + ' restores both memberships');
++      assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
++      raw.exec('DROP TRIGGER fail_drop');
++      await h.store.dropBookOntoBook(a.id, b.id);
++      assert.equal((await h.store.listShelfBookGroups()).find(item => item.bookId === a.id).groupId,
++        (await h.store.listShelfBookGroups()).find(item => item.bookId === b.id).groupId);
++    } finally { raw.close(); }
++  }
++});
++
++test('concurrent book drops serialize before checking target membership and create only one group', async () => {
++  const h = await dropGroupFixture(); const [a, b, c] = h.books;
++  let release; const gate = new Promise(resolve => { release = resolve; });
++  let entered; const firstInsert = new Promise(resolve => { entered = resolve; });
++  h.context.beforeSql = async sql => {
++    if (sql.startsWith('INSERT INTO shelf_groups ')) { entered(); await gate; }
++  };
++  const first = h.store.dropBookOntoBook(a.id, b.id); await firstInsert;
++  const second = h.store.dropBookOntoBook(c.id, b.id);
++  await new Promise(resolve => setImmediate(resolve));
++  assert.equal(h.context.sqliteTrace.filter(item => item.type === 'beginTransaction').length, 1);
++  release(); const results = await Promise.all([first, second]);
++  assert.deepEqual(results[0], results[1]); assert.equal((await h.store.listShelfGroups()).length, 1);
++  assert.equal((await h.store.listShelfBookGroups()).length, 3);
++  assert.deepEqual(h.context.sqliteTrace.filter(item => ['beginTransaction', 'commit', 'rollBack'].includes(item.type)).map(item => item.type),
++    ['beginTransaction', 'commit', 'beginTransaction', 'commit']);
++});
++
++test('book drops choose a free default name and enforce 100 groups only when creating a group', async () => {
++  const h = await dropGroupFixture(); const [a, b, c, d] = h.books;
++  const first = await h.store.createShelfGroup('未命名分组'); await h.store.createShelfGroup('未命名分组 2');
++  const generated = await h.store.dropBookOntoBook(a.id, b.id); assert.equal(generated.name, '未命名分组 3');
++  await h.store.setBookShelfGroup(c.id, first.id);
++  await Promise.all(Array.from({ length: 97 }, (_, index) => h.store.createShelfGroup('填充 ' + index)));
++  const before = await h.store.listShelfBookGroups(); assert.equal((await h.store.listShelfGroups()).length, 100);
++  await assert.rejects(h.store.dropBookOntoBook(a.id, d.id), /^Error: 最多可创建 100 个分组$/);
++  assert.deepEqual(await h.store.listShelfBookGroups(), before);
++  assert.deepEqual(await h.store.dropBookOntoBook(d.id, c.id), first, 'a one-book group accepts another book at the limit');
++  assert.deepEqual(await h.store.dropBookOntoBook(a.id, c.id), first, 'an existing source membership can move at the limit');
++  assert.equal((await h.store.listShelfGroups()).length, 100);
++  await h.store.deleteShelfGroup(first.id);
++  await h.store.setBookShelfGroup(d.id, '');
++  assert.equal((await h.store.dropBookOntoBook(a.id, d.id)).name, '未命名分组', 'a released base name is reused');
++});
++
+ test('annotations v4 are isolated, idempotent, bounded, transactional and deleted with books', async () => {
+   const filesDir = path.join(temp, 'annotation-app'); fs.mkdirSync(filesDir);
+   let store = new ReaderStore(); await store.init({ filesDir });

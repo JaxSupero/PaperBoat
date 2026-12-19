@@ -42,7 +42,7 @@
 
 ## 交付与边界
 
-[最新未签名HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)：**1,196,207字节**。
+[最新未签名HAP](<../deliverables/PaperBoat-annotation-defaults-20261211-unsigned.hap>)：**1,196,207字节**。
 
 ```text
 SHA-256 e5402251894105fdcb9371320bb6109fb1d19130ab449407dea5b87c837aba58

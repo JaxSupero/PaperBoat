@@ -122,6 +122,7 @@ const hashKit = { async hash(filename, algorithm) {
   return fileHashHooks.result ?? value;
 } };
 const kits = {
+  '@kit.ImageKit': { image: {} },
   '@kit.CoreFileKit': { fileIo, hash: hashKit, fileUri: { FileUri: class { constructor(uri) { this.name = path.basename(uri); } } } },
   '@kit.ArkTS': { util, taskpool: {
     Task: class { constructor(fn, ...args) { this.fn = fn; this.args = args; } },
@@ -176,8 +177,14 @@ const sourceRoot = path.join(project, 'entry/src/main/ets');
 const { calculateBookMd5 } = loadArkts(path.join(sourceRoot, 'data/BookFingerprint.ets'));
 const { prepareTxtImport } = loadArkts(path.join(sourceRoot, 'workers/TxtImportWorker.ets'));
 const { TxtSegmenter, isChapterHeading } = loadArkts(path.join(sourceRoot, 'data/TxtText.ets'));
+const { defaultReaderSettings, defaultReaderTypography } = loadArkts(path.join(sourceRoot, 'model/ReaderModels.ets'));
+const { normalizeSettings, normalizeTypography } = loadArkts(path.join(sourceRoot, 'data/ReaderValidation.ets'));
 const { ReaderStore } = loadArkts(path.join(sourceRoot, 'data/ReaderStore.ets'));
 const { ReaderRuntime } = loadArkts(path.join(sourceRoot, 'data/ReaderRuntime.ets'));
+const { parseAnxNotesJson, serializeAnxNotesJson } = loadArkts(path.join(sourceRoot, 'data/NoteTransfer.ets'));
+const { prepareAnxNotesImport } = loadArkts(path.join(sourceRoot, 'data/NotesImport.ets'));
+const { deriveNotesList, defaultNotesFilters, defaultNotesViewPreferences } = loadArkts(path.join(sourceRoot, 'data/NotesLibrary.ets'));
+const { notesExportRecords, formatNotesJson } = loadArkts(path.join(sourceRoot, 'data/NotesExport.ets'));
 let fixtureNumber = 0;
 function importFixture(bytes, label = 'fixture') {
   const dir = path.join(temp, 'fixture-' + (++fixtureNumber));
@@ -344,6 +351,207 @@ test('failed imports leave no library row and unsupported files/settings are han
   assert.deepEqual(await store.loadSettings(), { fontSize: 36, lineHeight: 1.2, theme: 'paper', flow: 'paginated' });
 });
 
+test('typography defaults retain the original four reading settings and normalize invalid fields', () => {
+  const defaults = {
+    useBookStyles: false, paragraphSpacing: 0.65, letterSpacing: 0, wordSpacing: 0, fontWeight: 400, headingScale: 1, indent: 0,
+    textAlign: 'justify', sideMargin: 8, topMargin: 24, bottomMargin: 24, maxColumnCount: 1,
+    columnThreshold: 720, writingMode: 'auto', fontFamily: 'book', customFontId: ''
+  };
+  assert.deepEqual(defaultReaderSettings(), { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' });
+  assert.deepEqual(defaultReaderTypography(), defaults);
+  assert.deepEqual(Object.keys(normalizeSettings(defaultReaderSettings())).sort(), ['flow', 'fontSize', 'lineHeight', 'theme']);
+  assert.deepEqual(normalizeTypography(null), defaults);
+  assert.deepEqual(normalizeTypography([]), defaults);
+  assert.deepEqual(normalizeTypography('bad'), defaults);
+  assert.deepEqual(normalizeTypography({
+    useBookStyles: 'true', paragraphSpacing: '2', letterSpacing: NaN, wordSpacing: '2', fontWeight: Infinity, headingScale: null,
+    indent: [], textAlign: 'start', sideMargin: {}, topMargin: '24', bottomMargin: NaN, maxColumnCount: '2',
+    columnThreshold: Infinity, writingMode: 'vertical-lr', fontFamily: 'comic'
+  }), defaults, 'malformed values and numeric strings fall back field by field');
+  assert.deepEqual(normalizeTypography({
+    useBookStyles: true, paragraphSpacing: -5, letterSpacing: -5, wordSpacing: -5, fontWeight: 0, headingScale: 0,
+    indent: -9, textAlign: 'left', sideMargin: -1, topMargin: -1, bottomMargin: 999,
+    maxColumnCount: 0, columnThreshold: 100
+  }), {
+    useBookStyles: true, paragraphSpacing: 0, letterSpacing: -3, wordSpacing: -3, fontWeight: 100, headingScale: 0.5, indent: -0.5,
+    textAlign: 'left', sideMargin: 0, topMargin: 0, bottomMargin: 200, maxColumnCount: 0,
+    columnThreshold: 400, writingMode: 'auto', fontFamily: 'book', customFontId: ''
+  }, 'lower bounds and negative indent normalization');
+  assert.deepEqual(normalizeTypography({
+    useBookStyles: false, paragraphSpacing: 9, letterSpacing: 9, wordSpacing: 9, fontWeight: 851, headingScale: 9,
+    indent: 9, textAlign: 'center', sideMargin: 99, topMargin: 999, bottomMargin: 999,
+    maxColumnCount: 2, columnThreshold: 9999, writingMode: 'vertical-rl', fontFamily: 'sans-serif'
+  }), {
+    useBookStyles: false, paragraphSpacing: 5, letterSpacing: 7, wordSpacing: 7, fontWeight: 900, headingScale: 2, indent: 8,
+    textAlign: 'center', sideMargin: 20, topMargin: 200, bottomMargin: 200, maxColumnCount: 2,
+    columnThreshold: 1200, writingMode: 'vertical-rl', fontFamily: 'sans-serif', customFontId: ''
+  }, 'upper bounds and nearest hundred font weight');
+  assert.equal(normalizeTypography({ ...defaults, fontWeight: 451 }).fontWeight, 500);
+  assert.equal(normalizeTypography({ ...defaults, fontWeight: 449 }).fontWeight, 400);
+  for (const count of [0, 1, 2]) assert.equal(normalizeTypography({ ...defaults, maxColumnCount: count }).maxColumnCount, count);
+  assert.equal(normalizeTypography({ ...defaults, maxColumnCount: 3 }).maxColumnCount, 1);
+  for (const field of ['paragraphSpacing', 'letterSpacing', 'wordSpacing', 'fontWeight', 'headingScale', 'indent', 'sideMargin',
+    'topMargin', 'bottomMargin', 'maxColumnCount', 'columnThreshold']) {
+    for (const invalid of [String(defaults[field]), NaN, Infinity, -Infinity, null, true, [], {}]) {
+      const actual = normalizeTypography({ ...defaults, [field]: invalid });
+      assert.deepEqual(actual, defaults, field + ' rejects malformed values without affecting the other fields');
+    }
+  }
+  for (const textAlign of ['auto', 'left', 'center', 'right', 'justify']) {
+    assert.equal(normalizeTypography({ ...defaults, textAlign }).textAlign, textAlign);
+  }
+  for (const writingMode of ['auto', 'horizontal-tb', 'vertical-rl']) {
+    assert.equal(normalizeTypography({ ...defaults, writingMode }).writingMode, writingMode);
+  }
+  for (const fontFamily of ['book', 'system', 'serif', 'sans-serif']) {
+    assert.equal(normalizeTypography({ ...defaults, fontFamily }).fontFamily, fontFamily);
+  }
+  for (const invalid of [undefined, null, false, true, 0, 1, 'bad', []]) {
+    assert.deepEqual(normalizeTypography(invalid), defaults);
+    assert.deepEqual(normalizeSettings(invalid), defaultReaderSettings());
+  }
+  const firstDefaults = defaultReaderTypography(); firstDefaults.sideMargin = 20;
+  assert.deepEqual(defaultReaderTypography(), defaults, 'default typography objects are independent');
+  assert.deepEqual(normalizeSettings({ fontSize: -1, lineHeight: 10, theme: 'bad', flow: 'bad' }),
+    { fontSize: 14, lineHeight: 2.4, theme: 'paper', flow: 'paginated' }, 'old settings bounds remain unchanged');
+});
+
+test('legacy and malformed nested typography preferences keep exactly the original four settings', async () => {
+  const legacy = { fontSize: 22, lineHeight: 2, theme: 'sepia', flow: 'scrolled' };
+  const malformed = ['bad', null, [], false, true, 0, 1];
+  const cases = [['legacy missing field', legacy], ...malformed.map((value, index) =>
+    ['malformed nested value ' + index, { ...legacy, typography: value }])];
+  for (const [label, reading] of cases) {
+    const filesDir = path.join(temp, 'typography-legacy-' + (++fixtureNumber)); fs.mkdirSync(filesDir);
+    const file = safePrivatePath(path.join(filesDir, 'reader_settings.json'));
+    fs.writeFileSync(file, JSON.stringify({ reading: JSON.stringify(reading) }));
+    const original = fs.readFileSync(file, 'utf8');
+    const store = new ReaderStore(); await store.init({ filesDir });
+    const settings = await store.loadSettings();
+    assert.deepEqual(settings, legacy, label);
+    assert.deepEqual(Object.keys(settings).sort(), ['flow', 'fontSize', 'lineHeight', 'theme'], label + ' keys');
+    assert.equal(fs.readFileSync(file, 'utf8'), original, label + ' is not rewritten while loading');
+    const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+    try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
+    finally { raw.close(); }
+    closeConnections();
+  }
+});
+
+test('valid nested preference objects normalize independently and discard extra fields without rewriting disk on read', async () => {
+  const legacy = { fontSize: 24, lineHeight: 1.9, theme: 'dark', flow: 'scrolled' };
+  const cases = [
+    ['empty object', {}, defaultReaderTypography()],
+    ['malformed fields', { useBookStyles: 1, paragraphSpacing: '1.5', fontWeight: null, sideMargin: '8',
+      textAlign: 'LEFT', writingMode: 'sideways', fontFamily: 'fantasy', externalUrl: 'ignored' }, defaultReaderTypography()],
+    ['known fields among malformed values', { useBookStyles: true, letterSpacing: -99, fontWeight: 549,
+      textAlign: 'right', topMargin: 250, maxColumnCount: 2, writingMode: 'horizontal-tb', fontFamily: 'system' },
+      { ...defaultReaderTypography(), useBookStyles: true, letterSpacing: -3, fontWeight: 500,
+        textAlign: 'right', topMargin: 200, maxColumnCount: 2, writingMode: 'horizontal-tb', fontFamily: 'system' }]
+  ];
+  for (const [label, typography, expected] of cases) {
+    const filesDir = path.join(temp, 'typography-nested-' + (++fixtureNumber)); fs.mkdirSync(filesDir);
+    const file = safePrivatePath(path.join(filesDir, 'reader_settings.json'));
+    fs.writeFileSync(file, JSON.stringify({ reading: JSON.stringify({ ...legacy, typography }) }));
+    const original = fs.readFileSync(file, 'utf8');
+    const store = new ReaderStore(); await store.init({ filesDir });
+    const loaded = await store.loadSettings();
+    assert.deepEqual(loaded, { ...legacy, typography: expected }, label);
+    assert.equal(fs.readFileSync(file, 'utf8'), original, 'loading never rewrites preferences: ' + label);
+    loaded.typography.sideMargin = 19;
+    assert.deepEqual(await store.loadSettings(), { ...legacy, typography: expected }, 'loaded values are independent: ' + label);
+    closeConnections();
+  }
+});
+
+test('nested typography is copied before queueing, survives restart, and leaves books, notes and progress intact', async () => {
+  const filesDir = path.join(temp, 'typography-roundtrip-app'); fs.mkdirSync(filesDir);
+  const source = path.join(temp, 'typography-roundtrip.txt'); fs.writeFileSync(source, '第一章 排版\n正文内容\n第二章 保留进度');
+  const context = { filesDir };
+  let store = new ReaderStore(); await store.init(context);
+  const book = await store.importUri(source);
+  const location = 'epubcfi(/6/4!/4/2/1:8)';
+  await store.saveProgress(book.id, location, 0.625, '第二章');
+  await store.addBookmark(book.id, location, '第二章', 0.625, '保留书签');
+  await store.saveAnnotation({ id: 'typography-note', bookId: book.id,
+    location: 'epubcfi(/6/2!/4/2,/1:1,/1:4)', text: '正文内容', chapter: '第一章', kind: 'highlight',
+    color: '#ffd700', note: '保留想法', createdAt: 1700000000000, updatedAt: 1700000000001, progress: 0.2 });
+  const originalReading = { fontSize: 24, lineHeight: 1.9, theme: 'dark', flow: 'scrolled' };
+  await store.saveSettings(originalReading);
+  await store.saveShelfSettings({ sort: 'title', format: 'txt', status: 'reading', group: 'all' });
+  await store.saveNotesViewPreferences({ sortField: 'createdTime', sortDirection: 'desc' });
+  await store.saveAnnotationPreferences({ annotationType: 'underline', annotationColor: '#eb3bff', autoMarkSelection: true });
+  await store.flush();
+  const before = { book: await store.getBook(book.id), bookmarks: await store.getBookmarks(book.id),
+    annotations: await store.getAnnotations(book.id), chapters: await store.getChapters(book.id) };
+  const originalBytes = fs.readFileSync(book.path);
+  const preferenceFile = safePrivatePath(path.join(filesDir, 'reader_settings.json'));
+  const priorPreferences = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
+
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let flushCalls = 0;
+  context.beforePreferenceFlush = async () => { if (++flushCalls === 1) await gate; };
+  const trace = []; context.preferencesTrace = trace;
+  let blockerSettled = false; let queuedSettled = false; let readSettled = false;
+  const blocker = store.saveSettings(originalReading).then(() => { blockerSettled = true; });
+  const draft = { ...originalReading, typography: {
+    useBookStyles: true, paragraphSpacing: 1.25, letterSpacing: 0.5, wordSpacing: 1, fontWeight: 550, headingScale: 1.2,
+    indent: 2, textAlign: 'center', sideMargin: 8, topMargin: 30, bottomMargin: 32,
+    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif',
+    customFontId: 'A0B1C2D3-1111-4222-8333-ABCDEF012345'
+  } };
+  const expected = { ...originalReading, typography: {
+    useBookStyles: true, paragraphSpacing: 1.25, letterSpacing: 0.5, wordSpacing: 1, fontWeight: 600, headingScale: 1.2,
+    indent: 2, textAlign: 'center', sideMargin: 8, topMargin: 30, bottomMargin: 32,
+    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif',
+    customFontId: 'a0b1c2d3-1111-4222-8333-abcdef012345'
+  } };
+  const queued = store.saveSettings(draft).then(() => { queuedSettled = true; });
+  draft.fontSize = 14;
+  draft.typography.paragraphSpacing = 4.75;
+  draft.typography.textAlign = 'left';
+  draft.typography.customFontId = '';
+  const read = store.loadSettings().then(value => { readSettled = true; return value; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(trace, [['put', 'reading'], ['flush']], 'later writes and reads wait for the blocking flush');
+    assert.equal(blockerSettled, false); assert.equal(queuedSettled, false); assert.equal(readSettled, false);
+  } finally { release(); }
+  await Promise.all([blocker, queued]);
+  assert.deepEqual(await read, expected, 'queued write and read use the captured independent nested copy');
+  assert.equal(draft.fontSize, 14, 'saving leaves caller-owned settings untouched');
+  assert.deepEqual(draft.typography, {
+    useBookStyles: true, paragraphSpacing: 4.75, letterSpacing: 0.5, wordSpacing: 1, fontWeight: 550, headingScale: 1.2,
+    indent: 2, textAlign: 'left', sideMargin: 8, topMargin: 30, bottomMargin: 32,
+    maxColumnCount: 2, columnThreshold: 800, writingMode: 'vertical-rl', fontFamily: 'serif', customFontId: ''
+  });
+  const savedPreferences = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
+  for (const key of Object.keys(priorPreferences)) {
+    if (key !== 'reading') assert.deepEqual(savedPreferences[key], priorPreferences[key], 'preserved preference: ' + key);
+  }
+  const savedReading = JSON.parse(savedPreferences.reading);
+  assert.deepEqual(Object.keys(savedReading).sort(), ['flow', 'fontSize', 'lineHeight', 'theme', 'typography']);
+  assert.deepEqual(Object.keys(savedReading.typography).sort(), Object.keys(defaultReaderTypography()).sort());
+  assert.deepEqual({ fontSize: savedReading.fontSize, lineHeight: savedReading.lineHeight,
+    theme: savedReading.theme, flow: savedReading.flow }, originalReading, 'adding typography keeps the original four settings');
+  await store.flush(); closeConnections();
+  store = new ReaderStore(); await store.init({ filesDir });
+  assert.deepEqual(await store.loadSettings(), expected);
+  assert.deepEqual(await store.getBook(book.id), before.book);
+  assert.deepEqual(await store.getBookmarks(book.id), before.bookmarks);
+  assert.deepEqual(await store.getAnnotations(book.id), before.annotations);
+  assert.deepEqual(await store.getChapters(book.id), before.chapters);
+  assert.deepEqual(fs.readFileSync(book.path), originalBytes, '排版偏好不改写原书文件');
+  assert.deepEqual(await store.loadShelfSettings(), { sort: 'title', format: 'txt', status: 'reading', group: 'all' });
+  assert.deepEqual(await store.loadNotesViewPreferences(), { sortField: 'createdTime', sortDirection: 'desc' });
+  assert.deepEqual(await store.loadAnnotationPreferences(),
+    { annotationType: 'underline', annotationColor: '#eb3bff', autoMarkSelection: true });
+  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
+  finally { raw.close(); }
+});
+
 test('shelf preferences survive a restart independently of reading settings', async () => {
   const filesDir = path.join(temp, 'shelf-restart-app');
   fs.mkdirSync(filesDir);
@@ -392,10 +600,32 @@ test('shelf preference writes normalize unknown values and persist only recogniz
   }
 });
 
+test('all shelf sort fields and both directions survive restart independently of the existing filters', async () => {
+  const filesDir = path.join(temp, 'shelf-direction-restart');
+  fs.mkdirSync(filesDir);
+  for (const sort of ['author', 'title', 'recent', 'progress', 'imported']) {
+    for (const direction of ['asc', 'desc']) {
+      const store = new ReaderStore();
+      await store.init({ filesDir });
+      const saved = { sort, direction, format: 'epub', status: 'reading', group: 'favorites' };
+      const draft = { ...saved };
+      const writing = store.saveShelfSettings(draft);
+      draft.direction = 'bad';
+      await writing;
+      closeConnections();
+      const reopened = new ReaderStore();
+      await reopened.init({ filesDir });
+      assert.deepEqual(await reopened.loadShelfSettings(), saved);
+      closeConnections();
+    }
+  }
+});
+
 test('shelf preference reads normalize legacy or corrupt disk values on a fresh store', async () => {
   const cases = [
     ['unknown fields', JSON.stringify({ sort: 'future', format: 'txt', status: 'reading' }), { sort: 'recent', format: 'txt', status: 'reading', group: 'all' }],
     ['missing fields', JSON.stringify({ sort: 'imported' }), { sort: 'imported', format: 'all', status: 'all', group: 'all' }],
+    ['invalid direction', JSON.stringify({ sort: 'author', direction: 'future' }), { sort: 'author', format: 'all', status: 'all', group: 'all' }],
     ['malformed JSON', '{not-json', { sort: 'recent', format: 'all', status: 'all', group: 'all' }],
     ['JSON null', 'null', { sort: 'recent', format: 'all', status: 'all', group: 'all' }],
     ['non-string preference', 42, { sort: 'recent', format: 'all', status: 'all', group: 'all' }]
@@ -437,7 +667,7 @@ test('global notes view sort survives SQLite reopen without changing reading, sh
   assert.deepEqual(await store.loadSettings(), reading); assert.deepEqual(await store.loadShelfSettings(), shelf);
   assert.deepEqual(await store.getBook(book.id), original);
   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5); }
+  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
   finally { raw.close(); }
 });
 
@@ -601,6 +831,149 @@ test('real SQLite rollback restores old membership after missing targets, inject
   } finally { raw.close(); }
 });
 
+async function dropGroupFixture(contextOptions = {}) {
+  const filesDir = path.join(temp, 'drop-groups-' + (++fixtureNumber)); fs.mkdirSync(filesDir);
+  const context = { filesDir, sqliteTrace: [], ...contextOptions };
+  const store = new ReaderStore(); await store.init(context);
+  const books = [];
+  for (let index = 0; index < 4; index++) {
+    const source = path.join(filesDir, 'picked-' + index + '.txt');
+    fs.writeFileSync(source, '第一章 拖放\n独立内容 ' + index);
+    books.push(await store.importUri(source));
+  }
+  context.sqliteTrace.length = 0;
+  return { filesDir, context, store, books };
+}
+
+test('dropping books creates one atomic group and preserves payload, notes, tags, progress and history across reopen', async () => {
+  const h = await dropGroupFixture(); const [a, b] = h.books;
+  const location = 'epubcfi(/6/4!/4/2/1:8)';
+  await h.store.saveProgress(a.id, location, 0.625, '保留章节');
+  await h.store.addBookmark(a.id, location, '书签', 0.625, '摘录');
+  await h.store.saveAnnotation({ id: 'drop-note', bookId: a.id, location, text: '引用', chapter: '保留章节',
+    kind: 'highlight', color: '#66ccff', note: '想法', createdAt: 1, updatedAt: 2, progress: 0.625 });
+  await h.store.saveReadingActivity({ batchId: 'drop-batch', sessionId: 'drop-session', bookId: a.id,
+    date: '2026-12-15', durationMs: 4321, lastReadAt: 12345 });
+  const tag = await h.store.createBookTag('保留标签', '#123456'); await h.store.addBookTag(a.id, tag.id);
+  await h.store.saveBookMetadata(a.id, '手改书名', '作者'); await h.store.setBookRating(a.id, 4.5);
+  const raw = new DatabaseSync(safePrivatePath(path.join(h.filesDir, 'reader.db')));
+  const tables = ['books', 'chapters', 'bookmarks', 'reading_annotations', 'reading_activity', 'book_tags', 'book_tag_links', 'book_details'];
+  const snapshot = () => Object.fromEntries(tables.map(table => [table, raw.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()]));
+  try {
+    const before = snapshot(); const payload = fs.readFileSync(a.path);
+    h.context.sqliteTrace.length = 0;
+    const group = await h.store.dropBookOntoBook(a.id, b.id);
+    assert.equal(group.name, '未命名分组'); assert.ok(group.id); assert.ok(group.createdAt > 0);
+    assert.deepEqual(h.context.sqliteTrace.filter(item => ['beginTransaction', 'commit', 'rollBack'].includes(item.type)).map(item => item.type),
+      ['beginTransaction', 'commit']);
+    assert.deepEqual(await h.store.listShelfGroups(), [group]);
+    const expected = [a, b].map(book => ({ bookId: book.id, groupId: group.id })).sort((x, y) => x.bookId.localeCompare(y.bookId));
+    assert.deepEqual(await h.store.listShelfBookGroups(), expected);
+    assert.deepEqual(snapshot(), before); assert.deepEqual(fs.readFileSync(a.path), payload);
+    await h.store.flush(); closeConnections();
+    const reopened = new ReaderStore(); await reopened.init({ filesDir: h.filesDir });
+    assert.deepEqual(await reopened.listShelfGroups(), [group]);
+    assert.deepEqual(await reopened.listShelfBookGroups(), expected);
+    assert.deepEqual(snapshot(), before); assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+  } finally { raw.close(); }
+});
+
+test('dropping into a one-book group moves only the source and same-group drops issue no membership writes', async () => {
+  const h = await dropGroupFixture(); const [a, b, c] = h.books;
+  const old = await h.store.createShelfGroup('旧组'); const target = await h.store.createShelfGroup('目标组');
+  await h.store.setBookShelfGroup(a.id, old.id); await h.store.setBookShelfGroup(c.id, old.id);
+  await h.store.setBookShelfGroup(b.id, target.id);
+  assert.deepEqual(await h.store.dropBookOntoBook(a.id, b.id), target);
+  const expected = [a, b].map(book => ({ bookId: book.id, groupId: target.id }))
+    .concat({ bookId: c.id, groupId: old.id }).sort((x, y) => x.bookId.localeCompare(y.bookId));
+  assert.deepEqual(await h.store.listShelfBookGroups(), expected);
+  assert.equal((await h.store.listShelfGroups()).length, 2);
+  const raw = new DatabaseSync(safePrivatePath(path.join(h.filesDir, 'reader.db')));
+  try {
+    raw.exec("CREATE TRIGGER no_reinsert BEFORE INSERT ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'unexpected insert'); END");
+    raw.exec("CREATE TRIGGER no_rewrite BEFORE UPDATE ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'unexpected update'); END");
+    raw.exec("CREATE TRIGGER no_delete BEFORE DELETE ON shelf_book_groups BEGIN SELECT RAISE(ABORT, 'unexpected delete'); END");
+    assert.deepEqual(await h.store.dropBookOntoBook(a.id, b.id), target);
+    assert.deepEqual(await h.store.listShelfBookGroups(), expected);
+  } finally { raw.close(); }
+});
+
+test('book drops reject invalid, identical and absent books without changing groups and the queue remains usable', async () => {
+  const h = await dropGroupFixture(); const [a, b] = h.books;
+  for (const id of ['', '../bad', 'x'.repeat(81), 'bad id']) {
+    await assert.rejects(h.store.dropBookOntoBook(id, b.id), /^Error: 书籍标识无效$/);
+    await assert.rejects(h.store.dropBookOntoBook(a.id, id), /^Error: 书籍标识无效$/);
+  }
+  await assert.rejects(h.store.dropBookOntoBook(a.id, a.id), /^Error: 不能将书籍拖到自身$/);
+  await assert.rejects(h.store.dropBookOntoBook('missing-book', b.id), /^Error: 这本书已从书架移除$/);
+  await assert.rejects(h.store.dropBookOntoBook(a.id, 'missing-book'), /^Error: 这本书已从书架移除$/);
+  assert.deepEqual(await h.store.listShelfGroups(), []); assert.deepEqual(await h.store.listShelfBookGroups(), []);
+  assert.equal((await h.store.dropBookOntoBook(a.id, b.id)).name, '未命名分组');
+});
+
+test('real SQLite trigger failures roll back group creation, both memberships and moves while hiding SQL details', async () => {
+  for (const stage of ['group', 'target', 'source-new', 'source-move']) {
+    const h = await dropGroupFixture(); const [a, b, c] = h.books;
+    const old = await h.store.createShelfGroup('原组');
+    await h.store.setBookShelfGroup(a.id, old.id); await h.store.setBookShelfGroup(c.id, old.id);
+    if (stage === 'source-move') {
+      const target = await h.store.createShelfGroup('既有目标'); await h.store.setBookShelfGroup(b.id, target.id);
+    }
+    const groups = await h.store.listShelfGroups(); const assignments = await h.store.listShelfBookGroups();
+    const raw = new DatabaseSync(safePrivatePath(path.join(h.filesDir, 'reader.db')));
+    try {
+      const trigger = stage === 'group' ? 'BEFORE INSERT ON shelf_groups' : stage === 'source-move' ?
+        "BEFORE UPDATE ON shelf_book_groups WHEN NEW.book_id = '" + a.id + "'" :
+        "BEFORE INSERT ON shelf_book_groups WHEN NEW.book_id = '" + (stage === 'target' ? b.id : a.id) + "'";
+      raw.exec("CREATE TRIGGER fail_drop " + trigger + " BEGIN SELECT RAISE(ABORT, 'private SQL detail'); END");
+      await assert.rejects(h.store.dropBookOntoBook(a.id, b.id), /^Error: 无法保存书籍分组，请稍后重试$/);
+      assert.deepEqual(await h.store.listShelfGroups(), groups, stage + ' restores groups');
+      assert.deepEqual(await h.store.listShelfBookGroups(), assignments, stage + ' restores both memberships');
+      assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+      raw.exec('DROP TRIGGER fail_drop');
+      await h.store.dropBookOntoBook(a.id, b.id);
+      assert.equal((await h.store.listShelfBookGroups()).find(item => item.bookId === a.id).groupId,
+        (await h.store.listShelfBookGroups()).find(item => item.bookId === b.id).groupId);
+    } finally { raw.close(); }
+  }
+});
+
+test('concurrent book drops serialize before checking target membership and create only one group', async () => {
+  const h = await dropGroupFixture(); const [a, b, c] = h.books;
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  let entered; const firstInsert = new Promise(resolve => { entered = resolve; });
+  h.context.beforeSql = async sql => {
+    if (sql.startsWith('INSERT INTO shelf_groups ')) { entered(); await gate; }
+  };
+  const first = h.store.dropBookOntoBook(a.id, b.id); await firstInsert;
+  const second = h.store.dropBookOntoBook(c.id, b.id);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.context.sqliteTrace.filter(item => item.type === 'beginTransaction').length, 1);
+  release(); const results = await Promise.all([first, second]);
+  assert.deepEqual(results[0], results[1]); assert.equal((await h.store.listShelfGroups()).length, 1);
+  assert.equal((await h.store.listShelfBookGroups()).length, 3);
+  assert.deepEqual(h.context.sqliteTrace.filter(item => ['beginTransaction', 'commit', 'rollBack'].includes(item.type)).map(item => item.type),
+    ['beginTransaction', 'commit', 'beginTransaction', 'commit']);
+});
+
+test('book drops choose a free default name and enforce 100 groups only when creating a group', async () => {
+  const h = await dropGroupFixture(); const [a, b, c, d] = h.books;
+  const first = await h.store.createShelfGroup('未命名分组'); await h.store.createShelfGroup('未命名分组 2');
+  const generated = await h.store.dropBookOntoBook(a.id, b.id); assert.equal(generated.name, '未命名分组 3');
+  await h.store.setBookShelfGroup(c.id, first.id);
+  await Promise.all(Array.from({ length: 97 }, (_, index) => h.store.createShelfGroup('填充 ' + index)));
+  const before = await h.store.listShelfBookGroups(); assert.equal((await h.store.listShelfGroups()).length, 100);
+  await assert.rejects(h.store.dropBookOntoBook(a.id, d.id), /^Error: 最多可创建 100 个分组$/);
+  assert.deepEqual(await h.store.listShelfBookGroups(), before);
+  assert.deepEqual(await h.store.dropBookOntoBook(d.id, c.id), first, 'a one-book group accepts another book at the limit');
+  assert.deepEqual(await h.store.dropBookOntoBook(a.id, c.id), first, 'an existing source membership can move at the limit');
+  assert.equal((await h.store.listShelfGroups()).length, 100);
+  await h.store.deleteShelfGroup(first.id);
+  await h.store.setBookShelfGroup(d.id, '');
+  assert.equal((await h.store.dropBookOntoBook(a.id, d.id)).name, '未命名分组', 'a released base name is reused');
+});
+
 test('annotations v4 are isolated, idempotent, bounded, transactional and deleted with books', async () => {
   const filesDir = path.join(temp, 'annotation-app'); fs.mkdirSync(filesDir);
   let store = new ReaderStore(); await store.init({ filesDir });
@@ -648,7 +1021,7 @@ test('annotations v4 are isolated, idempotent, bounded, transactional and delete
   store = new ReaderStore(); await store.init({ filesDir });
   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
   try {
-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 9);
     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM reading_annotations').get().n, 0);
   } finally { check.close(); }
@@ -682,7 +1055,7 @@ test('actual v2 schema gains group and annotation tables while keeping books, pr
   await store.setBookShelfGroup(book.id, group.id);
   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
   try {
-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 9);
     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
   } finally { check.close(); }
   assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
@@ -828,7 +1201,7 @@ test('global annotation defaults survive real reopen and preserve old preference
   assert.deepEqual(await store.getBookmarks(book.id), before.bookmarks); assert.deepEqual(await store.getAnnotations(book.id), before.annotations);
   assert.deepEqual(fs.readFileSync(book.path), originalBytes, 'changing defaults never modifies the book file');
   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5); }
+  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
   finally { raw.close(); }
 });
 
@@ -929,7 +1302,7 @@ test('global notes groups books by SQL count across annotations and bookmarks wh
   const paths = [];
   const create = async (title) => {
     const source = path.join(temp, 'global-notes-' + (++fixtureNumber) + '.txt'); paths.push(source);
-    fs.writeFileSync(source, '第一章 ' + title + '\n正文 ' + title); return store.importUri(source);
+    fs.writeFileSync(source, '第一章 ' + title + '\n正文 ' + title + ' ' + fixtureNumber.toString()); return store.importUri(source);
   };
   const many = await create('同名'); const sameTitle = await create('同名'); const one = await create('单条');
   const bookmarkOnly = await create('仅书签'); const empty = await create('空书');
@@ -980,7 +1353,7 @@ test('global notes reads serialize behind writes and return committed records wi
   assert.equal(loaded.annotations.length, 1); assert.equal(loaded.annotations[0].id, annotation.id);
   assert.ok(trace.findIndex(item => item.type === 'executeSql' && item.sql.includes('INSERT INTO reading_annotations')) < trace.findIndex(item => item.type === 'querySql' && item.sql.includes('UNION ALL')));
   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
-  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 5); }
+  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 9); }
   finally { check.close(); }
 });
 
@@ -989,7 +1362,7 @@ async function librarySearchFixture(label) {
   const trace = []; const store = new ReaderStore(); await store.init({ filesDir, sqliteTrace: trace });
   const createBook = async (title = 'Plain title', author = '') => {
     const source = path.join(temp, 'library-search-source-' + (++fixtureNumber) + '.txt');
-    fs.writeFileSync(source, '第一章\n普通正文');
+    fs.writeFileSync(source, '第一章\n普通正文 ' + fixtureNumber.toString());
     const imported = await store.importUri(source); await store.updateMetadata(imported.id, title, author);
     return store.getBook(imported.id);
   };
@@ -1120,7 +1493,7 @@ test('library search is read-only, preserves DB v4 and queued writes are visible
     const first = await h.store.searchLibrary('QueueToken'); first.noteGroups[0].book.title = 'caller mutation'; first.noteGroups[0].notes[0].text = 'caller mutation';
     const second = await h.store.searchLibrary('QueueToken');
     assert.equal(second.noteGroups[0].book.title, book.title); assert.equal(second.noteGroups[0].notes[0].text, annotation.text);
-    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
     assert.deepEqual(fs.readFileSync(book.path), fileBytes); assert.ok(h.trace.every(item => item.type === 'querySql'));
   } finally { raw.close(); }
 });
@@ -1211,7 +1584,7 @@ test('v4 additive migration preserves every existing relation and backfills iden
   assert.equal((await store.getBook(f.book.id)).fileMd5, f.book.fileMd5);
   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
   try {
-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
     assert.equal(raw.prepare('SELECT duration_ms FROM reading_activity').get().duration_ms, 1234);
     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
   } finally { raw.close(); }
@@ -1220,7 +1593,7 @@ test('v4 additive migration preserves every existing relation and backfills iden
 test('failed v5 version update rolls back the new column and can retry without losing the v4 book', async () => {
   const f = await v4IdentityFixture('identity-migration-rollback');
   const store = new ReaderStore();
-  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 5) throw new Error('injected migration failure'); } }), /injected migration failure/);
+  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 9) throw new Error('injected migration failure'); } }), /injected migration failure/);
   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
   try {
     assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4);
@@ -1230,6 +1603,278 @@ test('failed v5 version update rolls back the new column and can retry without l
   } finally { raw.close(); }
   await store.init({ filesDir: f.filesDir });
   assert.deepEqual(await store.getBook(f.book.id), { ...f.saved, fileMd5: '' });
+});
+
+test('mixed Anx highlight, underline and bookmarks export, re-import and preserve every field across SQLite reopen', async () => {
+  const filesDir = path.join(temp, 'mixed-notes-roundtrip-app'); fs.mkdirSync(filesDir);
+  const source = path.join(temp, 'mixed-notes-roundtrip-source.txt'); fs.writeFileSync(source, '第一章\n混合笔记原文');
+  const targetSource = path.join(temp, 'mixed-notes-roundtrip-target.txt'); fs.writeFileSync(targetSource, '另一份真实文件\n目标书');
+  let store = new ReaderStore(); await store.init({ filesDir });
+  const book = await store.importUri(source);
+  const targetBook = await store.importUri(targetSource);
+  const longExcerpt = '长摘录😀中文'.repeat(1200);
+  const longThought = '书签想法'.repeat(1200);
+  const sourcePayload = {
+    version: 1,
+    book: { fileMd5: book.fileMd5, title: book.title, author: '', fileSize: book.size, fileName: 'mixed-notes-roundtrip-source.txt' },
+    notes: [
+      { cfi: 'epubcfi(/6/2!/4/2,/1:1,/1:5)', chapter: '第一章', type: 'highlight', color: '66ccff',
+        content: '高亮原文', readerNote: '高亮想法', createTime: '1970-01-01T00:00:00.000Z',
+        updateTime: '1970-01-01T00:00:00.001Z' },
+      { cfi: 'epubcfi(/6/2!/4/2,/1:1,/1:5)', chapter: '第一章', type: 'underline', color: 'ff0000',
+        content: '下划线原文', readerNote: '', createTime: '2024-01-02T03:04:05.006Z',
+        updateTime: '2024-01-02T03:04:06.007Z' },
+      { cfi: 'epubcfi(/6/2!/4/2,/1:1,/1:5)', chapter: '书签标签', type: 'bookmark', color: '0.625',
+        content: longExcerpt, readerNote: longThought, createTime: '2023-05-06T07:08:09.010Z',
+        updateTime: '2025-06-07T08:09:10.011Z' },
+      { cfi: 'epubcfi(/6/2!/4/2,/1:11,/1:12)', chapter: '', type: 'bookmark', color: '0',
+        content: '', readerNote: '', createTime: '1970-01-01T00:00:00.000Z', updateTime: '1970-01-01T00:00:00.000Z' }
+    ]
+  };
+  const parsedSource = parseAnxNotesJson(serializeAnxNotesJson(sourcePayload));
+  const preparedSource = prepareAnxNotesImport(parsedSource, book.id);
+  const firstImport = await store.importNotes(book.id, preparedSource.annotations, preparedSource.bookmarks);
+  assert.equal(firstImport.annotations.length, 2);
+  assert.equal(firstImport.bookmarks.length, 2);
+  assert.equal(firstImport.skippedDuplicates, 0);
+  assert.equal(firstImport.skippedConflicts, 0);
+  const storedBefore = await store.loadNotesBook(book.id);
+  assert.equal(storedBefore.annotations.find(item => item.text === '高亮原文')?.createdAt, 0,
+    'epoch-zero annotation creation time survives SQLite');
+  assert.equal(storedBefore.bookmarks.find(item => item.excerpt === '')?.createdAt, 0);
+  assert.equal(storedBefore.bookmarks.find(item => item.excerpt === '')?.updatedAt, 0, 'epoch-zero update time is not replaced by createdAt or now');
+  assert.equal(storedBefore.bookmarks.find(item => item.excerpt === longExcerpt)?.excerpt, longExcerpt);
+  assert.equal(storedBefore.bookmarks.find(item => item.excerpt === longExcerpt)?.note, longThought);
+
+  const exportedItems = deriveNotesList(storedBefore.annotations, storedBefore.bookmarks, book.id,
+    defaultNotesFilters(), defaultNotesViewPreferences());
+  const exportedJson = formatNotesJson(storedBefore.book, notesExportRecords(exportedItems));
+  const reparsed = parseAnxNotesJson(exportedJson);
+  assert.deepEqual(reparsed.notes.map(item => item.type).sort(), ['bookmark', 'bookmark', 'highlight', 'underline']);
+  const preparedTarget = prepareAnxNotesImport(reparsed, targetBook.id);
+  const secondImport = await store.importNotes(targetBook.id, preparedTarget.annotations, preparedTarget.bookmarks);
+  assert.equal(secondImport.annotations.length, 2);
+  assert.equal(secondImport.bookmarks.length, 2);
+  assert.equal(secondImport.skippedDuplicates, 0);
+  assert.equal(secondImport.skippedConflicts, 0);
+  const targetBeforeRestart = await store.loadNotesBook(targetBook.id);
+  assert.equal(targetBeforeRestart.annotations.some(item => item.kind === 'highlight'), true);
+  assert.equal(targetBeforeRestart.annotations.some(item => item.kind === 'underline'), true);
+  assert.equal(targetBeforeRestart.bookmarks.some(item => item.location === targetBeforeRestart.annotations[0].location), true,
+    'bookmark and annotation may coexist at the same CFI in separate tables');
+  assert.equal(targetBeforeRestart.annotations.find(item => item.text === '高亮原文')?.createdAt, 0,
+    'export and re-import retain target highlight epoch creation time');
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === '')?.createdAt, 0);
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === '')?.updatedAt, 0,
+    'export and re-import retain target empty-bookmark epoch update time');
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.progress, 0.625);
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.createdAt,
+    Date.parse('2023-05-06T07:08:09.010Z'));
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.updatedAt,
+    Date.parse('2025-06-07T08:09:10.011Z'));
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.label, '书签标签');
+  assert.equal(targetBeforeRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.note, longThought);
+  assert.equal(targetBeforeRestart.annotations.find(item => item.text === '下划线原文')?.color, '#ff0000');
+  assert.equal(targetBeforeRestart.annotations.find(item => item.text === '下划线原文')?.createdAt,
+    Date.parse('2024-01-02T03:04:05.006Z'));
+  assert.equal(targetBeforeRestart.annotations.find(item => item.text === '下划线原文')?.updatedAt,
+    Date.parse('2024-01-02T03:04:06.007Z'));
+  const comparableAnnotations = (items) => items.map(item => ({ location: item.location, text: item.text,
+    chapter: item.chapter, kind: item.kind, color: item.color, note: item.note, createdAt: item.createdAt,
+    updatedAt: item.updatedAt, progress: item.progress })).sort((left, right) =>
+      (left.kind + left.location + left.text).localeCompare(right.kind + right.location + right.text));
+  const comparableBookmarks = (items) => items.map(item => ({ location: item.location, label: item.label,
+    excerpt: item.excerpt, note: item.note, progress: item.progress, createdAt: item.createdAt,
+    updatedAt: item.updatedAt })).sort((left, right) => (left.location + left.excerpt).localeCompare(right.location + right.excerpt));
+  assert.deepEqual(comparableAnnotations(targetBeforeRestart.annotations), comparableAnnotations(storedBefore.annotations),
+    'target annotations retain every exported field apart from generated ID and destination book ID');
+  assert.deepEqual(comparableBookmarks(targetBeforeRestart.bookmarks), comparableBookmarks(storedBefore.bookmarks),
+    'target bookmarks retain every exported field apart from generated ID and destination book ID');
+  await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir });
+  const sourceAfterRestart = await store.loadNotesBook(book.id);
+  const targetAfterRestart = await store.loadNotesBook(targetBook.id);
+  assert.deepEqual(sourceAfterRestart.annotations, storedBefore.annotations);
+  assert.deepEqual(sourceAfterRestart.bookmarks, storedBefore.bookmarks);
+  assert.deepEqual(targetAfterRestart.annotations, targetBeforeRestart.annotations);
+  assert.deepEqual(targetAfterRestart.bookmarks, targetBeforeRestart.bookmarks);
+  assert.equal(targetAfterRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.excerpt.length, longExcerpt.length);
+  assert.equal(targetAfterRestart.bookmarks.find(item => item.excerpt === longExcerpt)?.note.length, longThought.length);
+});
+
+test('mixed import distinguishes duplicates from bookmark conflicts, validates suffix before writes, and rolls back annotation prefix', async () => {
+  const filesDir = path.join(temp, 'mixed-notes-atomic-app'); fs.mkdirSync(filesDir);
+  const sqliteTrace = [];
+  const store = new ReaderStore(); await store.init({ filesDir, sqliteTrace });
+  const source = path.join(temp, 'mixed-notes-atomic-source.txt'); fs.writeFileSync(source, '第一章\n跨类型与冲突');
+  const book = await store.importUri(source);
+  const sharedCfi = 'epubcfi(/6/2!/4/2,/1:1,/1:5)';
+  const firstAnnotation = { id: 'mixed-existing-annotation', bookId: book.id, location: sharedCfi, text: '共享CFI正文',
+    chapter: '第一章', kind: 'highlight', color: '#66ccff', note: '批注想法', createdAt: 100, updatedAt: 101, progress: 0.2 };
+  const firstBookmark = { id: 'mixed-existing-bookmark', bookId: book.id, location: sharedCfi, label: '共享CFI书签',
+    excerpt: '书签摘录', note: 'bookmark-thought-search-token', progress: 0.2, createdAt: 200, updatedAt: 201 };
+  const initial = await store.importNotes(book.id, [firstAnnotation], [firstBookmark]);
+  assert.equal(initial.annotations.length, 1);
+  assert.equal(initial.bookmarks.length, 1);
+  assert.equal((await store.getAnnotations(book.id)).length, 1);
+  assert.equal((await store.getBookmarks(book.id)).length, 1);
+
+  const validAnnotation = { ...firstAnnotation, id: 'must-not-write-prefix', location: 'epubcfi(/6/2!/4/2,/1:6,/1:9)', text: '必须整体拒绝' };
+  const invalidBookmark = { ...firstBookmark, id: 'invalid-suffix', location: 'epubcfi(/6/2!/4/2,/1:10,/1:14)', note: '想法'.repeat(5001) };
+  sqliteTrace.length = 0;
+  await assert.rejects(store.importNotes(book.id, [validAnnotation], [invalidBookmark]), /书签想法过长/);
+  assert.deepEqual(sqliteTrace, [], 'invalid bookmark suffix is refused before database queries or writes');
+  assert.equal((await store.getAnnotations(book.id)).length, 1);
+
+  const incomingAnnotation = { ...firstAnnotation, id: 'mixed-new-annotation', location: 'epubcfi(/6/2!/4/2,/1:15,/1:19)', text: '新批注' };
+  const newBookmark = { ...firstBookmark, id: 'mixed-new-bookmark', location: 'epubcfi(/6/2!/4/2,/1:20,/1:24)', label: '新增书签' };
+  const counts = await store.importNotes(book.id,
+    [ { ...firstAnnotation, id: 'same-existing-note' }, incomingAnnotation, { ...incomingAnnotation, id: 'same-batch-note' } ],
+    [ { ...firstBookmark, id: 'same-existing-bookmark-copy' }, { ...firstBookmark, id: 'conflicting-bookmark', note: 'conflicting thought' },
+      newBookmark, { ...newBookmark, id: 'same-batch-bookmark-copy' } ]);
+  assert.deepEqual(counts.annotations.map(item => item.id), [incomingAnnotation.id]);
+  assert.deepEqual(counts.bookmarks.map(item => item.id), [newBookmark.id]);
+  assert.equal(counts.skippedDuplicates, 4, 'existing and within-batch duplicate identities are counted');
+  assert.equal(counts.skippedConflicts, 1, 'same bookmark CFI with different content is preserved and counted as conflict');
+  const unchangedBookmark = (await store.getBookmarks(book.id)).find(item => item.id === firstBookmark.id);
+  assert.deepEqual(unchangedBookmark, firstBookmark, 'a conflicting bookmark never overwrites the existing fields or ID');
+  const search = await store.searchLibrary('bookmark-thought-search-token');
+  assert.equal(search.noteGroups.flatMap(group => group.notes).some(item => item.kind === 'bookmark' &&
+    item.note === firstBookmark.note && item.location === sharedCfi), true, 'bookmark thoughts participate in library search');
+
+  const rollbackAnnotation = { ...incomingAnnotation, id: 'mixed-rollback-prefix', location: 'epubcfi(/6/2!/4/2,/1:30,/1:34)' };
+  const rollbackBookmark = { ...newBookmark, id: 'mixed-injected-bookmark-failure', location: 'epubcfi(/6/2!/4/2,/1:35,/1:39)' };
+  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+  try {
+    raw.exec("CREATE TRIGGER fail_mixed_bookmark BEFORE INSERT ON bookmarks WHEN NEW.id='mixed-injected-bookmark-failure' BEGIN SELECT RAISE(ABORT, 'secret bookmark SQL detail'); END");
+    sqliteTrace.length = 0;
+    await assert.rejects(store.importNotes(book.id, [rollbackAnnotation], [rollbackBookmark]), error => {
+      assert.equal(error.message, '笔记导入失败，未写入任何批注或书签，请重试');
+      assert.ok(!error.message.includes('secret bookmark SQL detail'));
+      return true;
+    });
+    const writes = sqliteTrace.filter(item => item.type === 'executeSql' && /INSERT INTO (reading_annotations|bookmarks)/.test(item.sql));
+    assert.deepEqual(writes.map(item => item.args[0]), [rollbackAnnotation.id, rollbackBookmark.id],
+      'SQLite accepts annotation prefix before injected bookmark failure');
+    assert.deepEqual(sqliteTrace.filter(item => ['beginTransaction', 'commit', 'rollBack'].includes(item.type))
+      .map(item => item.type), ['beginTransaction', 'rollBack']);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM reading_annotations WHERE id=?').get(rollbackAnnotation.id).n, 0,
+      'independent SQLite connection confirms annotation prefix rollback');
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM bookmarks WHERE id=?').get(rollbackBookmark.id).n, 0);
+    raw.exec('DROP TRIGGER fail_mixed_bookmark');
+  } finally { raw.close(); }
+  const retried = await store.importNotes(book.id, [rollbackAnnotation], [rollbackBookmark]);
+  assert.equal(retried.annotations.length, 1);
+  assert.equal(retried.bookmarks.length, 1, 'queue and mixed transaction recover after rollback');
+});
+
+async function v5BookmarkMigrationFixture(label) {
+  const filesDir = path.join(temp, label + '-app'); fs.mkdirSync(filesDir);
+  const source = path.join(temp, label + '.txt'); fs.writeFileSync(source, '第一章\nv5旧书签');
+  const store = new ReaderStore(); await store.init({ filesDir });
+  const book = await store.importUri(source);
+  const bookmark = await store.addBookmark(book.id, 'epubcfi(/6/2!/4/2,/1:1,/1:4)', 'v5标签', 0.375, 'v5摘录');
+  await store.flush(); closeConnections();
+  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+  try {
+    raw.exec('ALTER TABLE bookmarks DROP COLUMN note; ALTER TABLE bookmarks DROP COLUMN updated_at; PRAGMA user_version=5');
+    assert.deepEqual(raw.prepare('PRAGMA table_info(bookmarks)').all().map(item => item.name)
+      .filter(name => name === 'note' || name === 'updated_at'), []);
+    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5);
+  } finally { raw.close(); }
+  return { filesDir: filesDir, bookId: book.id, legacyBookmark: bookmark };
+}
+
+test('v5 bookmark migration adds note and updated_at, seeds update time from creation, and survives reopen', async () => {
+  const fixture = await v5BookmarkMigrationFixture('bookmark-v5-success');
+  let store = new ReaderStore(); await store.init({ filesDir: fixture.filesDir });
+  const expected = { ...fixture.legacyBookmark, note: '', updatedAt: fixture.legacyBookmark.createdAt };
+  assert.deepEqual(await store.getBookmarks(fixture.bookId), [expected]);
+  const raw = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+  try {
+    const columns = raw.prepare('PRAGMA table_info(bookmarks)').all().map(item => item.name);
+    assert.ok(columns.includes('note')); assert.ok(columns.includes('updated_at'));
+    const row = raw.prepare('SELECT note,created_at,updated_at FROM bookmarks WHERE id=?').get(expected.id);
+    assert.equal(row.note, '');
+    assert.equal(row.created_at, expected.createdAt);
+    assert.equal(row.updated_at, expected.createdAt);
+    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+    assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally { raw.close(); }
+  await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir: fixture.filesDir });
+  assert.deepEqual(await store.getBookmarks(fixture.bookId), [expected]);
+});
+
+test('failed v6 bookmark migration rolls back both columns and version, then retries without losing v5 rows', async () => {
+  const fixture = await v5BookmarkMigrationFixture('bookmark-v5-failure');
+  const store = new ReaderStore();
+  await assert.rejects(store.init({ filesDir: fixture.filesDir, beforeVersion: value => {
+    if (value === 9) throw new Error('injected v6 bookmark migration failure');
+  } }), /injected v6 bookmark migration failure/);
+  const raw = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+  try {
+    const columns = raw.prepare('PRAGMA table_info(bookmarks)').all().map(item => item.name);
+    assert.equal(columns.includes('note'), false);
+    assert.equal(columns.includes('updated_at'), false);
+    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.equal(raw.prepare('SELECT id,label,excerpt,created_at FROM bookmarks').get().id, fixture.legacyBookmark.id);
+    assert.equal(raw.prepare('SELECT location FROM books WHERE id=?').get(fixture.bookId).location, '');
+  } finally { raw.close(); }
+  await store.init({ filesDir: fixture.filesDir });
+  const retried = await store.getBookmarks(fixture.bookId);
+  assert.deepEqual(retried, [{ ...fixture.legacyBookmark, note: '', updatedAt: fixture.legacyBookmark.createdAt }]);
+  const verify = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 9); }
+  finally { verify.close(); }
+});
+
+test('local tags on an imported TXT survive reopen without rewriting its payload, metadata, progress, notes or group', async () => {
+  const filesDir = path.join(temp, 'tags-import-reopen-app'); fs.mkdirSync(filesDir);
+  const source = safePrivatePath(path.join(temp, 'tags-import-reopen-source.txt'));
+  const originalBytes = Buffer.from('第一章 标签独立\n真实原文😀\n第二章 重开\n继续阅读');
+  fs.writeFileSync(source, originalBytes);
+  let store = new ReaderStore(); await store.init({ filesDir });
+  const book = await store.importUri(source);
+  const location = 'epubcfi(/6/2!/4/2/1:9)';
+  await store.saveProgress(book.id, location, 0.625, '第二章');
+  const bookmark = await store.addBookmark(book.id, location, '保留书签', 0.625, '保留摘录');
+  const annotation = await store.saveAnnotation({ id: 'tag-import-note', bookId: book.id, location, text: '保留原文',
+    chapter: '第二章', kind: 'underline', color: '#66ccff', note: '保留想法', createdAt: 100, updatedAt: 100, progress: 0.625 });
+  const group = await store.createShelfGroup('导入分组'); await store.setBookShelfGroup(book.id, group.id);
+  await store.saveReadingActivity({ batchId: 'tag-import-batch', sessionId: 'tag-import-session', date: '2026-12-12',
+    durationMs: 1234, lastReadAt: 1797033600000, bookId: book.id });
+  await store.saveSettings({ fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' });
+  const beforeBook = await store.getBook(book.id);
+  const beforeStats = await store.loadReadingStats();
+  const preferences = fs.readFileSync(path.join(filesDir, 'reader_settings.json'), 'utf8');
+  const privateBytes = fs.readFileSync(book.path);
+  const first = await store.createBookTag('  Imported  ', '#ABCDEF');
+  const second = await store.createBookTag('Second', '#123456');
+  await store.setBookTags(book.id, [first.id, second.id, first.id]);
+  await store.updateBookTag(second.id, '重命名', '#654321');
+  assert.deepEqual(await store.getBook(book.id), beforeBook);
+  assert.deepEqual(await store.getBookmarks(book.id), [bookmark]);
+  assert.deepEqual(await store.getAnnotations(book.id), [annotation]);
+  assert.deepEqual(await store.loadReadingStats(), beforeStats);
+  assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
+  assert.equal(fs.readFileSync(path.join(filesDir, 'reader_settings.json'), 'utf8'), preferences);
+  assert.deepEqual(fs.readFileSync(book.path), privateBytes);
+  assert.deepEqual(fs.readFileSync(source), originalBytes);
+  await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir });
+  assert.deepEqual((await store.listBookTags()).map(tag => [tag.id, tag.name, tag.color, tag.bookCount]),
+    [[first.id, 'Imported', '#abcdef', 1], [second.id, '重命名', '#654321', 1]]);
+  assert.deepEqual((await store.listBookTagLinks()).map(link => link.tagId).sort(), [first.id, second.id].sort());
+  assert.deepEqual(await store.getBook(book.id), beforeBook);
+  await store.deleteBookTag(first.id);
+  assert.deepEqual(await store.getBook(book.id), beforeBook);
+  assert.deepEqual(await store.getBookmarks(book.id), [bookmark]);
+  assert.deepEqual(await store.getAnnotations(book.id), [annotation]);
+  assert.deepEqual(await store.loadReadingStats(), beforeStats);
+  assert.deepEqual(fs.readFileSync(book.path), privateBytes);
+  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+  try {
+    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+    assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally { raw.close(); }
 });
 
 after(() => {

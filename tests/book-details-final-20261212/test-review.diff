@@ -1,0 +1,1420 @@
+--- /dev/null
++++ b/tests/book-cover.test.cjs
+@@ -0,0 +1,541 @@
++'use strict';
++// Execute the application's ArkTS against real temporary files and SQLite. ImageKit is a test double:
++// it supplies dimensions, tracks ownership and writes PNG fixtures. Device decoding and rendering need device tests.
++const assert = require('node:assert/strict');
++const crypto = require('node:crypto');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const { DatabaseSync } = require('node:sqlite');
++const { test } = require('node:test');
++const { crc32, deflateSync } = require('node:zlib');
++const ts = require(process.env.READER_TYPESCRIPT || 'D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
++const dataDir = path.resolve(__dirname, '../entry/src/main/ets/data');
++const compiled = new Map();
++const MiB = 1024 * 1024;
++
++// Small, complete RGB PNGs with different pixels distinguish the picker, first cover and replacement.
++function png(pixel) {
++  const chunk = (name, data) => {
++    const bytes = Buffer.alloc(12 + data.length);
++    bytes.writeUInt32BE(data.length);
++    bytes.write(name, 4);
++    data.copy(bytes, 8);
++    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
++    return bytes;
++  };
++  return Buffer.concat([
++    Buffer.from('89504e470d0a1a0a', 'hex'),
++    chunk('IHDR', Buffer.from('00000001000000010802000000', 'hex')),
++    chunk('IDAT', deflateSync(Buffer.from([0, pixel, 0, 0]))),
++    chunk('IEND', Buffer.alloc(0))
++  ]);
++}
++const picked = png(40);
++const first = png(80);
++const second = png(120);
++
++function arkLoader(kits) {
++  const modules = new Map();
++  const load = filename => {
++    if (modules.has(filename)) return modules.get(filename).exports;
++    if (!compiled.has(filename)) {
++      const source = fs.readFileSync(filename, 'utf8').replace(/^@Concurrent\s*$/gm, '');
++      const output = ts.transpileModule(source, {
++        fileName: filename.replace(/\.ets$/, '.ts'), reportDiagnostics: true,
++        compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS }
++      });
++      const errors = output.diagnostics.filter(item => item.category === ts.DiagnosticCategory.Error);
++      assert.equal(errors.length, 0, errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('\n'));
++      compiled.set(filename, new Function('require', 'module', 'exports', output.outputText));
++    }
++    const module = { exports: {} };
++    modules.set(filename, module);
++    compiled.get(filename)(name => {
++      if (kits[name]) return kits[name];
++      if (name.startsWith('.')) return load(path.resolve(path.dirname(filename), name + '.ets'));
++      throw new Error('Unexpected module ' + name);
++    }, module, module.exports);
++    return module.exports;
++  };
++  return name => load(path.join(dataDir, name + '.ets'));
++}
++
++function sqlite(f, config) {
++  const db = new DatabaseSync(f.safe(path.join(f.filesDir, config.name)));
++  f.connections.push(db);
++  return {
++    get version() { return db.prepare('PRAGMA user_version').get().user_version; },
++    set version(value) { db.exec('PRAGMA user_version = ' + Number(value)); },
++    async executeSql(sql, args = []) { db.prepare(sql).run(...args); },
++    async querySql(sql, args = []) {
++      const stmt = db.prepare(sql);
++      const rows = stmt.all(...args);
++      const columns = stmt.columns().map(column => column.name);
++      let i = -1;
++      return {
++        goToNextRow() { return ++i < rows.length; },
++        getColumnIndex(name) { return columns.indexOf(name); },
++        getString(index) { return String(rows[i][columns[index]] ?? ''); },
++        getDouble(index) { return Number(rows[i][columns[index]] ?? 0); },
++        close() {}
++      };
++    },
++    beginTransaction() { db.exec('BEGIN'); f.events.push('begin'); },
++    commit() { f.beforeCommit?.(db); db.exec('COMMIT'); f.events.push('commit'); },
++    rollBack() { db.exec('ROLLBACK'); f.events.push('rollback'); }
++  };
++}
++
++function fileKit(f) {
++  const OpenMode = { READ_ONLY: 0, WRITE_ONLY: 1, CREATE: 64, TRUNC: 512, NOFOLLOW: 131072 };
++  return {
++    OpenMode,
++    async open(filename, mode = 0) {
++      const absolute = f.safe(filename);
++      const write = !!(mode & OpenMode.WRITE_ONLY);
++      if (write && filename.endsWith('.png')) f.beforeTargetOpen?.(absolute);
++      if (mode & OpenMode.NOFOLLOW && fs.existsSync(absolute) && fs.lstatSync(absolute).isSymbolicLink()) {
++        throw new Error('NOFOLLOW');
++      }
++      let flags = write ? fs.constants.O_WRONLY : fs.constants.O_RDONLY;
++      if (mode & OpenMode.CREATE) flags |= fs.constants.O_CREAT;
++      if (mode & OpenMode.TRUNC) flags |= fs.constants.O_TRUNC;
++      const fd = fs.openSync(absolute, flags);
++      f.fds.set(fd, absolute);
++      f.opens.push({ filename, mode });
++      return { fd };
++    },
++    async close(file) {
++      const fd = typeof file === 'number' ? file : file.fd;
++      if (!f.fds.delete(fd)) { f.extraCloses++; throw new Error('unexpected close'); }
++      fs.closeSync(fd);
++    },
++    async read(fd, data, options = {}) {
++      const length = options.length ?? data.byteLength;
++      const shortRead = f.shortRead && f.fds.get(fd).endsWith('.png');
++      return fs.readSync(fd, new Uint8Array(data), 0, shortRead ? length - 1 : length, options.offset ?? null);
++    },
++    async copyFile(source, target) { fs.writeFileSync(target, fs.readFileSync(source)); },
++    async stat(value) {
++      const s = typeof value === 'number' ? fs.fstatSync(value) : fs.statSync(f.safe(value));
++      return { size: s.size, mtime: s.mtimeMs, isFile: () => s.isFile() };
++    },
++    async lstat(value) {
++      const s = fs.lstatSync(f.safe(value));
++      // Windows hosts may lack permission to create real file links. Simulate the Kit's symlink report.
++      if (f.link === path.resolve(value)) s.isSymbolicLink = () => true;
++      return s;
++    },
++    async fsync(fd) { fs.fsyncSync(fd); f.events.push('fsync'); if (f.failSync) throw new Error('sync failed'); },
++    async access(value) { return fs.existsSync(f.safe(value)); },
++    async mkdir(value, recursive) { fs.mkdirSync(f.safe(value), { recursive: !!recursive }); },
++    async listFile(value) { return fs.readdirSync(f.safe(value)); },
++    async rmdir(value) { fs.rmdirSync(f.safe(value)); },
++    async unlink(value) {
++      const absolute = f.safe(value);
++      f.events.push('unlink ' + path.basename(absolute));
++      f.beforeUnlink?.(absolute);
++      fs.unlinkSync(absolute);
++    }
++  };
++}
++
++function imageKit(f) {
++  const resource = (kind, methods) => {
++    const item = { kind, releases: 0 };
++    f.resources.push(item);
++    return { ...methods, async release() {
++      item.releases++;
++      if (f.failRelease === kind) throw new Error(kind + ' release failed');
++    } };
++  };
++  return {
++    createImageSource(fd) {
++      assert.ok(f.fds.has(fd));
++      return resource('source', {
++        async getImageInfo() {
++          if (f.badImage) throw new Error('bad image');
++          return { size: f.size };
++        },
++        async createPixelMap(options) {
++          f.desired.push(options.desiredSize);
++          if (f.badDecode) throw new Error('decode failed');
++          return resource('pixel', { size: options.desiredSize });
++        }
++      });
++    },
++    createImagePacker() {
++      return resource('packer', { async packToFile(pixel, fd, options) {
++        assert.ok(f.fds.has(fd));
++        assert.ok(pixel.size);
++        f.packs.push(options);
++        fs.writeFileSync(fd, f.output);
++        if (f.outputSize) fs.ftruncateSync(fd, f.outputSize);
++        if (f.failPack) throw new Error('pack failed');
++      } });
++    }
++  };
++}
++
++function idle(f) {
++  assert.deepEqual([...f.fds.values()], [], 'every opened descriptor must close');
++  assert.equal(f.extraCloses, 0);
++  assert.deepEqual(f.resources.filter(item => item.releases !== 1), [], 'each acquired resource releases exactly once');
++}
++
++async function fixture(t, withCover = true) {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paperboat-cover-'));
++  const f = {
++    dir, filesDir: path.join(dir, 'app'), input: path.join(dir, 'pick.bin'), epub: path.join(dir, 'book.epub'),
++    fds: new Map(), extraCloses: 0, opens: [], resources: [], desired: [], packs: [], events: [], connections: [],
++    size: { width: 3200, height: 4800 }, output: first,
++    safe(value) {
++      const absolute = path.resolve(value);
++      assert.ok(absolute.startsWith(path.resolve(dir) + path.sep), 'file operation outside the fixture');
++      return absolute;
++    }
++  };
++  t.after(() => {
++    try { idle(f); } finally {
++      for (const fd of f.fds.keys()) fs.closeSync(fd);
++      for (const db of f.connections) db.close();
++      assert.equal(path.dirname(path.resolve(dir)), path.resolve(os.tmpdir()));
++      assert.match(path.basename(dir), /^paperboat-cover-[A-Za-z0-9]+$/);
++      fs.rmSync(dir, { recursive: true, force: true });
++    }
++  });
++  fs.mkdirSync(f.filesDir);
++  fs.writeFileSync(f.input, picked);
++  // The store only checks the four-byte ZIP signature on EPUB import. No Web reader runs here.
++  fs.writeFileSync(f.epub, Buffer.from('PK\x03\x04cover fixture'));
++  f.fileIo = fileKit(f);
++  const load = arkLoader({
++    '@kit.ImageKit': { image: imageKit(f) },
++    '@kit.AbilityKit': {},
++    '@kit.ArkTS': { util: { generateRandomUUID: () => f.uuid ?? crypto.randomUUID() } },
++    '@kit.CoreFileKit': { fileIo: f.fileIo, hash: { async hash(filename, algorithm) {
++      return crypto.createHash(algorithm).update(fs.readFileSync(f.safe(filename))).digest('hex');
++    } } },
++    '@kit.ArkData': {
++      relationalStore: { SecurityLevel: { S1: 1 }, async getRdbStore(context, config) { return sqlite(f, config); } },
++      preferences: { async getPreferences() { return {}; } }
++    }
++  });
++  f.cover = load('BookCover');
++  const { ReaderStore } = load('ReaderStore');
++  f.openStore = async () => {
++    const store = new ReaderStore();
++    await store.init({ filesDir: f.filesDir });
++    return store;
++  };
++  f.store = await f.openStore();
++  f.db = f.connections[0];
++  f.book = await f.store.importUri(f.epub, '原始书名.epub');
++  f.id = f.book.id;
++  f.root = f.filesDir + '/books';
++  f.covers = f.root + '/' + f.id + '/covers';
++  f.row = (db = f.db) => db.prepare('SELECT * FROM book_details WHERE book_id = ?').get(f.id);
++  f.replace = () => f.store.replaceBookCover(f.id, f.input);
++  if (withCover) {
++    await f.store.saveBookMetadata(f.id, '手改书名', '手改作者');
++    await f.store.setBookRating(f.id, 4.5);
++    await f.replace();
++    f.before = f.row();
++    f.old = f.before.cover_path;
++    f.output = second;
++    idle(f);
++  }
++  f.events.length = 0;
++  return f;
++}
++
++async function preserved(f, extra = []) {
++  assert.deepEqual(f.row(), f.before);
++  assert.equal((await f.store.loadBookDetails(f.id)).coverPath, f.old);
++  assert.deepEqual(fs.readFileSync(f.old), first);
++  assert.deepEqual(fs.readdirSync(f.covers).sort(), [path.basename(f.old), ...extra].sort(), 'no leaked files or claims');
++  idle(f);
++}
++
++test('a first PNG cover is private and independent of metadata and rating edits', async t => {
++  const f = await fixture(t, false);
++  assert.deepEqual(await f.store.listBookCovers(), []);
++  await f.replace();
++  const detail = await f.store.loadBookDetails(f.id);
++  assert.deepEqual(detail.book, f.book);
++  assert.equal(detail.rating, 0);
++  assert.equal(detail.metadataEdited, false);
++  assert.equal(path.dirname(detail.coverPath), f.covers);
++  assert.match(path.basename(detail.coverPath), /^[A-Za-z0-9_-]{1,80}\.png$/);
++  assert.deepEqual(fs.readFileSync(detail.coverPath), first);
++  assert.deepEqual(fs.readFileSync(f.input), picked);
++  assert.deepEqual(f.desired, [{ width: 1067, height: 1600 }]);
++  assert.deepEqual(f.packs, [{ format: 'image/png', quality: 100 }]);
++  assert.deepEqual(f.events, ['fsync', 'begin', 'commit']);
++  assert.deepEqual(f.resources.map(item => item.kind), ['source', 'pixel', 'packer']);
++  assert.equal(await f.store.updateMetadata(f.id, '自动书名', '自动作者'), true);
++  await f.store.saveBookMetadata(f.id, '保留书名', '保留作者');
++  await f.store.setBookRating(f.id, 3.5);
++  assert.equal(f.row().cover_path, detail.coverPath);
++  assert.deepEqual(await f.store.listBookCovers(), [{ bookId: f.id, coverPath: detail.coverPath }]);
++});
++
++test('replacement removes the old cover only after commit and reimport preserves manual details', async t => {
++  const f = await fixture(t);
++  const observer = new DatabaseSync(f.safe(path.join(f.filesDir, 'reader.db')), { readOnly: true });
++  f.connections.push(observer);
++  let pending;
++  let visibleWhenRemoved;
++  f.beforeCommit = db => {
++    pending = f.row(db).cover_path;
++    assert.notEqual(pending, f.old);
++    assert.deepEqual(fs.readFileSync(pending), second);
++    assert.deepEqual(fs.readFileSync(f.old), first);
++    assert.equal(f.row(observer).cover_path, f.old);
++  };
++  f.beforeUnlink = filename => {
++    if (filename === path.resolve(f.old)) visibleWhenRemoved = f.row(observer).cover_path;
++  };
++  await f.replace();
++  assert.ok(pending);
++  assert.equal(visibleWhenRemoved, pending);
++  assert.equal(fs.existsSync(f.old), false);
++  assert.deepEqual(f.events, ['fsync', 'begin', 'commit', 'unlink ' + path.basename(f.old)]);
++  assert.deepEqual(fs.readdirSync(f.covers), [path.basename(pending)]);
++  f.beforeCommit = undefined;
++  const reimport = await f.store.importBook(f.epub, '重导.epub', 'reimport');
++  assert.equal(reimport.outcome, 'reimported');
++  assert.equal(reimport.book.id, f.id);
++  assert.notEqual(reimport.book.path, f.book.path);
++  const reopened = await f.openStore();
++  assert.equal(await reopened.updateMetadata(f.id, '自动覆盖', '自动覆盖'), false);
++  const detail = await reopened.loadBookDetails(f.id);
++  assert.equal(detail.book.title, '手改书名');
++  assert.equal(detail.book.author, '手改作者');
++  assert.equal(detail.metadataEdited, true);
++  assert.equal(detail.rating, 4.5);
++  assert.equal(detail.coverPath, pending);
++  assert.deepEqual(fs.readFileSync(pending), second);
++  assert.deepEqual(await reopened.listBookCovers(), [{ bookId: f.id, coverPath: pending }]);
++});
++
++test('failed old-file cleanup does not undo or misreport a committed replacement', async t => {
++  const f = await fixture(t);
++  f.beforeUnlink = () => { throw new Error('cleanup failed'); };
++  await f.replace();
++  assert.equal(f.events.at(-1), 'unlink ' + path.basename(f.old));
++  assert.notEqual(f.row().cover_path, f.old);
++  assert.deepEqual(fs.readFileSync(f.row().cover_path), second);
++  assert.deepEqual(fs.readFileSync(f.old), first);
++  assert.deepEqual(fs.readdirSync(f.covers).sort(), [path.basename(f.old), path.basename(f.row().cover_path)].sort());
++});
++
++test('malformed or short PNG writes and short verification reads are rejected before SQL', async t => {
++  const f = await fixture(t);
++  const changed = (offset, value) => { const bytes = Buffer.from(second); bytes.writeUInt32BE(value, offset); return bytes; };
++  for (const bytes of [Buffer.alloc(0), second.subarray(0, 8), second.subarray(0, -1), changed(0, 0),
++    changed(12, 0), changed(16, 0), changed(20, 1601), changed(33, 0xffffffff), changed(37, 0),
++    changed(second.length - 4, 0), Buffer.concat([second, Buffer.from('extra')])]) {
++    f.output = bytes;
++    await assert.rejects(f.replace(), /封面|PNG/);
++    await preserved(f);
++  }
++  f.output = second;
++  f.outputSize = 12 * MiB + 1;
++  await assert.rejects(f.replace(), /大小/);
++  await preserved(f);
++  f.outputSize = 0;
++  f.shortRead = true;
++  await assert.rejects(f.replace(), /不完整/);
++  await preserved(f);
++  assert.ok(!f.events.includes('begin'));
++});
++
++test('bad images, excessive input and invalid dimensions leave the old cover untouched', async t => {
++  const f = await fixture(t);
++  const decodes = f.desired.length;
++  for (const size of [0, 20 * MiB + 1]) {
++    fs.truncateSync(f.input, size);
++    await assert.rejects(f.replace(), /20 MB/);
++    await preserved(f);
++  }
++  fs.writeFileSync(f.input, Buffer.from('not an image'));
++  f.badImage = true;
++  await assert.rejects(f.replace(), /bad image/);
++  await preserved(f);
++  f.badImage = false;
++  fs.writeFileSync(f.input, picked);
++  for (const [width, height] of [[0, 1], [1, -1], [1.5, 2], [1, NaN], [16001, 1], [1, 16001], [8000, 5001]]) {
++    f.size = { width, height };
++    await assert.rejects(f.replace(), /尺寸/);
++    await preserved(f);
++  }
++  assert.equal(f.desired.length, decodes);
++  assert.equal(f.events.length, 0);
++});
++
++test('decode, pack, and fsync failures release native resources and discard partial files', async t => {
++  const f = await fixture(t);
++  f.failRelease = 'source';
++  for (const [flag, message] of [['badDecode', /decode failed/], ['failPack', /pack failed/], ['failSync', /sync failed/]]) {
++    f[flag] = true;
++    await assert.rejects(f.replace(), message);
++    f[flag] = false;
++    await preserved(f);
++  }
++  assert.ok(!f.events.includes('begin'));
++  await f.replace();
++  assert.deepEqual(fs.readFileSync(f.row().cover_path), second);
++});
++
++test('SQLite constraint and commit failures roll back, remove only the new file and allow retry', async t => {
++  const f = await fixture(t);
++  f.db.exec("CREATE TRIGGER reject_cover BEFORE UPDATE OF cover_path ON book_details BEGIN SELECT RAISE(ABORT,'blocked cover'); END");
++  await assert.rejects(f.replace(), /blocked cover/);
++  await preserved(f);
++  f.db.exec('DROP TRIGGER reject_cover');
++  f.beforeCommit = db => {
++    assert.notEqual(f.row(db).cover_path, f.old);
++    assert.deepEqual(fs.readFileSync(f.old), first);
++    throw new Error('commit failed');
++  };
++  await assert.rejects(f.replace(), /commit failed/);
++  await preserved(f);
++  assert.deepEqual(f.events.filter(event => !event.startsWith('unlink ')),
++    ['fsync', 'begin', 'rollback', 'fsync', 'begin', 'rollback']);
++  f.beforeCommit = undefined;
++  await f.replace();
++  assert.equal(fs.existsSync(f.old), false);
++  assert.deepEqual(fs.readFileSync(f.row().cover_path), second);
++});
++
++test('a collision or failed target open never claims or removes a foreign file', async t => {
++  const f = await fixture(t);
++  f.uuid = path.basename(f.old, '.png');
++  await assert.rejects(f.replace(), /已存在/);
++  await preserved(f);
++  f.uuid = 'other-writer';
++  f.beforeTargetOpen = filename => {
++    fs.writeFileSync(filename, 'owned by another writer');
++    throw new Error('open failed');
++  };
++  await assert.rejects(f.replace(), /open failed/);
++  await preserved(f, ['other-writer.png']);
++  assert.equal(fs.readFileSync(f.covers + '/other-writer.png', 'utf8'), 'owned by another writer');
++  assert.deepEqual(f.events, []);
++});
++
++test('details, shelf and cleanup exclude stale, linked, mismatched and out-of-book paths', async t => {
++  const f = await fixture(t);
++  const outside = f.dir + '/outside.png';
++  fs.writeFileSync(outside, picked);
++  const valid = f.cover.isControlledBookCoverPath;
++  assert.equal(valid(f.old, f.root, f.id), true);
++  assert.equal(valid(f.old, f.root, 'another-book'), false);
++  const set = value => f.db.prepare('UPDATE book_details SET cover_path = ? WHERE book_id = ?').run(value, f.id);
++  const hidden = async () => {
++    assert.equal((await f.store.loadBookDetails(f.id)).coverPath, '');
++    assert.deepEqual(await f.store.listBookCovers(), []);
++  };
++  for (const name of [outside, f.covers + '/../keep.png', f.covers + '/nested/keep.png', f.covers + '/bad.jpg',
++    f.root + '/other/covers/keep.png', f.covers + '/bad\\..\\keep.png', f.covers + '/' + 'x'.repeat(81) + '.png']) {
++    assert.equal(valid(name, f.root, f.id), false);
++    set(name);
++    await hidden();
++  }
++  set(f.covers + '/missing.png');
++  await hidden();
++  set(f.old);
++  for (const name of [f.old, f.covers, f.root + '/' + f.id, f.root]) {
++    f.link = path.resolve(name);
++    await hidden();
++    if (name !== f.old) await assert.rejects(f.replace(), /目录/);
++  }
++  f.link = undefined;
++  set(outside);
++  await f.replace();
++  assert.deepEqual(fs.readFileSync(outside), picked);
++  assert.deepEqual(fs.readFileSync(f.row().cover_path), second);
++  assert.ok(!f.events.includes('unlink outside.png'));
++});
++
++test('detail and shelf decodes have independent bounded PixelMaps owned by their callers', async t => {
++  const f = await fixture(t);
++  const load = f.cover.loadBookCoverPixelMap;
++  const detail = await load(f.old);
++  const thumbnail = await load(f.old, true);
++  assert.notEqual(detail, thumbnail);
++  assert.deepEqual(detail.size, { width: 1067, height: 1600 });
++  assert.deepEqual(thumbnail.size, { width: 171, height: 256 });
++  assert.equal(f.fds.size, 0);
++  assert.deepEqual(f.resources.filter(item => !item.releases).map(item => item.kind), ['pixel', 'pixel']);
++  assert.ok(f.opens.slice(-2).every(open => open.mode & f.fileIo.OpenMode.NOFOLLOW));
++  await detail.release();
++  await thumbnail.release();
++  idle(f);
++  f.size = { width: 80, height: 40 };
++  const small = await load(f.old, true);
++  assert.deepEqual(small.size, f.size);
++  await small.release();
++});
++
++test('cache read rejects bad paths, files, dimensions and decode errors without leaking resources', async t => {
++  const f = await fixture(t);
++  const load = f.cover.loadBookCoverPixelMap;
++  const opens = f.opens.length;
++  await assert.rejects(load(f.covers + '/../outside.png'), /路径/);
++  await assert.rejects(load(f.covers + '/bad.jpg'), /路径/);
++  f.link = path.resolve(f.old);
++  await assert.rejects(load(f.old), /不可用/);
++  f.link = undefined;
++  for (const size of [0, 12 * MiB + 1]) {
++    fs.truncateSync(f.old, size);
++    await assert.rejects(load(f.old), /不可用/);
++    assert.deepEqual(await f.store.listBookCovers(), []);
++  }
++  assert.equal(f.opens.length, opens);
++  fs.writeFileSync(f.old, first);
++  f.size = { width: 8001, height: 5000 };
++  await assert.rejects(load(f.old), /尺寸/);
++  idle(f);
++  f.size = { width: 1, height: 1 };
++  f.badDecode = true;
++  f.failRelease = 'source';
++  await assert.rejects(load(f.old, true), /decode failed/);
++  idle(f);
++});
++
++test('shelf visibility releases late thumbnails and retains only the current PixelMap', async () => {
++  const source = fs.readFileSync(path.join(dataDir, '../components/ShelfCover.ets'), 'utf8');
++  const boundary = source.search(/^  build\(\)\s*\{/m);
++  assert.ok(boundary > 0);
++  const logic = source.slice(0, boundary).replace(/^@Component\s*$/m, '')
++    .replace(/@(State|Prop)\s+/g, '').replace('export struct ShelfCover', 'export class ShelfCover') + '\n}';
++  const output = ts.transpileModule(logic, { fileName: 'ShelfCover.ts', reportDiagnostics: true,
++    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } });
++  assert.deepEqual(output.diagnostics, []);
++  const loads = []; const releases = []; const exported = {};
++  new Function('exports', 'require', output.outputText)(exported, name => {
++    assert.equal(name, '../data/BookCover');
++    return { loadBookCoverPixelMap: (file, thumbnail) => new Promise((resolve, reject) => loads.push({ file, thumbnail, resolve, reject })) };
++  });
++  const item = new exported.ShelfCover();
++  const turn = () => new Promise(resolve => setImmediate(resolve));
++  item.setVisible(true); item.setVisible(false);
++  assert.equal(loads.length, 0);
++  item.coverPath = 'one.png'; item.setVisible(true); item.setVisible(true);
++  assert.equal(loads.length, 1); assert.equal(loads[0].thumbnail, true);
++  item.setVisible(false); item.setVisible(true);
++  const current = { async release() { releases.push('current'); } };
++  loads[1].resolve(current); await turn();
++  loads[0].resolve({ async release() { releases.push('late'); } }); await turn();
++  assert.equal(item.pixels, current); assert.deepEqual(releases, ['late']);
++  item.aboutToDisappear(); item.aboutToDisappear(); await turn();
++  assert.equal(item.pixels, null); assert.deepEqual(releases, ['late', 'current']);
++  item.setVisible(true); item.aboutToDisappear();
++  loads[2].resolve({ async release() { releases.push('gone'); } }); await turn();
++  assert.equal(item.pixels, null); assert.deepEqual(releases, ['late', 'current', 'gone']);
++  item.setVisible(true); loads[3].reject(new Error('bad cover')); await turn();
++  assert.equal(item.pixels, null);
++});
+--- a/tests/book-dedup.test.cjs
++++ b/tests/book-dedup.test.cjs
+@@ -101,6 +101,7 @@
+   Base64Helper: class { async encodeToString(value) { return Buffer.from(value).toString('base64'); } }
+ };
+ const kits = {
++  '@kit.ImageKit': { image: {} },
+   '@kit.CoreFileKit': { fileIo, fileUri: { FileUri: class { constructor(uri) { this.name = path.basename(uri); } } }, hash: { async hash(filename, algorithm) {
+     assert.equal(algorithm, 'md5'); safe(filename); if (hooks.beforeHash) await hooks.beforeHash(filename);
+     return crypto.createHash('md5').update(fs.readFileSync(filename)).digest('hex').toUpperCase();
+--- a/tests/book-tags.test.cjs
++++ b/tests/book-tags.test.cjs
+@@ -40,6 +40,37 @@
+ }
+ const ids = books => books.map(item => item.id);
+ 
++test('five shelf sort fields honor explicit and legacy directions without reordering persisted books', () => {
++  const source = Object.freeze([
++    book('a', { title: 'C', author: 'A', progress: 0.4, createdAt: 10, lastReadAt: 30 }),
++    book('b', { title: 'A', author: 'C', progress: 0.6, createdAt: 20, lastReadAt: 10 }),
++    book('c', { title: 'B', author: 'B', progress: 0.2, createdAt: 30, lastReadAt: 20 })
++  ]);
++  const orders = { title: 'bca', author: 'acb', recent: 'bca', progress: 'cab', imported: 'abc' };
++  for (const [sort, ascending] of Object.entries(orders)) {
++    const options = { ...shelf.defaultShelfSettings(), sort };
++    const descending = [...ascending].reverse().join('');
++    for (const [direction, expected] of [['asc', ascending], ['desc', descending]]) {
++      const settings = Object.freeze({ ...options, direction });
++      assert.equal(ids(shelf.filterShelf(source, '', settings)).join(''), expected, sort + '/' + direction);
++    }
++    assert.equal(ids(shelf.filterShelf(source, '', options)).join(''),
++      ['title', 'author'].includes(sort) ? ascending : descending, 'legacy direction for ' + sort);
++  }
++  assert.deepEqual(ids(source), ['a', 'b', 'c']);
++});
++
++test('author sorting combines with tags, text and groups and resolves ties deterministically', () => {
++  const source = Object.freeze([book('b', { author: 'Ann', createdAt: 3 }), book('c', { author: 'Bea' }),
++    book('a', { author: 'Ann', createdAt: 3 }), book('d', { author: 'Zoe' }), book('e', { author: 'Ann' })]);
++  const groups = ['b', 'c', 'a', 'd'].map(bookId => ({ bookId, groupId: 'g' }));
++  const selected = links([['a', 'one'], ['b', 'one'], ['c', 'one'], ['e', 'one']]);
++  const options = { sort: 'author', direction: 'desc', format: 'epub', status: 'all', group: 'g' };
++  const filtered = shelf.filterShelf(source, '书', options, groups);
++  assert.deepEqual(ids(tags.filterTaggedBooks(filtered, ['one'], selected)), ['c', 'a', 'b']);
++  assert.deepEqual(ids(shelf.filterShelf(source, 'ANN', options, groups)), ['a', 'b']);
++});
++
+ test('ordinary multi-tag selection requires every selected tag on the same book', () => {
+   const books = Object.freeze([book('only-red'), book('both'), book('only-blue'), book('neither')]);
+   const relations = links([['only-red', 'red'], ['both', 'red'], ['both', 'blue'], ['only-blue', 'blue']]);
+--- a/tests/native-page.test.cjs
++++ b/tests/native-page.test.cjs
+@@ -62,6 +62,9 @@
+ const bookTagsPath = path.join(sourceRoot, 'data/BookTags.ets');
+ const bookTagsModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(bookTagsPath, 'utf8'), bookTagsPath))(bookTagsModule, bookTagsModule.exports);
++const bookDetailsPath = path.join(sourceRoot, 'data/BookDetails.ets');
++const bookDetailsModule = { exports: {} };
++new Function('module', 'exports', transpile(fs.readFileSync(bookDetailsPath, 'utf8'), bookDetailsPath))(bookDetailsModule, bookDetailsModule.exports);
+ const annotationPath = path.join(sourceRoot, 'model/AnnotationModels.ets');
+ const annotationModule = { exports: {} };
+ new Function('module', 'exports', transpile(fs.readFileSync(annotationPath, 'utf8'), annotationPath))(annotationModule, annotationModule.exports);
+@@ -135,6 +138,20 @@
+     size: 128, createdAt: 1, lastReadAt: 0, progress: 0.1,
+     location: 'epubcfi(/6/2!/4/2/1:1)', chapterLabel: '原位置', encoding: '', manifestPath: '', fileMd5: '0123456789abcdef0123456789abcdef' };
+ }
++function bookDetailFixture(book, overrides = {}) {
++  return {
++    book: clone(book), rating: 3.5, coverPath: '', metadataEdited: false, updatedAt: 1,
++    totalDurationMs: 3720000, sessionCount: 4,
++    days: [
++      { date: '2026-12-12', durationMs: 1800000, sessionCount: 2 },
++      { date: '2026-12-11', durationMs: 1920000, sessionCount: 2 }
++    ],
++    dayCount: 2, dayOffset: 0, ...clone(overrides)
++  };
++}
++function coverPixels(path) {
++  return { path, releases: 0, async release() { this.releases++; } };
++}
+ function tocFixture(count) {
+   return Array.from({ length: count }, (_, index) => ({
+     label: '第' + (index + 1) + '章', href: 'txt:' + index, index, level: index % 3
+@@ -173,7 +190,8 @@
+   const savedShelfSettings = [];
+   const importedUris = [];
+   const removedBooks = [];
+-  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [], bookTags: [], bookTagLinks: [] };
++  const hooks = { ready: false, onRefresh: null, books: [], groups: [], assignments: [], bookTags: [], bookTagLinks: [],
++    bookDetails: new Map() };
+   let timerNumber = 0;
+   let now = 0;
+   const store = {
+@@ -253,7 +271,7 @@
+     },
+     async loadShelfSettings() {
+       const value = hooks.shelfSettings ?? shelfModule.exports.defaultShelfSettings();
+-      return { sort: value.sort, format: value.format, status: value.status, group: value.group ?? 'all' };
++      return shelfModule.exports.normalizeShelfSettings(value);
+     },
+     async saveShelfSettings(value) {
+       savedShelfSettings.push(clone(value));
+@@ -358,6 +376,44 @@
+       if (hooks.getBookWithFingerprint) return hooks.getBookWithFingerprint(bookId);
+       return clone(hooks.books.find(book => book.id === bookId) ?? page.activeBook ?? bookFixture(bookId));
+     },
++    async getBook(bookId) {
++      calls.push(['getBook', bookId]);
++      if (hooks.getBook) return clone(await hooks.getBook(bookId));
++      const book = hooks.books.find(item => item.id === bookId);
++      if (!book) throw new Error('这本书已从书架移除');
++      return clone(book);
++    },
++    async loadBookDetails(bookId, offset = 0) {
++      calls.push(['loadBookDetails', bookId, offset]);
++      if (hooks.loadBookDetails) return clone(await hooks.loadBookDetails(bookId, offset));
++      const detail = hooks.bookDetails.get(bookId);
++      if (!detail) throw new Error('这本书已从书架移除');
++      return clone({ ...detail, dayOffset: offset, days: detail.days.slice(offset, offset + 50) });
++    },
++    async saveBookMetadata(bookId, title, author) {
++      calls.push(['saveBookMetadata', bookId, title, author]);
++      if (hooks.saveBookMetadata) await hooks.saveBookMetadata(bookId, title, author);
++      const detail = hooks.bookDetails.get(bookId);
++      const saved = { title: bookDetailsModule.exports.normalizedBookTitle(title), author: bookDetailsModule.exports.normalizedBookAuthor(author) };
++      Object.assign(detail.book, saved);
++      Object.assign(hooks.books.find(item => item.id === bookId), saved);
++      detail.metadataEdited = true;
++    },
++    async setBookRating(bookId, rating) {
++      calls.push(['setBookRating', bookId, rating]);
++      if (hooks.setBookRating) await hooks.setBookRating(bookId, rating);
++      hooks.bookDetails.get(bookId).rating = bookDetailsModule.exports.normalizedBookRating(rating);
++    },
++    async replaceBookCover(bookId, uri) {
++      calls.push(['replaceBookCover', bookId, uri]);
++      if (hooks.replaceBookCover) await hooks.replaceBookCover(bookId, uri);
++      hooks.bookDetails.get(bookId).coverPath = '/private/' + bookId + '/covers/' + crypto.randomUUID() + '.png';
++    },
++    async listBookCovers() {
++      calls.push(['listBookCovers']);
++      if (hooks.listBookCovers) return clone(await hooks.listBookCovers());
++      return [...hooks.bookDetails.values()].filter(item => item.coverPath).map(item => ({ bookId: item.book.id, coverPath: item.coverPath }));
++    },
+     async hasBookFile() { return true; },
+     async getTxtManifest(bookId) {
+       return hooks.manifest ? hooks.manifest(bookId) : { title: '测试文本', chapters: [{ index: 0, title: '第一章', href: 'txt:0' }] };
+@@ -415,8 +471,11 @@
+     async updateMetadata(bookId, title, author) {
+       calls.push(['updateMetadata', bookId, title, author]);
+       if (hooks.updateMetadata) await hooks.updateMetadata(bookId, title, author);
+-      const book = hooks.books.find(item => item.id === bookId);
++      if (hooks.bookDetails.get(bookId)?.metadataEdited) return false;
++      let book = hooks.books.find(item => item.id === bookId);
++      if (!book && page.activeBook?.id === bookId) { book = clone(page.activeBook); hooks.books.push(book); }
+       if (book) { if (title) book.title = title; book.author = author; }
++      return true;
+     },
+     async importAnnotations(bookId, items) {
+       calls.push(['importAnnotations', bookId, clone(items)]);
+@@ -483,6 +542,11 @@
+   }
+   const kits = {
+     '@kit.AbilityKit': {},
++    '@kit.ImageKit': { image: {} },
++    '../data/BookCover': { async loadBookCoverPixelMap(path, thumbnail = false) {
++      calls.push(['loadBookCoverPixelMap', path, thumbnail]);
++      return hooks.loadBookCoverPixelMap ? hooks.loadBookCoverPixelMap(path, thumbnail) : coverPixels(path);
++    } },
+     '@kit.ArkTS': { util: { generateRandomUUID() { return crypto.randomUUID(); }, TextEncoder: class {
+       encodeInto(value) { return new TextEncoder().encode(value); }
+     } } },
+@@ -3527,3 +3591,251 @@
+     assert.equal(h.page.tagPanel, false); assert.equal(h.page.tagBusy, false); assert.deepEqual(h.page.bookTagLinks, previous); assert.equal(h.page.noticeText, '');
+   }
+ });
++
++function detailHarness(overrides = {}) {
++  const h = tagsPageHarness();
++  h.page.context = { filesDir: '/private' };
++  for (const book of h.hooks.books) h.hooks.bookDetails.set(book.id, bookDetailFixture(book));
++  h.detail = h.hooks.bookDetails.get(h.hooks.books[0].id);
++  Object.assign(h.detail, overrides);
++  return h;
++}
++
++test('book detail waits for reading writes, uses the stored last read date and requests daily pages by offset', async () => {
++  const h = detailHarness(); const { page, detail } = h;
++  const gate = deferred(); h.hooks.flush = () => gate.promise;
++  await page.openBookDetail(bookFixture('removed'));
++  assert.equal(page.route, 'shelf'); assert.equal(h.calls.length, 0);
++  const opening = page.openBookDetail(page.books[0]);
++  assert.equal(page.route, 'bookDetail'); assert.equal(page.detailLoading, true);
++  assert.deepEqual(h.calls, [['flush']]);
++  page.editBookDetail(); await page.readBookFromDetail();
++  assert.equal(page.detailEditing, false); assert.equal(page.activeBook, null);
++  detail.book.createdAt = new Date(2020, 4, 6, 12).getTime();
++  detail.book.lastReadAt = new Date(2026, 11, 12, 12).getTime();
++  detail.updatedAt = new Date(2026, 11, 14, 12).getTime();
++  gate.resolve(); await opening;
++  assert.deepEqual(h.calls.filter(c => c[0] === 'loadBookDetails'), [['loadBookDetails', detail.book.id, 0]]);
++  assert.deepEqual(page.bookDetails, detail); assert.equal(page.detailLoading, false);
++  assert.equal(page.detailDate(page.bookDetails.book.lastReadAt, true), '2026-12-12');
++  assert.equal(page.detailDate(0, true), '尚未阅读');
++  assert.match(originalPage, /detailFact\('最近阅读',\s*this\.detailDate\(this\.bookDetails!\.book\.lastReadAt,\s*true\)\)/);
++  assert.equal(h.calls.some(c => ['remember', 'startReading'].includes(c[0])), false);
++  detail.days = Array.from({ length: 51 }, (_, index) => ({
++    date: modelModule.exports.readingDateKey(new Date(2026, 11, 12 - index, 12).getTime()), durationMs: 1000, sessionCount: 1
++  }));
++  detail.dayCount = detail.days.length;
++  await page.reloadBookDetail(50);
++  assert.equal(page.bookDetails.dayOffset, 50); assert.deepEqual(page.bookDetails.days, detail.days.slice(50));
++  await page.changeBookRating(4.5);
++  assert.deepEqual(h.calls.filter(c => c[0] === 'loadBookDetails').at(-1), ['loadBookDetails', detail.book.id, 50]);
++  assert.equal(page.bookDetails.book.lastReadAt, detail.book.lastReadAt);
++});
++
++test('book detail keeps title and author drafts separate from immediate rating and cover changes until explicit save', async () => {
++  const h = detailHarness(); const { page, detail } = h; const original = clone(detail.book);
++  await page.openBookDetail(page.books[0]);
++  await page.chooseBookCover(); assert.equal(h.calls.some(c => c[0] === 'select'), false);
++  page.editBookDetail(); assert.equal(page.detailTitleDraft, original.title); assert.equal(page.detailAuthorDraft, original.author);
++  page.detailTitleDraft = '  我的书名  '; page.detailAuthorDraft = '  我的作者  ';
++  await page.changeBookRating(4.5); assert.equal(page.detailRatingValue, 4.5); assert.equal(detail.rating, 4.5);
++  const before = page.shelfBookKey(page.books[0]);
++  h.hooks.select = async () => ['file://docs/cover.jpg']; await page.chooseBookCover();
++  const options = h.calls.find(c => c[0] === 'select')[1];
++  assert.equal(options.maxSelectNumber, 1); assert.match(options.fileSuffixFilters.join(','), /\.png/);
++  assert.deepEqual(h.calls.filter(c => c[0] === 'replaceBookCover'), [['replaceBookCover', original.id, 'file://docs/cover.jpg']]);
++  assert.equal(page.detailCoverPixelMap.path, detail.coverPath); assert.equal(page.shelfCoverPath(original.id), detail.coverPath);
++  assert.notEqual(page.shelfBookKey(page.books[0]), before);
++  assert.deepEqual(page.bookDetails.book, original); assert.equal(page.detailEditing, true);
++  assert.equal(page.detailTitleDraft, '  我的书名  '); assert.equal(page.detailAuthorDraft, '  我的作者  ');
++  assert.equal(h.calls.some(c => c[0] === 'saveBookMetadata'), false);
++  await page.saveBookDetail();
++  assert.deepEqual(h.calls.filter(c => c[0] === 'saveBookMetadata'), [['saveBookMetadata', original.id, '  我的书名  ', '  我的作者  ']]);
++  assert.equal(page.detailEditing, false); assert.equal(page.detailTitleDraft, ''); assert.equal(page.detailAuthorDraft, '');
++  assert.equal(page.bookDetails.book.title, '我的书名'); assert.equal(page.bookDetails.book.author, '我的作者');
++  assert.equal(page.books[0].title, '我的书名'); assert.equal(page.bookDetails.rating, 4.5);
++  assert.equal(page.bookDetails.coverPath, detail.coverPath); assert.equal(page.bookDetails.metadataEdited, true);
++  await page.changeBookRating(0); assert.equal(page.detailRatingValue, 0); assert.equal(detail.rating, 0);
++  page.closeBookDetail(); assert.equal(page.route, 'shelf');
++});
++
++test('book detail blocks duplicate saves and navigation during a write and preserves newer drafts through confirmation', async () => {
++  const h = detailHarness(); const { page } = h; await page.openBookDetail(page.books[0]); page.editBookDetail();
++  page.detailTitleDraft = '提交中'; page.detailAuthorDraft = '作者';
++  const gate = deferred(); h.hooks.saveBookMetadata = () => gate.promise;
++  const pending = page.saveBookDetail(); assert.equal(page.detailBusy, true);
++  await page.saveBookDetail(); await page.changeBookRating(5); await page.chooseBookCover(); await page.readBookFromDetail();
++  assert.equal(page.onBackPress(), true); page.openShelf(); assert.equal(page.route, 'bookDetail');
++  assert.equal(page.detailEditing, true); assert.equal(h.calls.filter(c => c[0] === 'saveBookMetadata').length, 1);
++  assert.equal(h.calls.some(c => ['setBookRating', 'select'].includes(c[0])), false);
++  page.detailTitleDraft = '后续修改'; gate.resolve(); await pending;
++  assert.equal(page.detailEditing, true); assert.equal(page.detailTitleDraft, '后续修改');
++  assert.equal(page.bookDetails.book.title, '提交中'); assert.equal(page.detailBusy, false);
++});
++
++test('book detail distinguishes failed writes from failed refreshes for metadata, rating and cover, then retries without rewriting', async () => {
++  for (const field of ['saveBookMetadata', 'setBookRating', 'replaceBookCover']) {
++    for (const committed of [false, true]) {
++      const h = detailHarness(); const { page, detail } = h; const previous = clone(detail);
++      await page.openBookDetail(page.books[0]); page.editBookDetail();
++      page.detailTitleDraft = '新书名'; page.detailAuthorDraft = '新作者';
++      h.hooks.select = async () => ['file://docs/new.webp'];
++      const fail = async () => { throw new Error('disk busy'); };
++      if (committed) h.hooks.loadBookDetails = fail;
++      else h.hooks[field] = fail;
++      if (field === 'saveBookMetadata') await page.saveBookDetail();
++      if (field === 'setBookRating') await page.changeBookRating(1.5);
++      if (field === 'replaceBookCover') await page.chooseBookCover();
++      assert.match(page.noticeText, committed ? /已(?:保存|更换).*刷新失败.*disk busy/ : /未(?:保存|更换).*disk busy/);
++      assert.equal(page.detailEditing, true); assert.equal(page.detailTitleDraft, '新书名'); assert.equal(page.detailAuthorDraft, '新作者');
++      assert.equal(page.detailBusy, false); assert.equal(page.detailLoading, false);
++      assert.equal(page.detailRatingValue, committed && field === 'setBookRating' ? 1.5 : previous.rating);
++      if (!committed) assert.deepEqual(detail, previous);
++      else if (field === 'saveBookMetadata') assert.equal(detail.book.title, '新书名');
++      else if (field === 'replaceBookCover') assert.notEqual(detail.coverPath, previous.coverPath);
++      else assert.equal(detail.rating, 1.5);
++      h.hooks.loadBookDetails = null; await page.reloadBookDetail();
++      assert.deepEqual(page.bookDetails, detail); assert.equal(page.detailError, '');
++      assert.equal(h.calls.filter(c => c[0] === field).length, 1, 'refresh must not repeat the write');
++      page.aboutToDisappear();
++    }
++  }
++});
++
++test('book detail tag management targets only the edited book and Back dismisses notice, tag panel, draft and detail in order', async () => {
++  const h = detailHarness(); const { page } = h; const [book, other] = page.books;
++  await page.openBookDetail(book); page.openTagPanel(book); assert.equal(page.tagPanel, false);
++  page.editBookDetail(); page.detailTitleDraft = '暂存'; page.openTagPanel(other); assert.equal(page.tagPanel, false);
++  page.openTagPanel(page.bookDetails.book); assert.equal(page.tagPanel, true); assert.equal(page.tagBookTarget.id, book.id);
++  const tag = page.bookTags[0]; await page.togglePanelBookTag(tag);
++  assert.equal(page.tagsForBook(book.id).some(item => item.id === tag.id), false);
++  assert.equal(page.tagsForBook(other.id).some(item => item.id === tag.id), true);
++  await page.saveBookDetail(); await page.changeBookRating(2); await page.chooseBookCover();
++  assert.equal(h.calls.some(c => ['setBookRating', 'select', 'saveBookMetadata'].includes(c[0])), false);
++  page.tagNameDraft = '临时标签'; page.showNotice('提醒');
++  assert.equal(page.onBackPress(), true); assert.equal(page.noticeText, ''); assert.equal(page.tagPanel, true);
++  assert.equal(page.onBackPress(), true); assert.equal(page.tagPanel, false); assert.equal(page.tagNameDraft, '');
++  assert.equal(page.detailTitleDraft, '暂存'); assert.equal(page.detailEditing, true);
++  assert.equal(page.onBackPress(), true); assert.equal(page.detailEditing, false); assert.equal(page.detailTitleDraft, '');
++  assert.equal(page.route, 'bookDetail'); assert.equal(page.bookDetails.book.title, book.title);
++  assert.equal(page.onBackPress(), true); assert.equal(page.route, 'shelf'); assert.equal(page.bookDetails, null);
++  assert.equal(page.detailSessionId, ''); assert.equal(page.detailBookId, ''); assert.equal(page.onBackPress(), false);
++});
++
++test('book detail picker cancellation, failure and stale same-book selection preserve the current draft', async () => {
++  const h = detailHarness({ coverPath: '/private/old.png' }); const { page } = h;
++  await page.openBookDetail(page.books[0]); page.editBookDetail();
++  const first = page.detailCoverPixelMap; const session = page.detailSessionId;
++  page.detailTitleDraft = '保留草稿';
++  for (const result of [[], [''], ['one', 'two']]) {
++    h.hooks.select = async () => result;
++    await page.chooseBookCover();
++    assert.equal(page.detailBusy, false); assert.equal(page.noticeText, '');
++    assert.equal(page.detailTitleDraft, '保留草稿'); assert.equal(page.detailCoverPixelMap, first);
++  }
++  h.hooks.select = async () => { throw new Error('picker unavailable'); };
++  await page.chooseBookCover(); assert.match(page.noticeText, /封面未更换.*picker unavailable/); page.clearNotice();
++  const oldPicker = deferred(); h.hooks.select = () => oldPicker.promise;
++  const pending = page.chooseBookCover(); assert.equal(page.detailBusy, true);
++  page.aboutToDisappear(); assert.equal(first.releases, 1); assert.equal(page.detailCoverPixelMap, null);
++  page.applicationVisible = true; page.openShelf(); await page.openBookDetail(page.books[0]); page.editBookDetail();
++  assert.notEqual(page.detailSessionId, session); page.detailTitleDraft = '新会话';
++  const newPicker = deferred(); h.hooks.select = () => newPicker.promise;
++  const current = page.chooseBookCover(); oldPicker.resolve(['file://docs/old.jpg']); await pending;
++  assert.equal(page.detailBusy, true); assert.equal(page.detailTitleDraft, '新会话');
++  assert.equal(page.noticeText, ''); assert.equal(h.calls.some(c => c[0] === 'replaceBookCover'), false);
++  newPicker.resolve([]); await current; assert.equal(page.detailBusy, false); page.aboutToDisappear();
++});
++
++test('book detail ignores superseded reads, rejected old requests and mismatched rows', async () => {
++  const h = detailHarness(); const { page, detail } = h;
++  await page.openBookDetail(page.books[0]);
++  for (const lateError of [false, true]) {
++    const gate = deferred(); h.hooks.loadBookDetails = () => gate.promise;
++    const older = page.reloadBookDetail(50); await turn();
++    h.hooks.loadBookDetails = null; await page.reloadBookDetail(0);
++    if (lateError) gate.reject(new Error('obsolete read'));
++    else gate.resolve({ ...detail, rating: 0, dayOffset: 50 });
++    await older; assert.deepEqual(page.bookDetails, detail); assert.equal(page.detailError, '');
++    assert.equal(page.detailLoading, false); assert.equal(page.detailRatingValue, detail.rating);
++  }
++  h.hooks.loadBookDetails = async () => bookDetailFixture(page.books[1]); await page.reloadBookDetail();
++  assert.match(page.detailError, /不匹配/); assert.deepEqual(page.bookDetails, detail);
++  h.hooks.loadBookDetails = null; await page.reloadBookDetail(); assert.equal(page.detailError, '');
++});
++
++test('book detail releases old, superseded and unmounted covers exactly once and retries failed decodes', async () => {
++  const h = detailHarness({ coverPath: 'first.png' }); const { page, detail } = h;
++  await page.openBookDetail(page.books[0]); const first = page.detailCoverPixelMap;
++  await page.reloadBookDetail(); assert.equal(page.detailCoverPixelMap, first); assert.equal(first.releases, 0);
++  const gate = deferred(); const late = coverPixels('late.png'); detail.coverPath = late.path;
++  h.hooks.loadBookCoverPixelMap = () => gate.promise;
++  const older = page.reloadBookDetail(); await turn();
++  h.hooks.loadBookCoverPixelMap = null; detail.coverPath = 'current.png'; await page.reloadBookDetail();
++  const current = page.detailCoverPixelMap; assert.equal(first.releases, 1);
++  gate.resolve(late); await older; assert.equal(late.releases, 1); assert.equal(page.detailCoverPixelMap, current);
++  detail.coverPath = 'broken.png'; h.hooks.loadBookCoverPixelMap = async () => { throw new Error('invalid image'); };
++  await page.reloadBookDetail(); assert.equal(current.releases, 1); assert.equal(page.detailCoverUnavailable, true);
++  assert.equal(page.detailCoverPixelMap, null); assert.equal(page.detailActionReady(), true);
++  h.hooks.loadBookCoverPixelMap = null; await page.reloadBookDetail(); const retried = page.detailCoverPixelMap;
++  assert.equal(retried.path, detail.coverPath); assert.equal(page.detailCoverUnavailable, false);
++  const pending = deferred(); const gone = coverPixels('gone.png'); detail.coverPath = gone.path;
++  h.hooks.loadBookCoverPixelMap = () => pending.promise; const loading = page.reloadBookDetail(); await turn();
++  page.aboutToDisappear(); pending.resolve(gone); await loading;
++  assert.equal(retried.releases, 1); assert.equal(gone.releases, 1); assert.equal(page.detailCoverPixelMap, null);
++  assert.equal(page.bookDetails, null); assert.equal(page.detailLoading, false);
++});
++
++test('book detail returns from reading to the originating session with fresh progress and the same shelf page', async () => {
++  const h = detailHarness({ coverPath: 'a.png' }); const { page } = h;
++  h.hooks.books.push(...Array.from({ length: 50 }, (_, i) => ({ ...bookFixture('new-' + i), lastReadAt: 100 + i })));
++  await page.reloadBooks(); page.shelfPageIndex = 1;
++  const target = page.visibleShelf()[0]; const detail = h.hooks.bookDetails.get(target.id);
++  await page.openBookDetail(target); const session = page.detailSessionId; const original = page.detailCoverPixelMap;
++  assert.ok(original); await page.readBookFromDetail();
++  assert.equal(page.route, 'reader'); assert.equal(page.activeBook.id, target.id);
++  assert.equal(page.readerReturnRoute, 'bookDetail'); assert.equal(page.readerDetailSessionId, session);
++  assert.equal(original.releases, 1); assert.equal(page.detailCoverPixelMap, null);
++  const gate = deferred(); h.hooks.flush = () => gate.promise;
++  const closing = page.closeReader(); await turn(); assert.equal(page.route, 'reader');
++  detail.book.progress = 0.77; detail.book.lastReadAt = 8000; detail.totalDurationMs += 37000;
++  gate.resolve(); await closing;
++  assert.equal(page.route, 'bookDetail'); assert.equal(page.detailSessionId, session);
++  assert.deepEqual(page.bookDetails, detail); assert.equal(page.readerDetailSessionId, '');
++  const restored = page.detailCoverPixelMap; assert.ok(restored); assert.notEqual(restored, original);
++  page.closeBookDetail(); assert.equal(restored.releases, 1); assert.equal(page.route, 'shelf');
++  assert.equal(page.shelfPageIndex, 1); assert.equal(page.books.find(item => item.id === target.id).progress, 0.77);
++});
++
++test('book detail ignores a delayed file check after switching books or entering edit mode', async () => {
++  const h = detailHarness(); const { page } = h; const [a, b] = page.books;
++  await page.openBookDetail(a); const pending = deferred(); page.store.hasBookFile = () => pending.promise;
++  const opening = page.readBookFromDetail(); page.closeBookDetail(); await page.openBookDetail(b);
++  pending.resolve(true); await opening;
++  assert.equal(page.activeBook, null); assert.equal(page.bookDetails.book.id, b.id);
++  const edit = deferred(); page.store.hasBookFile = () => edit.promise;
++  const again = page.readBookFromDetail(); page.editBookDetail(); edit.resolve(true); await again;
++  assert.equal(page.route, 'bookDetail'); assert.equal(page.detailEditing, true); assert.equal(page.activeBook, null);
++  page.cancelBookDetailEdit(); page.store.hasBookFile = async () => false; await page.readBookFromDetail();
++  assert.match(page.noticeText, /文件已丢失/); assert.equal(page.route, 'bookDetail');
++});
++
++test('shelf sort menu keeps direction through filters, reload and group removal, and ignores stale actions', async () => {
++  const h = tagsPageHarness(); const { page, hooks } = h; page.context = {};
++  hooks.books[0].author = 'Ada'; hooks.books[1].author = 'Zoe'; hooks.books[2].author = 'Carl';
++  hooks.groups = [{ id: 'g', name: '小说', createdAt: 1 }];
++  hooks.assignments = hooks.books.map(item => ({ bookId: item.id, groupId: 'g' }));
++  hooks.shelfSettings = { sort: 'title', format: 'epub', status: 'reading', group: 'g' };
++  await page.loadApplication(); assert.equal(page.shelfSortLabel(), '书名 ↑');
++  page.chooseTagFilter('tag-a'); await page.selectShelfSort('author', 'desc');
++  assert.equal(page.shelfSortLabel(), '作者 ↓'); assert.deepEqual(page.shelfBooks.map(b => b.author), ['Zoe', 'Ada']);
++  assert.deepEqual(h.savedShelfSettings.at(-1), { ...page.shelfSettings, sort: 'author', direction: 'desc', group: 'g', format: 'epub', status: 'reading' });
++  await page.updateShelf('author', 'all', 'all'); await page.loadApplication();
++  assert.equal(page.shelfSortLabel(), '作者 ↓'); assert.equal(page.shelfSettings.group, 'g');
++  hooks.groups = []; await page.reloadBooks(); assert.equal(page.shelfSettings.group, 'all');
++  assert.equal(page.shelfSettings.direction, 'desc'); await page.selectShelfSort('author', 'asc');
++  assert.deepEqual(page.shelfBooks.map(b => b.author), ['Ada', 'Zoe']);
++  const count = h.savedShelfSettings.length; page.openTagPanel(); await page.selectShelfSort('recent', 'desc');
++  page.closeTagPanel(); page.openLibrarySearch(); await page.selectShelfSort('progress', 'desc');
++  assert.equal(h.savedShelfSettings.length, count); assert.equal(page.shelfSortLabel(), '作者 ↑');
++});
+--- a/tests/reading-stats.test.cjs
++++ b/tests/reading-stats.test.cjs
+@@ -51,6 +51,7 @@
+   const kits = {
+     '@kit.AbilityKit': { UIAbility: class {} },
+     '@kit.ArkUI': {},
++    '@kit.ImageKit': { image: {} },
+     '@kit.PerformanceAnalysisKit': { hilog: { error() {} } },
+     '@kit.ArkTS': { util: { generateRandomUUID() { return crypto.randomUUID(); } }, taskpool: {} },
+     '@kit.CoreFileKit': { fileUri: {}, fileIo: {
+@@ -194,7 +195,7 @@
+   const reading = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
+   fs.writeFileSync(privatePath(path.join(h.filesDir, 'reader_settings.json')), JSON.stringify({ reading: JSON.stringify(reading) }));
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
+   assert.equal((await h.store.listBooks())[0].title, '旧书');
+   assert.equal((await h.store.getBookmarks('old-book'))[0].excerpt, '原文');
+   await h.store.saveProgress('old-book', 'new-cfi', 0.7, '第三章');
+@@ -639,11 +640,11 @@
+   }
+ });
+ 
+-test('v6 to v7 keeps every old relation and preference and explicitly leaves legacy reading unassigned', async () => {
++test('v6 to v9 keeps every old relation and preference and explicitly leaves legacy reading unassigned', async () => {
+   const h = harness();
+   const { before, preferences } = seedV6(h);
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
+   for (const [table, rows] of Object.entries(before)) {
+     const expected = table === 'reading_activity' ? rows.map(row => Object.assign(Object.create(null), row, { book_id: '' })) : rows;
+     assert.deepEqual(h.sql('SELECT * FROM ' + table + ' ORDER BY rowid'), expected, table);
+@@ -675,7 +676,7 @@
+     const h = harness();
+     const { before, preferences } = seedV6(h);
+     h.state.hooks[failureStage] = value => {
+-      if ((typeof value === 'string' && value.startsWith('ALTER TABLE reading_activity ADD COLUMN book_id')) || value === 8) {
++      if ((typeof value === 'string' && value.startsWith('ALTER TABLE reading_activity ADD COLUMN book_id')) || value === 9) {
+         throw new Error('injected v7 migration ' + failureStage);
+       }
+     };
+@@ -691,7 +692,7 @@
+     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), preferences);
+     delete h.state.hooks[failureStage];
+     await h.open();
+-    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
+     assert.equal((await h.store.loadReadingStatistics('week', h.state.now)).unassignedDurationMs, 2000);
+     h.close();
+   });
+@@ -701,7 +702,7 @@
+   const h = harness();
+   const filename = privatePath(path.join(h.filesDir, 'reader.db'));
+   let raw = new DatabaseSync(filename);
+-  raw.exec("CREATE TABLE future_payload (value TEXT); INSERT INTO future_payload VALUES ('preserve future data'); PRAGMA user_version = 9");
++  raw.exec("CREATE TABLE future_payload (value TEXT); INSERT INTO future_payload VALUES ('preserve future data'); PRAGMA user_version = 10");
+   const schema = raw.prepare('SELECT * FROM sqlite_master ORDER BY name').all();
+   raw.close();
+   await assert.rejects(h.open(), /数据版本较新/);
+@@ -709,7 +710,7 @@
+   assert.ok(h.state.databases.every(db => !connections.has(db)));
+   raw = new DatabaseSync(filename);
+   try {
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 10);
+     assert.deepEqual(raw.prepare('SELECT * FROM sqlite_master ORDER BY name').all(), schema);
+     assert.equal(raw.prepare('SELECT value FROM future_payload').get().value, 'preserve future data');
+   } finally { raw.close(); }
+@@ -1407,6 +1408,151 @@
+   return { before, preferences, columns };
+ }
+ 
++function seedV8(h) {
++  const fixture = seedV7(h);
++  const db = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++  db.exec(`CREATE TABLE book_tags (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, color TEXT NOT NULL, created_at INTEGER NOT NULL);
++    CREATE TABLE book_tag_links (book_id TEXT NOT NULL, tag_id TEXT NOT NULL, PRIMARY KEY(book_id,tag_id),
++      FOREIGN KEY(book_id) REFERENCES books(id) ON DELETE CASCADE,
++      FOREIGN KEY(tag_id) REFERENCES book_tags(id) ON DELETE CASCADE);
++    CREATE INDEX book_tag_links_tag ON book_tag_links(tag_id);
++    INSERT INTO book_tags VALUES ('keep-tag','keep tag','#123456',800);
++    INSERT INTO book_tag_links VALUES ('old-book','keep-tag');
++    PRAGMA user_version = 8;`);
++  fixture.tags = db.prepare('SELECT * FROM book_tags ORDER BY rowid').all().map(row => ({ ...row }));
++  fixture.links = db.prepare('SELECT * FROM book_tag_links ORDER BY rowid').all().map(row => ({ ...row }));
++  db.close();
++  return fixture;
++}
++
++test('real v8 upgrade adds only the v9 book detail extension and preserves tags across reopen', async () => {
++  const h = harness();
++  const fixture = seedV8(h);
++  await h.open();
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
++  assert.deepEqual(plainRows(h, 'SELECT * FROM book_tags ORDER BY rowid'), fixture.tags);
++  assert.deepEqual(plainRows(h, 'SELECT * FROM book_tag_links ORDER BY rowid'), fixture.links);
++  assert.deepEqual(h.sql('SELECT * FROM book_details'), []);
++  assert.deepEqual(plainRows(h, 'PRAGMA table_info(book_details)').map(row => row.name),
++    ['book_id', 'rating', 'cover_path', 'metadata_edited', 'updated_at']);
++  assert.deepEqual(plainRows(h, 'PRAGMA foreign_key_list(book_details)').map(row => [row.table, row.from, row.to, row.on_delete]),
++    [['books', 'book_id', 'id', 'CASCADE']]);
++  assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  h.close();
++  const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
++  assert.deepEqual(plainRows(h, 'SELECT * FROM book_tags ORDER BY rowid'), fixture.tags);
++  assert.deepEqual(plainRows(h, 'SELECT * FROM book_tag_links ORDER BY rowid'), fixture.links);
++  assert.deepEqual(h.sql('SELECT * FROM book_details'), []);
++  h.close();
++});
++
++for (const hook of ['beforeSql', 'afterSql']) {
++  test('v9 details DDL ' + hook + ' failure rolls back the v8 database and retries safely', async () => {
++    const h = harness();
++    const fixture = seedV8(h);
++    h.state.hooks[hook] = sql => {
++      if (typeof sql === 'string' && sql.startsWith('CREATE TABLE IF NOT EXISTS book_details')) {
++        throw new Error('injected v9 detail migration failure');
++      }
++    };
++    await assert.rejects(h.open(), /injected v9 detail migration failure/);
++    const raw = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
++    try {
++      assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++      assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='book_details'").get().n, 0);
++      assert.deepEqual(raw.prepare('SELECT * FROM book_tags ORDER BY rowid').all().map(row => ({ ...row })), fixture.tags);
++      assert.deepEqual(raw.prepare('SELECT * FROM book_tag_links ORDER BY rowid').all().map(row => ({ ...row })), fixture.links);
++    } finally { raw.close(); }
++    assert.ok(h.state.databases.every(db => !connections.has(db)), 'failed initialization closes its database handle');
++    delete h.state.hooks[hook];
++    await h.open();
++    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
++    assert.deepEqual(h.sql('SELECT * FROM book_details'), []);
++    h.close();
++  });
++}
++
++test('automatic and manual metadata preserve letters and isolate ratings from book state', async () => {
++  const h = await harness().open();
++  insertBook(h, 'detail-metadata-book', 'Original title');
++  const before = await h.store.getBook('detail-metadata-book');
++  assert.equal(await h.store.updateMetadata(before.id, 'Dune', 'Frank Herbert'), true);
++  assert.equal((await h.store.getBook(before.id)).title, 'Dune', 'ordinary r/n letters stay intact');
++  assert.equal(await h.store.updateMetadata(before.id, 'Dune\r\nMessiah', 'Frank\nHerbert'), true);
++  assert.deepEqual([(await h.store.getBook(before.id)).title, (await h.store.getBook(before.id)).author],
++    ['Dune Messiah', 'Frank Herbert']);
++  await h.store.saveBookMetadata(before.id, 'Manual Dune', 'A Reader');
++  assert.equal(await h.store.updateMetadata(before.id, 'EPUB title', 'EPUB author'), false);
++  await h.store.setBookRating(before.id, 4.5);
++  const details = await h.store.loadBookDetails(before.id);
++  assert.deepEqual([details.book.title, details.book.author, details.rating, details.book.lastReadAt, details.book.progress],
++    ['Manual Dune', 'A Reader', 4.5, before.lastReadAt, before.progress]);
++  await assert.rejects(h.store.setBookRating(before.id, 4.25), /半星/);
++  await assert.rejects(h.store.setBookRating(before.id, 5.5), /半星/);
++  h.close();
++});
++
++test('manual edits roll back as one unit and never claim an unsuccessful edit or clear other fields', async () => {
++  const h = await harness().open();
++  try {
++    insertBook(h, 'detail-rollback', 'Before');
++    const id = 'detail-rollback';
++    await h.store.setBookRating(id, 3.5);
++    const before = await h.store.loadBookDetails(id);
++    h.state.hooks.afterSql = sql => {
++      if (sql.startsWith('INSERT INTO book_details (book_id,metadata_edited')) throw new Error('detail write interrupted');
++    };
++    await assert.rejects(h.store.saveBookMetadata(id, 'After', 'Someone'), /detail write interrupted/);
++    delete h.state.hooks.afterSql;
++    assert.deepEqual(await h.store.loadBookDetails(id), before);
++    assert.equal(await h.store.updateMetadata(id, 'Automatic', 'Writer'), true);
++    for (const title of ['  ', 'a'.repeat(513), 'bad\u0000title']) await assert.rejects(h.store.saveBookMetadata(id, title, 'Writer'));
++    await assert.rejects(h.store.saveBookMetadata(id, 'Title', 'bad\u0000name'));
++    await h.store.saveBookMetadata(id, ' My\r\nTitle ', '');
++    await h.store.setBookRating(id, 0);
++    const saved = await h.store.loadBookDetails(id);
++    assert.deepEqual([saved.book.title, saved.book.author, saved.rating, saved.metadataEdited], ['My Title', '', 0, true]);
++    h.close();
++    await h.open();
++    assert.deepEqual(await h.store.loadBookDetails(id), saved);
++    assert.equal(await h.store.updateMetadata(id, 'Unwanted', 'Author'), false);
++    await assert.rejects(h.store.setBookRating('absent', 4));
++    await assert.rejects(h.store.loadBookDetails('absent'));
++    assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
++  } finally { h.close(); }
++});
++
++test('book detail daily history is isolated by book and paginated by 50 actual reading dates', async () => {
++  const h = await harness().open();
++  insertBook(h, 'detail-history-book', 'History');
++  insertBook(h, 'detail-history-other', 'Other');
++  const firstDate = new Date(2026, 0, 1, 12);
++  for (let index = 0; index < 61; index++) {
++    const day = new Date(firstDate.getFullYear(), firstDate.getMonth(), firstDate.getDate() + index, 12);
++    const key = day.getFullYear().toString() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
++    h.sql('INSERT INTO reading_activity (batch_id,session_id,local_date,duration_ms,last_read_at,book_id) VALUES (?,?,?,?,?,?)',
++      ['detail-day-' + index, 'detail-session-' + (index % 3), key, index === 0 ? 0 : 1000, day.getTime(), 'detail-history-book']);
++  }
++  h.sql('INSERT INTO reading_activity (batch_id,session_id,local_date,duration_ms,last_read_at,book_id) VALUES (?,?,?,?,?,?)',
++    ['other-detail-day', 'other-session', '2026-01-01', 9999, firstDate.getTime(), 'detail-history-other']);
++  const firstPage = await h.store.loadBookDetails('detail-history-book', 0);
++  assert.equal(firstPage.dayCount, 61);
++  assert.equal(firstPage.days.length, 50);
++  assert.equal(firstPage.dayOffset, 0);
++  assert.equal(firstPage.days[0].date, '2026-03-02');
++  const lastPage = await h.store.loadBookDetails('detail-history-book', 50);
++  assert.equal(lastPage.days.length, 11);
++  assert.equal(lastPage.days.at(-1).date, '2026-01-01');
++  assert.equal(lastPage.totalDurationMs, 60000);
++  assert.equal((await h.store.loadBookDetails('detail-history-book', 999)).dayOffset, 50);
++  await assert.rejects(h.store.loadBookDetails('detail-history-book', -1), /分页/);
++  await assert.rejects(h.store.loadBookDetails('detail-history-book', 0.5), /分页/);
++  const other = await h.store.loadBookDetails('detail-history-other');
++  assert.equal(other.totalDurationMs, 9999);
++  assert.equal(other.dayCount, 1);
++  h.close();
++});
++
+ function tagCoreSnapshot(h) {
+   const tables = ['books', 'chapters', 'bookmarks', 'reading_annotations', 'reading_activity', 'shelf_groups', 'shelf_book_groups'];
+   return { tables: Object.fromEntries(tables.map(table => [table, h.sql('SELECT * FROM ' + table + ' ORDER BY rowid')])),
+@@ -1426,15 +1572,16 @@
+   return h;
+ }
+ 
+-test('real v7 upgrade adds only local tag tables and preserves every relation, book column and preference through reopen', async () => {
++test('real v7 upgrade adds local tag and detail tables and preserves prior data through reopen', async () => {
+   const h = harness();
+   const fixture = seedV7(h);
+   await h.open();
+-  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++  assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
+   for (const [table, rows] of Object.entries(fixture.before)) assert.deepEqual(h.sql('SELECT * FROM ' + table + ' ORDER BY rowid'), rows, table);
+   assert.deepEqual(h.sql('PRAGMA table_info(books)'), fixture.columns, 'Book columns and persisted values are unchanged');
+   assert.deepEqual(await h.store.listBookTags(), []);
+   assert.deepEqual(await h.store.listBookTagLinks(), []);
++  assert.deepEqual(h.sql('SELECT * FROM book_details'), [], 'the additive detail table starts empty');
+   assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
+   assert.deepEqual(plainRows(h, 'PRAGMA foreign_key_list(book_tag_links)').map(row => [row.table, row.from, row.to, row.on_delete]).sort(),
+     [['book_tags', 'tag_id', 'id', 'CASCADE'], ['books', 'book_id', 'id', 'CASCADE']]);
+@@ -1447,11 +1594,13 @@
+   const writes = h.state.trace;
+   const begin = writes.findIndex(item => item.type === 'beginTransaction');
+   const end = writes.findIndex(item => item.type === 'commit');
+-  for (const prefix of ['CREATE TABLE IF NOT EXISTS book_tags ', 'CREATE TABLE IF NOT EXISTS book_tag_links ', 'CREATE INDEX IF NOT EXISTS book_tag_links_tag ']) {
++  for (const prefix of ['CREATE TABLE IF NOT EXISTS book_tags ', 'CREATE TABLE IF NOT EXISTS book_tag_links ',
++    'CREATE INDEX IF NOT EXISTS book_tag_links_tag ', 'CREATE TABLE IF NOT EXISTS book_details ']) {
+     const index = writes.findIndex(item => item.type === 'executeSql' && item.sql.startsWith(prefix));
+     assert.ok(index > begin && index < end, prefix + ' stays within the migration transaction');
+   }
+-  assert.ok(writes.findIndex(item => item.type === 'version' && item.value === 8) < end);
++  const versionWrite = writes.findIndex(item => item.type === 'version' && item.value === 9);
++  assert.ok(versionWrite > begin && versionWrite < end, 'the v9 version write is inside the migration transaction');
+   h.close();
+   const reopened = new h.ReaderStore(); await reopened.init({ filesDir: h.filesDir });
+   assert.deepEqual(await reopened.getBookmarks('old-book'), [{ id: 'old-mark', bookId: 'old-book', location: 'saved-cfi',
+@@ -1484,7 +1633,7 @@
+       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), fixture.preferences);
+       delete h.state.hooks[hook];
+       await h.open();
+-      assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++      assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
+       assert.deepEqual(await h.store.listBookTags(), []);
+       assert.deepEqual(h.sql('PRAGMA foreign_key_check'), []);
+       h.close();
+@@ -1492,19 +1641,19 @@
+   }
+ }
+ for (const hook of ['beforeVersion', 'afterVersion']) {
+-  test('v8 ' + hook + ' failure rolls back tag tables, index and version before a clean retry', async () => {
++  test('v9 ' + hook + ' failure rolls back tag and detail schema and version before a clean retry', async () => {
+     const h = harness(); const fixture = seedV7(h);
+-    h.state.hooks[hook] = value => { if (value === 8) throw new Error('injected v8 version failure'); };
+-    await assert.rejects(h.open(), /injected v8 version/);
++    h.state.hooks[hook] = value => { if (value === 9) throw new Error('injected v9 version failure'); };
++    await assert.rejects(h.open(), /injected v9 version/);
+     const raw = new DatabaseSync(privatePath(path.join(h.filesDir, 'reader.db')));
+     try {
+       assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 7);
+-      assert.deepEqual(raw.prepare("SELECT name FROM sqlite_master WHERE name IN ('book_tags','book_tag_links','book_tag_links_tag')").all(), []);
++      assert.deepEqual(raw.prepare("SELECT name FROM sqlite_master WHERE name IN ('book_tags','book_tag_links','book_tag_links_tag','book_details')").all(), []);
+       for (const [table, rows] of Object.entries(fixture.before)) assert.deepEqual(raw.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all(), rows, table);
+     } finally { raw.close(); }
+     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(h.filesDir, 'reader_settings.json'), 'utf8')), fixture.preferences);
+     delete h.state.hooks[hook]; await h.open();
+-    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 8);
++    assert.equal(h.sql('PRAGMA user_version')[0].user_version, 9);
+     assert.deepEqual(await h.store.listBookTagLinks(), []);
+     h.close();
+   });
+--- a/tests/text-import.test.cjs
++++ b/tests/text-import.test.cjs
+@@ -122,6 +122,7 @@
+   return fileHashHooks.result ?? value;
+ } };
+ const kits = {
++  '@kit.ImageKit': { image: {} },
+   '@kit.CoreFileKit': { fileIo, hash: hashKit, fileUri: { FileUri: class { constructor(uri) { this.name = path.basename(uri); } } } },
+   '@kit.ArkTS': { util, taskpool: {
+     Task: class { constructor(fn, ...args) { this.fn = fn; this.args = args; } },
+@@ -396,10 +397,32 @@
+   }
+ });
+ 
++test('all shelf sort fields and both directions survive restart independently of the existing filters', async () => {
++  const filesDir = path.join(temp, 'shelf-direction-restart');
++  fs.mkdirSync(filesDir);
++  for (const sort of ['author', 'title', 'recent', 'progress', 'imported']) {
++    for (const direction of ['asc', 'desc']) {
++      const store = new ReaderStore();
++      await store.init({ filesDir });
++      const saved = { sort, direction, format: 'epub', status: 'reading', group: 'favorites' };
++      const draft = { ...saved };
++      const writing = store.saveShelfSettings(draft);
++      draft.direction = 'bad';
++      await writing;
++      closeConnections();
++      const reopened = new ReaderStore();
++      await reopened.init({ filesDir });
++      assert.deepEqual(await reopened.loadShelfSettings(), saved);
++      closeConnections();
++    }
++  }
++});
++
+ test('shelf preference reads normalize legacy or corrupt disk values on a fresh store', async () => {
+   const cases = [
+     ['unknown fields', JSON.stringify({ sort: 'future', format: 'txt', status: 'reading' }), { sort: 'recent', format: 'txt', status: 'reading', group: 'all' }],
+     ['missing fields', JSON.stringify({ sort: 'imported' }), { sort: 'imported', format: 'all', status: 'all', group: 'all' }],
++    ['invalid direction', JSON.stringify({ sort: 'author', direction: 'future' }), { sort: 'author', format: 'all', status: 'all', group: 'all' }],
+     ['malformed JSON', '{not-json', { sort: 'recent', format: 'all', status: 'all', group: 'all' }],
+     ['JSON null', 'null', { sort: 'recent', format: 'all', status: 'all', group: 'all' }],
+     ['non-string preference', 42, { sort: 'recent', format: 'all', status: 'all', group: 'all' }]
+@@ -441,7 +464,7 @@
+   assert.deepEqual(await store.loadSettings(), reading); assert.deepEqual(await store.loadShelfSettings(), shelf);
+   assert.deepEqual(await store.getBook(book.id), original);
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
+   finally { raw.close(); }
+ });
+ 
+@@ -652,7 +675,7 @@
+   store = new ReaderStore(); await store.init({ filesDir });
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+     assert.equal(check.prepare('SELECT COUNT(*) AS n FROM reading_annotations').get().n, 0);
+   } finally { check.close(); }
+@@ -686,7 +709,7 @@
+   await store.setBookShelfGroup(book.id, group.id);
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.equal(check.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { check.close(); }
+   assert.deepEqual(await store.listShelfBookGroups(), [{ bookId: book.id, groupId: group.id }]);
+@@ -832,7 +855,7 @@
+   assert.deepEqual(await store.getBookmarks(book.id), before.bookmarks); assert.deepEqual(await store.getAnnotations(book.id), before.annotations);
+   assert.deepEqual(fs.readFileSync(book.path), originalBytes, 'changing defaults never modifies the book file');
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8); }
++  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
+   finally { raw.close(); }
+ });
+ 
+@@ -984,7 +1007,7 @@
+   assert.equal(loaded.annotations.length, 1); assert.equal(loaded.annotations[0].id, annotation.id);
+   assert.ok(trace.findIndex(item => item.type === 'executeSql' && item.sql.includes('INSERT INTO reading_annotations')) < trace.findIndex(item => item.type === 'querySql' && item.sql.includes('UNION ALL')));
+   const check = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+-  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 8); }
++  try { assert.equal(check.prepare('PRAGMA user_version').get().user_version, 9); }
+   finally { check.close(); }
+ });
+ 
+@@ -1124,7 +1147,7 @@
+     const first = await h.store.searchLibrary('QueueToken'); first.noteGroups[0].book.title = 'caller mutation'; first.noteGroups[0].notes[0].text = 'caller mutation';
+     const second = await h.store.searchLibrary('QueueToken');
+     assert.equal(second.noteGroups[0].book.title, book.title); assert.equal(second.noteGroups[0].notes[0].text, annotation.text);
+-    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.deepEqual(snapshot(), before); assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.deepEqual(fs.readFileSync(book.path), fileBytes); assert.ok(h.trace.every(item => item.type === 'querySql'));
+   } finally { raw.close(); }
+ });
+@@ -1215,7 +1238,7 @@
+   assert.equal((await store.getBook(f.book.id)).fileMd5, f.book.fileMd5);
+   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
+   try {
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.equal(raw.prepare('SELECT duration_ms FROM reading_activity').get().duration_ms, 1234);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+@@ -1224,7 +1247,7 @@
+ test('failed v5 version update rolls back the new column and can retry without losing the v4 book', async () => {
+   const f = await v4IdentityFixture('identity-migration-rollback');
+   const store = new ReaderStore();
+-  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 8) throw new Error('injected migration failure'); } }), /injected migration failure/);
++  await assert.rejects(store.init({ filesDir: f.filesDir, beforeVersion: value => { if (value === 9) throw new Error('injected migration failure'); } }), /injected migration failure/);
+   const raw = new DatabaseSync(safePrivatePath(path.join(f.filesDir, 'reader.db')));
+   try {
+     assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 4);
+@@ -1428,7 +1451,7 @@
+     assert.equal(row.note, '');
+     assert.equal(row.created_at, expected.createdAt);
+     assert.equal(row.updated_at, expected.createdAt);
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+   await store.flush(); closeConnections(); store = new ReaderStore(); await store.init({ filesDir: fixture.filesDir });
+@@ -1439,7 +1462,7 @@
+   const fixture = await v5BookmarkMigrationFixture('bookmark-v5-failure');
+   const store = new ReaderStore();
+   await assert.rejects(store.init({ filesDir: fixture.filesDir, beforeVersion: value => {
+-    if (value === 8) throw new Error('injected v6 bookmark migration failure');
++    if (value === 9) throw new Error('injected v6 bookmark migration failure');
+   } }), /injected v6 bookmark migration failure/);
+   const raw = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+   try {
+@@ -1454,7 +1477,7 @@
+   const retried = await store.getBookmarks(fixture.bookId);
+   assert.deepEqual(retried, [{ ...fixture.legacyBookmark, note: '', updatedAt: fixture.legacyBookmark.createdAt }]);
+   const verify = new DatabaseSync(safePrivatePath(path.join(fixture.filesDir, 'reader.db')));
+-  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 8); }
++  try { assert.equal(verify.prepare('PRAGMA user_version').get().user_version, 9); }
+   finally { verify.close(); }
+ });
+ 
+@@ -1503,7 +1526,7 @@
+   assert.deepEqual(fs.readFileSync(book.path), privateBytes);
+   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+   try {
+-    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 8);
++    assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+     assert.deepEqual(raw.prepare('PRAGMA foreign_key_check').all(), []);
+   } finally { raw.close(); }
+ });
+--- a/tools/run-regression.mjs
++++ b/tools/run-regression.mjs
+@@ -30,7 +30,7 @@
+ }
+ const before = sources();
+ const specs = [
+-  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs', 'tests/book-tags.test.cjs'] },
++  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/book-cover.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs', 'tests/book-tags.test.cjs'] },
+   { name: 'statistics', log: 'reading-stats-regression.log', argv: ['--test', '--test-isolation=none', 'tests/reading-stats.test.cjs'] },
+   { name: 'commands', log: 'command-regression.log', argv: ['tests/engine-commands.mjs'] },
+   { name: 'zip', log: 'zip-regression.log', argv: ['tests/engine-zip.mjs'] },

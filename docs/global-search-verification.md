@@ -36,7 +36,7 @@
 | Git差异报告 | **不可用** | 环境无Git可执行文件；`spawnSync git ENOENT`见[预检日志](<../tests/library-search-final-20261211/git-diff.log>)，因此不声称已检查Git diff |
 | 真机、签名、Anx数据往返 | **未执行** | 当前HAP未签名；没有设备运行、原版数据库导入或双端搜索往返记录 |
 
-本轮HAP：[PaperBoat-library-search-20261211-unsigned.hap](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)，1,403,260字节，SHA-256 `432dfeed83507e19c5e673359d4f6658678d55c59bb93016131f747e90f09dc3`。实际打包输出来自隔离构建目录 `F:\DSH\.paperboat-build\note06-verification-hbGfpD`；旧交付包和历史 `engine-output` 未替换。[完整本批回执](<../tests/library-search-final-20261211/verification-result.json>)、[构建输入证明](<../tests/library-search-final-20261211/build-workspace.json>)与[构建执行记录](<../tests/library-search-final-20261211/build-execution.json>)保存精确环境和文件哈希。构建保留既有ArkTS可能抛异常、模块SemVer及未配置签名提示，不称零警告。
+本轮HAP：[PaperBoat-library-search-20261211-unsigned.hap](<../deliverables/PaperBoat-library-search-20261211-unsigned.hap>)，1,403,260字节，SHA-256 `432dfeed83507e19c5e673359d4f6658678d55c59bb93016131f747e90f09dc3`。实际打包输出来自隔离构建目录 `F:\DSH\.paperboat-build\note06-verification-hbGfpD`；旧交付包和历史 `engine-output` 未替换。[完整本批回执](<../tests/library-search-final-20261211/verification-result.json>)、[构建输入证明](<../tests/library-search-final-20261211/build-workspace.json>)与[构建执行记录](<../tests/library-search-final-20261211/build-execution.json>)保存精确环境和文件哈希。构建保留既有ArkTS可能抛异常、模块SemVer及未配置签名提示，不称零警告。
 
 ## 后续
 

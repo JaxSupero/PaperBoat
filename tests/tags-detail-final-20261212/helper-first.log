@@ -1,0 +1,23 @@
+﻿✔ ordinary multi-tag selection requires every selected tag on the same book (4.0634ms)
+✔ tag links cannot leak between books, prefix-like IDs or unrelated missing books (0.3255ms)
+✔ no-tag means no relation for that book even when other books have many relations (0.2708ms)
+✔ toggling no-tag and ordinary tags is mutually exclusive and can return to all off (0.3627ms)
+✔ duplicate selections and duplicate relations preserve book order without repeating results (0.3707ms)
+✔ all-off filtering returns an independent array and never reorders persisted input (0.2774ms)
+✔ tag intersection composes with actual shelf author query, status, format and group filters (0.9773ms)
+✔ no-tag combines with title search, unread status and ungrouped selection without broadening results (17.2992ms)
+✔ tag name trims surrounding whitespace but preserves intentional interior spacing (0.3691ms)
+✔ tag name rejects empty names, internal control characters, invalid types and the first excess character (1.9672ms)
+✔ tag color accepts exactly six hexadecimal digits with a hash and normalizes case (0.2958ms)
+✔ tag color rejects shorthand, alpha, missing hash, whitespace, nonhex and nonstring values (0.3128ms)
+✔ tag IDs deduplicate stably and return an independent snapshot including empty selections (0.2349ms)
+✔ tag ID budgets accept exactly 200 entries and 80-character IDs; oversize input fails before deduplication (0.7809ms)
+✔ invalid tag ID sequences are rejected without modifying their otherwise valid prefix (0.5495ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 901.0632

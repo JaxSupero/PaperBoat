@@ -1,0 +1,184 @@
+[3844:4028:1212/140704.190:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:31] EACPolicyManager::Create F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug 1
+[3844:4028:1212/140704.190:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:165] EACPolicyStore load from disk failed: no policy file exists at F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug\Policy\Machine Policy
+[3844:4028:1212/140704.190:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:253] EACPolicyStore policy loaded: result.status=EACPolicyLoadStatusForUma(1), scope=TOKEN
+[3844:4028:1212/140704.206:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:263] EACPolicyStore policy load failed: No policy found on disk, scope=TOKEN
+[3844:4028:1212/140704.206:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:31] EACPolicyManager::Create F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug 1
+[3844:4028:1212/140704.206:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:165] EACPolicyStore load from disk failed: no policy file exists at F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug\Policy\Profile Machine Policy
+[3844:4028:1212/140704.206:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:253] EACPolicyStore policy loaded: result.status=EACPolicyLoadStatusForUma(1), scope=PROFILE_MACHINE
+[3844:4028:1212/140704.206:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:263] EACPolicyStore policy load failed: No policy found on disk, scope=PROFILE_MACHINE
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:31] EACPolicyManager::Create F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug 1
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:165] EACPolicyStore load from disk failed: no policy file exists at F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug\Policy\Web Content Filtering Tasks
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:253] EACPolicyStore policy loaded: result.status=EACPolicyLoadStatusForUma(1), scope=UNKNOWN
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:263] EACPolicyStore policy load failed: No policy found on disk, scope=UNKNOWN
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:61] EACPolicyManager initializing, scope=TOKEN 0x30bc000b8700
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:178] EACPolicyManager store loaded, scope=TOKEN
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=TOKEN 0x30bc000b8700
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:61] EACPolicyManager initializing, scope=PROFILE_MACHINE 0x30bc000b8800
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:178] EACPolicyManager store loaded, scope=PROFILE_MACHINE
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=PROFILE_MACHINE 0x30bc000b8800
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:61] EACPolicyManager initializing, scope=UNKNOWN 0x30bc000b8900
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:178] EACPolicyManager store loaded, scope=UNKNOWN
+[3844:4028:1212/140704.207:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=UNKNOWN 0x30bc000b8900
+[3844:4028:1212/140704.210:VERBOSE1:components\variations\service\variations_field_trial_creator.cc:97] VariationsSeedUsage:2
+[3844:4028:1212/140704.210:VERBOSE1:components\variations\service\variations_field_trial_creator.cc:551] VariationsSetupComplete
+[3844:4028:1212/140704.221:VERBOSE1:base\allocator\scheduler_loop_quarantine_config.cc:203] No entry found for browser/global.
+[3844:4028:1212/140704.221:VERBOSE1:base\allocator\scheduler_loop_quarantine_config.cc:203] No entry found for browser/*.
+[3844:4028:1212/140704.308:VERBOSE1:chrome\browser\media\webrtc\webrtc_event_log_manager.cc:126] WebRTC remote-bound event logging enabled.
+[3844:4028:1212/140704.309:VERBOSE1:components\component_updater\edge_component_updater_bridge.cc:246] ComponentUpdaterBridge: constructed
+[3844:4028:1212/140704.319:VERBOSE1:components\proxy_config\pref_proxy_config_tracker_impl.cc:510] 0x30bc005b4480: set chrome proxy config service to 0x30bc004c4c80
+[3844:4028:1212/140704.331:VERBOSE1:components\device_event_log\device_event_log_impl.cc:260] [14:07:04.332] Display: EVENT: screen_win.cc:1361 Displays updated, count: 1
+[3844:4028:1212/140704.331:VERBOSE1:components\device_event_log\device_event_log_impl.cc:260] [14:07:04.332] Display: EVENT: screen_win.cc:1363 Display[2300000000] bounds=[0,0 800x600], workarea=[0,0 800x600], scale=1, rotation=0, panel_rotation=0 external detected
+[3844:4028:1212/140704.345:VERBOSE1:chrome\browser\component_updater\edge_llm_runtime_installer.cc:363] Edge LLM: platform compatibility check passed
+[3844:9868:1212/140704.345:VERBOSE1:components\component_updater\component_installer.cc:553] StartRegistration for Edge On-Device Model Manifest
+[3844:4028:1212/140704.346:VERBOSE1:components\enterprise\browser\controller\chrome_browser_cloud_management_controller.cc:254] Cloud management controller initialization aborted as CBCM is not enabled. Please use the `--enable-chrome-browser-cloud-management` command line flag to enable it if you are not using the official Google Chrome build.
+[3844:4028:1212/140704.346:VERBOSE1:chrome\installer\util\install_util.cc:301] Existing version found: 158.0.4370.61
+[3844:4028:1212/140704.348:VERBOSE1:components\edge_share\core\common\edge_share_features.cc:74] IsEdgeShareEnhancedCopyPasteEnabled returning 1
+[3844:4028:1212/140704.348:VERBOSE1:chrome\browser\enterprise\platform_auth\platform_auth_provider_manager.cc:125] PlatformAuthProviderManager disabled
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\cloud\user_cloud_policy_store.cc:203] [policy_type=google/chrome/user] Initiating immediate policy load from disk
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\cloud\user_cloud_policy_store.cc:351] [policy_type=google/chrome/user] No policy found on disk
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\cloud\user_cloud_policy_store.cc:203] [policy_type=google/extension-install-cloud-policy/chrome/user] Initiating immediate policy load from disk
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\cloud\user_cloud_policy_store.cc:351] [policy_type=google/extension-install-cloud-policy/chrome/user] No policy found on disk
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:31] EACPolicyManager::Create F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug\Default 1
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:165] EACPolicyStore load from disk failed: no policy file exists at F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug\Default\Policy\User Policy
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:253] EACPolicyStore policy loaded: result.status=EACPolicyLoadStatusForUma(1), scope=USER
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:263] EACPolicyStore policy load failed: No policy found on disk, scope=USER
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:61] EACPolicyManager initializing, scope=USER 0x30bc004dbf00
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:178] EACPolicyManager store loaded, scope=USER
+[3844:4028:1212/140704.352:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=USER 0x30bc004dbf00
+[3844:4028:1212/140704.353:VERBOSE1:components\policy\core\common\policy_service_impl.cc:669] Taking initial snapshot of POLICY_DOMAIN_CHROME policies
+[3844:4028:1212/140704.379:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:466] MutablePO2TS::MutablePO2TS
+[3844:4028:1212/140704.384:VERBOSE1:components\proxy_config\pref_proxy_config_tracker_impl.cc:510] 0x30bc005b8800: set chrome proxy config service to 0x30bc0099d100
+[3844:4028:1212/140704.392:VERBOSE1:components\edge_share\core\common\edge_share_features.cc:74] IsEdgeShareEnhancedCopyPasteEnabled returning 1
+[3844:4028:1212/140704.392:VERBOSE1:components\edge_share\core\common\edge_share_features.cc:74] IsEdgeShareEnhancedCopyPasteEnabled returning 1
+[3844:4028:1212/140704.392:VERBOSE1:chrome\browser\permissions\prediction_service\prediction_model_handler_provider_factory.cc:74] [PermissionsAI]: PredictionModelHandlerProviderFactory::BuildServiceInstanceForBrowserContext
+[3844:4028:1212/140704.392:VERBOSE1:components\proxy_config\pref_proxy_config_tracker_impl.cc:510] 0x30bc005bb080: set chrome proxy config service to 0x30bc00a8c5c0
+[3844:4028:1212/140704.394:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.395:VERBOSE1:components\edge_share\core\common\edge_share_features.cc:74] IsEdgeShareEnhancedCopyPasteEnabled returning 1
+[3844:4028:1212/140704.395:VERBOSE1:base\win\edge_enterprise_util.cc:257] Checking if internal user
+[3844:4028:1212/140704.398:VERBOSE1:components\proxy_config\pref_proxy_config_tracker_impl.cc:510] 0x30bc005bac00: set chrome proxy config service to 0x30bc00a8f500
+[3844:4028:1212/140704.401:VERBOSE1:chrome\browser\enterprise\reporting\cloud_profile_reporting_service_factory.cc:46] Checking if CloudProfileReporting feature is enabled: 1
+[3844:4028:1212/140704.401:VERBOSE1:chrome\browser\enterprise\reporting\cloud_profile_reporting_service_factory.cc:55] Creating CloudProfileReportingService for profile: Default
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:38] PrefsManager.LocalState.CachedReconnectURL =  (2026-12-12 06:07:04.402903 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:38] PrefsManager.LocalState.CachedReconnectURLDefault =  (2026-12-12 06:07:04.402934 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:38] PrefsManager.LocalState.CachedReconnectURLTime = 1601-01-01 00:00:00.000000 UTC (2026-12-12 06:07:04.402949 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:38] PrefsManager.ProfilePrefs.CachedTargetToken =  (2026-12-12 06:07:04.402964 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:38] PrefsManager.ProfilePrefs.CachedTargetTokenCV =  (2026-12-12 06:07:04.402976 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:38] PrefsManager.ProfilePrefs.CachedTargetTokenTime = 1601-01-01 00:00:00.000000 UTC (2026-12-12 06:07:04.402988 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:52] PrefsManager.LocalState.CachedReconnectURL =  (2026-12-12 06:07:04.403025 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:52] PrefsManager.LocalState.CachedReconnectURLDefault =  (2026-12-12 06:07:04.403049 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:52] PrefsManager.LocalState.CachedReconnectURLTime = 1601-01-01 00:00:00.000000 UTC (2026-12-12 06:07:04.403064 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:52] PrefsManager.ProfilePrefs.CachedTargetToken =  (2026-12-12 06:07:04.403081 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:52] PrefsManager.ProfilePrefs.CachedTargetTokenCV =  (2026-12-12 06:07:04.403094 UTC)
+[3844:4028:1212/140704.402:VERBOSE1:components\edge_cloud_messaging\public\diagnostics\diagnostics_manager.cc:52] PrefsManager.ProfilePrefs.CachedTargetTokenTime = 1601-01-01 00:00:00.000000 UTC (2026-12-12 06:07:04.403107 UTC)
+[3844:4028:1212/140704.413:VERBOSE1:google_apis\gaia\gaia_auth_util.cc:57] Canonicalized @gmail.com to @gmail.com
+[3844:4028:1212/140704.413:VERBOSE1:google_apis\gaia\gaia_auth_util.cc:57] Canonicalized @gmail.com to @gmail.com
+[3844:4028:1212/140704.413:VERBOSE1:components\signin\core\browser\account_reconcilor.cc:145] AccountReconcilor::AccountReconcilor
+[3844:4028:1212/140704.413:VERBOSE1:components\signin\core\browser\account_reconcilor.cc:168] AccountReconcilor::Initialize
+[3844:4028:1212/140704.415:VERBOSE1:components\edge_coupons\core\browser\coupons_data_manager.cc:524] CouponsDataManager::CouponsDataManager is_bing_identity_valid_for_enroll_: 0 is_rebates_user_: 0
+[3844:4420:1212/140704.461:VERBOSE1:components\autofill\core\browser\data_model\edge_autofill_block_list_utils.cc:100] Failed to read file from edge_autofill_global_block_list.json
+[3844:4028:1212/140704.487:VERBOSE1:chrome\browser\edge_onramp\service\network_primary_browser_service.cc:813] WatchCrossDevicePrimaryBrowserFromPreference(): attaching listener
+[3844:4028:1212/140704.487:VERBOSE1:chrome\browser\edge_onramp\service\network_primary_browser_service.cc:847] TryLogCrossDevicePrimaryBrowserFromPreference(): data not available
+[3844:4028:1212/140704.490:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Microsoft Edge PDF Viewer
+[3844:4028:1212/140704.490:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Microsoft Edge PDF Viewer (mhjfbmdgcfjbbpaeojofohoefgiehjai) installing/upgrading from '' to 1
+[3844:4028:1212/140704.492:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Microsoft Store
+[3844:4028:1212/140704.492:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Microsoft Store (iglcjdemknebjbklcgkfaebgojjphkec) installing/upgrading from '' to 0.2
+[3844:4028:1212/140704.493:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Microsoft Clipboard Extension
+[3844:4028:1212/140704.493:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Microsoft Clipboard Extension (dgiklkfkllikcanfonkcabmbdfmgleag) installing/upgrading from '' to 1.0
+[3844:4028:1212/140704.493:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension WebRTC Extension
+[3844:4028:1212/140704.493:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension WebRTC Extension (nkeimhogjdpnpccoofpliimaahmaaome) installing/upgrading from '' to 4.4.5
+[3844:4028:1212/140704.494:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Edge Copilot Bridge
+[3844:4028:1212/140704.494:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Edge Copilot Bridge (ndcpkimcihhghdcddljkfmmjccdmcmof) installing/upgrading from '' to 158.0.4370.29
+[3844:4028:1212/140704.495:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Edge 反馈
+[3844:4028:1212/140704.495:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Edge 反馈 (ihmafllikibpmigkcoadcmckbfhibefp) installing/upgrading from '' to 1.0.0.1
+[3844:4028:1212/140704.496:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Gemini in Chrome
+[3844:4028:1212/140704.496:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Gemini in Chrome (admccjkmockfdflocgggjfgdacdodkdf) installing/upgrading from '' to 1.2
+[3844:4028:1212/140704.497:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Media Internals Services Extension
+[3844:4028:1212/140704.497:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Media Internals Services Extension (fikbjbembnmfhppjfnmfkahdhfohhjmg) installing/upgrading from '' to 2.0.0
+[3844:4028:1212/140704.497:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension WebRTC Internals Extension
+[3844:4028:1212/140704.497:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension WebRTC Internals Extension (ncbjelpjchkpbikbpkcchkhkblodoama) installing/upgrading from '' to 2.0.4
+[3844:4028:1212/140704.500:VERBOSE1:extensions\browser\extension_registrar.cc:646] AddComponentExtension Microsoft Voices
+[3844:4028:1212/140704.500:VERBOSE1:extensions\browser\extension_registrar.cc:648] Component extension Microsoft Voices (jdiccldimpdaibmpdkjnbmckianbfold) installing/upgrading from '' to 1.0
+[3844:4028:1212/140704.502:VERBOSE1:chrome\browser\profiles\edge_profile_manager.cc:1254] attempt to implicit sign in
+[3844:4028:1212/140704.503:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.503:VERBOSE1:chrome\browser\policy\edge_admin_center\eac_user_policy_signin_service.cc:288] EACUserPolicySigninService initializing on profile ready event
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:107] EACPolicyManager refreshing policies, scope=UNKNOWN reason=19 0x30bc000b8900
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:154] EACPolicyManager refresh complete: success=0, scope=UNKNOWN 0x30bc000b8900
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=UNKNOWN 0x30bc000b8900
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:204] EACPolicyManager disconnecting client and clearing policy, scope=USER
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_store.cc:311] EACPolicyStore clearing policy, scope=USER
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:178] EACPolicyManager store loaded, scope=USER
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=USER 0x30bc004dbf00
+[3844:4028:1212/140704.503:VERBOSE1:components\policy\core\common\edge_admin_center\eac_policy_manager.cc:125] EACPolicyManager publishing policies, scope=USER 0x30bc004dbf00
+[3844:4028:1212/140704.504:VERBOSE1:chrome\browser\profiles\profile_manager.cc:1786] AddKeepAlive(Default, kRemoteDebugging). keep_alives=[kWaitingForFirstBrowserWindow (1), kRemoteDebugging (1)]
+[3844:4028:1212/140704.504:VERBOSE1:chrome\browser\component_updater\hyphenation_component_installer.cc:168] Registering Hyphenation component.
+[3844:4028:1212/140704.504:VERBOSE1:chrome\browser\component_updater\trust_token_key_commitments_component_installer.cc:22] Registering Trust Token Key Commitments component.
+[3844:4028:1212/140704.504:VERBOSE1:chrome\browser\component_updater\edge_autofill_component_installer.cc:223] Registering Autofill component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_sidebar_component_installer.cc:282] Feature enabled, registering Edge Sidebar component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_sidebar_component_installer.cc:292] EdgeSidebar component registration completed
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_entity_extraction_component_installer.cc:716] Feature enabled, registering Edge Entity Extraction component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_entity_extraction_component_installer.cc:738] EdgeEntityExtraction component registration completed
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_arbitration_component_installer.cc:226] Feature enabled, registering Edge Arbitration component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_arbitration_component_installer.cc:236] EdgeArbitration component registration completed
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_emoji_locales_component_installer.cc:308] Feature enabled, registering Edge Emoji Locales component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_emoji_locales_component_installer.cc:318] EdgeEmojiLocales component registration completed
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_signal_triggers_component_installer.cc:344] Feature enabled, registering Edge Signal Triggers component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_signal_triggers_component_installer.cc:354] EdgeSignalTriggers component registration completed
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_3p_serp_component_installer.cc:225] Feature enabled, registering Edge 3P SERP component.
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\edge_3p_serp_component_installer.cc:235] Edge3pSerp component registration completed
+[3844:4028:1212/140704.505:VERBOSE1:components\component_updater\installer_policies\on_device_head_suggest_component_installer.cc:72] On Device Head Component will fetch model for locale: ZHCN500000
+[3844:4028:1212/140704.505:VERBOSE1:chrome\browser\component_updater\edge_language_detection_model_installer.cc:193] Registering Edge Language Detection Model component
+[3844:4028:1212/140704.505:VERBOSE1:chrome\browser\component_updater\edge_llm_runtime_installer.cc:363] Edge LLM: platform compatibility check passed
+[3844:4028:1212/140704.505:VERBOSE1:chrome\browser\browser_process_impl.cc:3324] BrowserProcessImpl::TryCreateEdgeKioskManager: called when not requested
+
+DevTools listening on ws://127.0.0.1:56071/devtools/browser/eaf7c051-4b8d-4fcd-8709-21bb57ca7728
+[3844:4028:1212/140704.507:VERBOSE1:chrome\browser\ui\edge_pinned_sites\pinned_sites_launcher.cc:236] Launch start, command_line='"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu --disable-extensions --no-first-run --enable-logging=stderr --v=1 --remote-debugging-port=56071 --user-data-dir="F:\DSH\鸿蒙阅读工作区\anx-harmony-reader\tests\bookmark-import-final-20261212\browser-first\browser-profile-debug" --noerrdialogs --flag-switches-begin --flag-switches-end about:blank'
+[3844:4028:1212/140704.507:VERBOSE1:chrome\browser\ui\startup\startup_browser_creator_edge_utils.cc:1321] SpotlightLaunch::Command line: about:blank
+[3844:4028:1212/140704.507:VERBOSE1:chrome\browser\ui\startup\startup_browser_creator_edge_utils.cc:1353] SpotlightLaunch::Not a protocol launch.
+[3844:4028:1212/140704.512:VERBOSE1:chrome\browser\profiles\profile_manager.cc:1786] AddKeepAlive(Default, kBrowserWindow). keep_alives=[kWaitingForFirstBrowserWindow (1), kBrowserWindow (1), kRemoteDebugging (1)]
+[3844:4028:1212/140704.512:VERBOSE1:chrome\browser\profiles\profile_manager.cc:1869] ClearFirstBrowserWindowKeepAlive(Default). keep_alives=[kBrowserWindow (1), kRemoteDebugging (1)]
+[3844:4028:1212/140704.554:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:525] OnThemeChanged() start
+[3844:4028:1212/140704.554:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:362] GetSizedIconImage() start, size=20
+[3844:4028:1212/140704.554:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:509] AddedToWidget() start
+[3844:4028:1212/140704.564:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:682] Layout() start
+[3844:4028:1212/140704.570:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:525] OnThemeChanged() start
+[3844:4028:1212/140704.570:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:362] GetSizedIconImage() start, size=20
+[3844:4028:1212/140704.574:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:362] GetSizedIconImage() start, size=20
+[3844:4028:1212/140704.575:VERBOSE1:chrome\browser\edge_dash\edge_dash_service.cc:230] EdgeDashService::ScheduleRefreshForAllTrackers
+[3844:4028:1212/140704.612:VERBOSE1:components\edge_entity_extraction\core\browser\entity_extraction_manager.cc:826] EntityExtractionManager::AddProactiveObserverForTab- Started
+[3844:4028:1212/140704.612:VERBOSE1:components\edge_entity_extraction\core\browser\entity_extraction_manager.cc:826] EntityExtractionManager::AddProactiveObserverForTab- Started
+[3844:4028:1212/140704.612:VERBOSE1:components\edge_coupons\core\browser\coupons_data_manager.cc:1690] CouponsDataManager::IsRewardsUser is_bing_identity_valid_for_enroll_: 0 is_rebates_user_: 0
+[3844:4028:1212/140704.612:VERBOSE1:components\edge_coupons\core\browser\coupons_data_manager.cc:1521] CouponsDataManager::FetchRewardsUserInfo is_bing_identity_valid_for_enroll_: 0 is_rebates_user_: 0
+[3844:4028:1212/140704.612:VERBOSE1:chrome\browser\edge_copilot\controller\jit_assist\jit_assist_handler.cc:185] Prerequisites for Copilot JIT assist not met
+[3844:4028:1212/140704.622:VERBOSE1:chrome\browser\ui\views\omnibox\omnibox_popup_closer.cc:106] Closing omnibox popup with reason: kRevertAll
+[3844:4028:1212/140704.624:VERBOSE1:components\edge_wallet\core\browser\native_wallet_checkout_manager.cc:1170] native-ec [0] OnPaneClose
+[3844:4028:1212/140704.624:VERBOSE1:components\edge_wallet\core\browser\native_wallet_checkout_manager.cc:583] native-ec [0] ResetStatus
+[3844:4028:1212/140704.625:VERBOSE1:components\edge_coupons\core\browser\coupons_manager.cc:2598] [CartCoupons] Page visibility changed: visible=1 has_script_manager=0
+[3844:4028:1212/140704.625:VERBOSE1:components\edge_entity_extraction\core\browser\entity_extraction_manager.cc:826] EntityExtractionManager::AddProactiveObserverForTab- Started
+[3844:4028:1212/140704.625:VERBOSE1:components\edge_coupons\core\browser\coupons_data_manager.cc:1690] CouponsDataManager::IsRewardsUser is_bing_identity_valid_for_enroll_: 0 is_rebates_user_: 0
+[3844:4028:1212/140704.625:VERBOSE1:components\edge_coupons\core\browser\coupons_data_manager.cc:1521] CouponsDataManager::FetchRewardsUserInfo is_bing_identity_valid_for_enroll_: 0 is_rebates_user_: 0
+[3844:4028:1212/140704.626:VERBOSE1:chrome\browser\ui\views\frame\windowed_find_bar_focus_proxy_view_win.cc:66] OnWidgetActivationChanged - active: 1 focused: 0
+[3844:4028:1212/140704.626:VERBOSE1:chrome\browser\ui\views\frame\windowed_find_bar_focus_proxy_view_win.cc:125] OnWillChangeFocus
+[3844:4028:1212/140704.626:VERBOSE1:chrome\browser\ui\views\edge_hub\hub_app_notifications_icon_view.cc:543] OnThemeChanged() start, focused_before=0x0, focused_now=0x0x30bc00defe10, HasFocus()=false, GetVisible()=false
+[3844:4028:1212/140704.629:VERBOSE1:chrome\browser\edge_shell\spotlight_launch_monitor_win.cc:189] Return IsObserverEnabled:0,IsTelemetryTrackingEnabled:0
+[3844:4028:1212/140704.635:VERBOSE1:components\component_updater\component_installer.cc:624] FinishRegistration for Edge On-Device Model Manifest
+[3844:4028:1212/140704.635:VERBOSE1:components\component_updater\component_updater_service.cc:201] CrxUpdateService starting up. First update attempt will take place in 60 s seconds. Next update attempt will take place in 36000 s seconds. 
+[3844:4028:1212/140704.637:VERBOSE1:components\telemetry_client\telemetry_service.cc:808] NoConsent: Microsoft.WebBrowser.SmartScreen.Error [components\telemetry_client\telemetry_service.cc(237)]
+[3844:4028:1212/140704.648:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.656:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.656:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.664:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.665:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.684:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.684:VERBOSE1:components\signin\internal\identity_manager\mutable_profile_oauth2_token_service_delegate.cc:704] MutablePO2TS::RefreshTokenIsAvailable
+[3844:4028:1212/140704.689:VERBOSE1:components\policy\core\common\policy_service_impl.cc:669] Taking initial snapshot of POLICY_DOMAIN_CHROME policies
+[3844:4028:1212/140704.692:VERBOSE1:base\win\edge_enterprise_util.cc:257] Checking if internal user
+[3844:4028:1212/140704.711:VERBOSE1:content\browser\edge_dual_engine\internet_explorer_session_host_win.cc:703] LazyParseEmieSitelist emie_xml_path = 
+[3844:4028:1212/140704.711:VERBOSE1:content\browser\edge_dual_engine\internet_explorer_session_host_win.cc:716] LazySetHostAccelerators
+[3844:4028:1212/140704.711:VERBOSE1:content\browser\edge_dual_engine\internet_explorer_session_host_win.cc:746] LazySetPopupBlockerPermissions
+[3844:4028:1212/140704.711:VERBOSE1:content\browser\edge_dual_engine\internet_explorer_session_host_win.cc:760] LazySetGeolocationPermissions
+[3844:4028:1212/140704.711:VERBOSE1:content\browser\edge_dual_engine\internet_explorer_session_host_win.cc:774] LazyDeleteAllButRecoverableRecoveryFiles
+[3844:13988:1212/140704.829:VERBOSE1:net\disk_cache\simple\simple_index_file.cc:624] Simple Cache Index is being restored from disk.
+[3844:4028:1212/140705.061:VERBOSE1:components\edge_entity_extraction\content\browser\content_entity_extraction_driver.cc:1144] ContentEntityExtractionDriver::OnPageAway  page_id: 
+[3844:4028:1212/140705.065:VERBOSE1:components\autofill\core\browser\edge_autofill_core\suggestion_manager\edge_autofill_copilot_manager.cc:86] autofill::EdgeAutofillCopilotManager::MaybeInitializeCopilotDataManager No MSA account signed in
+[3844:4028:1212/140705.067:VERBOSE1:chrome\browser\edge_ai_telemetry\ai_feature_dwell_time_tracker.cc:367] DWELL: main_frame url=about:blank surface=-1
+[3844:4028:1212/140705.084:VERBOSE1:components\edge_entity_extraction\core\browser\entity_extraction_manager.cc:184] EntityExtractionManager::OnLanguageDetermined - content_lang: , model_lang:, html_root_lang: 

@@ -1,0 +1,52 @@
+{
+  "verifiedAt": "2026-12-12T14:30:21.372Z",
+  "host": [
+    {
+      "name": "host",
+      "tests": 328,
+      "passed": 328,
+      "exitCode": 0
+    },
+    {
+      "name": "statistics",
+      "tests": 69,
+      "passed": 69,
+      "exitCode": 0
+    },
+    {
+      "name": "commands",
+      "exitCode": 0
+    },
+    {
+      "name": "zip",
+      "exitCode": 0
+    }
+  ],
+  "sourcesMatchFinalRegression": true,
+  "buildInputs": 73,
+  "buildTasks": 34,
+  "buildLog": "tests/tags-detail-final-20261212/build-first.log",
+  "buildDuration": "1 min 48 s 710 ms ",
+  "hapBytes": 1959060,
+  "hapSha256": "2378a298516d75a6ed940eb65189a76e605c7808504f67f5b8a41cad12ec837d",
+  "artifact": "F:\\DSH\\鸿蒙阅读工作区\\anx-harmony-reader\\deliverables\\PaperBoat-tags-20261212-unsigned.hap",
+  "compiledArktsBytes": 1112100,
+  "readerAssets": 21,
+  "upstreamFilesVerified": 33,
+  "previousEdge": {
+    "checks": 42,
+    "unchangedReaderFiles": 21,
+    "evidence": "tests/bookmark-import-final-20261212/final-browser/results.json",
+    "reusedFor": "unchanged reader resources only; no tag/ArkUI/device acceptance"
+  },
+  "databaseVersion": 8,
+  "tagSchemaCompatibleWithAnx": false,
+  "tagFilterCombination": "AND; exclusive untagged; transient",
+  "signed": false,
+  "harmonyDeviceAcceptance": false,
+  "originalClientRoundtrip": false,
+  "hdcTargets": "[Empty]",
+  "sourceDiffSha256": "901aaa4e35c35706b0c83397852df38e3de391dca00ac16a96896c51ce83235d",
+  "testDiffSha256": "340ee36b17437c58e3140175c6ba3923ee39fbdf4f2633b2e39d40a2c0266778",
+  "regressionRunnerSha256": "dc2e0952a1e35f171e9d41f2f240080d23ebbec996a29254e44e8bb5ec2d6c5e"
+}

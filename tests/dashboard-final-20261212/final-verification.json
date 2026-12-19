@@ -1,0 +1,50 @@
+{
+  "verifiedAt": "2026-12-12T09:43:14.597Z",
+  "host": [
+    {
+      "name": "host",
+      "tests": 303,
+      "passed": 303,
+      "exitCode": 0
+    },
+    {
+      "name": "statistics",
+      "tests": 48,
+      "passed": 48,
+      "exitCode": 0
+    },
+    {
+      "name": "commands",
+      "exitCode": 0
+    },
+    {
+      "name": "zip",
+      "exitCode": 0
+    }
+  ],
+  "sourcesMatchFinalRegression": true,
+  "buildInputs": 71,
+  "buildTasks": 34,
+  "buildDuration": "29 s 887 ms ",
+  "hapBytes": 1852529,
+  "hapSha256": "5dfa4a3c322f350b4c1459a8d11b585a3199e5d1429911e1cf9a6fc6c0d34aa4",
+  "artifact": "F:\\DSH\\鸿蒙阅读工作区\\anx-harmony-reader\\deliverables\\PaperBoat-dashboard-20261212-unsigned.hap",
+  "compiledArktsBytes": 1037656,
+  "readerAssets": 21,
+  "previousEdge": {
+    "checks": 42,
+    "unchangedReaderFiles": 21,
+    "evidence": "tests/bookmark-import-final-20261212/final-browser/results.json",
+    "reusedFor": "unchanged reader resources only; no dashboard/ArkUI/device acceptance"
+  },
+  "databaseVersion": 7,
+  "dashboardRegisteredTiles": 13,
+  "dashboardDefaultTiles": 9,
+  "allHistoryCalendarBoundedToOneYear": true,
+  "signed": false,
+  "harmonyDeviceAcceptance": false,
+  "originalClientRoundtrip": false,
+  "sourceDiffSha256": "3585eb30e68fe6ee25ea51ef47f478e0cf17d9f42569b22667f39f05ec3bc88f",
+  "testDiffSha256": "14c34972154aac4b89338c4e2403ce8da43cf0c753faa89f42af1af483f43768",
+  "regressionRunnerSha256": "67fd9d8505a57724eb9824414fd81c8171eb21adc3f47e4e8196fa6c361a1598"
+}

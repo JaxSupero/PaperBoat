@@ -1,0 +1,43 @@
+START 2026-12-12T08:21:19.353Z
+NODE C:\Users\WINGS\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe (v24.21.0)
+ARGS ["--test","--test-isolation=none","tests/reading-stats.test.cjs"]
+✔ additive RDB upgrade preserves v1 books, bookmarks, progress and preferences; empty stats include seven local dates (1010.1182ms)
+✔ runtime counts only started foreground sessions and ignores duplicate opened callbacks (614.4291ms)
+✔ milliseconds survive frequent flushes, same-id restarts and a database reopen (732.4075ms)
+✔ one foreground interval splits at local midnight without losing its subsecond remainder (494.2777ms)
+✔ aggregates all-time totals separately from a zero-filled trailing local week and keeps latest time (533.3859ms)
+✔ failed beforeSql activity writes retry with identical batch IDs and never double-count (507.8628ms)
+✔ failed afterSql activity writes retry with identical batch IDs and never double-count (474.0434ms)
+✔ concurrent flushes drain newly captured activity and preserve the latest CFI while writes are in flight (573.6448ms)
+✔ failed beforeSql activity writes still persist the latest in-flight CFI before reporting the error (541.676ms)
+✔ failed afterSql activity writes still persist the latest in-flight CFI before reporting the error (517.2822ms)
+✔ flush waiters include activity and CFI queued between drain completion and lock release (531.1858ms)
+✔ static reading checkpoints every 30 seconds and background time is excluded (693.4123ms)
+✔ EntryAbility foreground/background/destroy delegates pause, resume and final persistence to the same runtime (513.1684ms)
+✔ store validates activity and keeps the first committed contents of a duplicate batch (442.9202ms)
+✔ calendar helpers validate real dates, zero-fill leap years and use Monday week boundaries (241.2916ms)
+✔ calendar stepping across spring and autumn DST preserves one entry per local day (253.131ms)
+✔ v6 to v7 keeps every old relation and preference and explicitly leaves legacy reading unassigned (636.9804ms)
+✔ v7 beforeSql migration failure rolls back the column, index and version before a clean retry (651.6953ms)
+✔ v7 afterSql migration failure rolls back the column, index and version before a clean retry (619.6783ms)
+✔ v7 beforeVersion migration failure rolls back the column, index and version before a clean retry (633.4312ms)
+✔ v7 afterVersion migration failure rolls back the column, index and version before a clean retry (689.7001ms)
+✔ future database version is rejected without executing schema or data SQL (286.9169ms)
+✔ day, Monday week, leap month and year aggregate milliseconds and distinct sessions from SQLite (676.6504ms)
+✔ removing a book retains its reading ID, duration and session ranking without an FK cascade (506.2324ms)
+✔ runtime preserves the old book at midnight and switches books while background time stays excluded (563.3978ms)
+✔ book ownership survives beforeSql retry, concurrent flushes and a later book switch (443.8357ms)
+✔ book ownership survives afterSql retry, concurrent flushes and a later book switch (471.3411ms)
+✔ statistics queue waits for a pending write and snapshots the book ID before caller mutation (439.632ms)
+✔ home navigation preferences default to visible, snapshot inputs and survive SQLite reopen independently (576.3432ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16172.1545
+
+END 2026-12-12T08:21:35.705Z
+RESULT {"exitCode":0,"signal":null}

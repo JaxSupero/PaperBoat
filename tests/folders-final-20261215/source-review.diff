@@ -1,0 +1,633 @@
+--- a/entry/src/main/ets/data/ReaderStore.ets
++++ b/entry/src/main/ets/data/ReaderStore.ets
+@@ -1407,6 +1407,7 @@
+   private shelfGroupError(error: Error | string, fallback: string): Error {
+     const message: string = error instanceof Error ? error.message : String(error);
+     if (message === '分组名称已存在' || message === '最多可创建 100 个分组' ||
++      message === '书籍标识无效' || message === '不能将书籍拖到自身' ||
+       message === '所选分组已不存在' || message === '这本书已从书架移除') return new Error(message);
+     return new Error(fallback);
+   }
+@@ -1481,6 +1482,69 @@
+         db.commit();
+       } catch (error) {
+         db.rollBack();
++        throw this.shelfGroupError(error, '无法保存书籍分组，请稍后重试');
++      }
++    });
++  }
++
++  /** 拖到书卡时仅移动源书；新组和两书成员关系在同一事务中提交。 */
++  dropBookOntoBook(bookId: string, targetBookId: string): Promise<ShelfGroup> {
++    return this.enqueue(async (): Promise<ShelfGroup> => {
++      let transactionStarted: boolean = false;
++      const db: relationalStore.RdbStore = this.database();
++      try {
++        if (!/^[A-Za-z0-9_-]{1,80}$/.test(bookId) || !/^[A-Za-z0-9_-]{1,80}$/.test(targetBookId)) {
++          throw new Error('书籍标识无效');
++        }
++        if (bookId === targetBookId) throw new Error('不能将书籍拖到自身');
++        db.beginTransaction();
++        transactionStarted = true;
++        await this.findBook(bookId);
++        await this.findBook(targetBookId);
++        const target: relationalStore.ResultSet = await db.querySql(
++          'SELECT g.id, g.name, g.created_at FROM shelf_book_groups b ' +
++          'JOIN shelf_groups g ON g.id = b.group_id WHERE b.book_id = ?', [targetBookId]);
++        let group: ShelfGroup | null = null;
++        try {
++          if (target.goToNextRow()) {
++            group = { id: this.stringValue(target, 'id'), name: this.stringValue(target, 'name'),
++              createdAt: this.numberValue(target, 'created_at') };
++          }
++        } finally { target.close(); }
++        if (group === null) {
++          const count: relationalStore.ResultSet = await db.querySql('SELECT COUNT(*) AS total FROM shelf_groups');
++          try {
++            if (count.goToNextRow() && this.numberValue(count, 'total') >= 100) throw new Error('最多可创建 100 个分组');
++          } finally { count.close(); }
++          let name: string = '未命名分组';
++          let suffix: number = 2;
++          while (await this.shelfGroupNameExists(name)) {
++            name = '未命名分组 ' + suffix.toString();
++            suffix++;
++          }
++          group = { id: util.generateRandomUUID(false), name: name, createdAt: Date.now() };
++          await db.executeSql('INSERT INTO shelf_groups (id,name,created_at) VALUES (?,?,?)',
++            [group.id, group.name, group.createdAt]);
++          await db.executeSql('INSERT INTO shelf_book_groups (book_id,group_id) VALUES (?,?)', [targetBookId, group.id]);
++        }
++        const source: relationalStore.ResultSet = await db.querySql(
++          'SELECT group_id FROM shelf_book_groups WHERE book_id = ?', [bookId]);
++        let sourceGroupId: string = '';
++        try {
++          if (source.goToNextRow()) sourceGroupId = this.stringValue(source, 'group_id');
++        } finally { source.close(); }
++        // 同组不触发成员写入；源书所在旧组的其他成员与空组均保留。
++        if (sourceGroupId !== group.id) {
++          await db.executeSql('INSERT INTO shelf_book_groups (book_id,group_id) VALUES (?,?) ' +
++            'ON CONFLICT(book_id) DO UPDATE SET group_id = excluded.group_id', [bookId, group.id]);
++        }
++        db.commit();
++        transactionStarted = false;
++        return group;
++      } catch (error) {
++        if (transactionStarted) {
++          try { db.rollBack(); } catch (_) { /* 保留原始失败并由分组错误过滤器处理。 */ }
++        }
+         throw this.shelfGroupError(error, '无法保存书籍分组，请稍后重试');
+       }
+     });
+--- a/entry/src/main/ets/data/ShelfLibrary.ets
++++ b/entry/src/main/ets/data/ShelfLibrary.ets
+@@ -1,4 +1,4 @@
+-import { Book, ShelfBookGroup, ShelfSettings } from '../model/ReaderModels';
++import { Book, ShelfBookGroup, ShelfEntry, ShelfGroup, ShelfSettings } from '../model/ReaderModels';
+ 
+ export function defaultShelfSettings(): ShelfSettings {
+   return { sort: 'recent', format: 'all', status: 'all', group: 'all' };
+@@ -54,3 +54,34 @@
+     return left.id.localeCompare(right.id);
+   });
+ }
++
++/** Group after filtering and sorting, as the pinned bookshelf does. Never reorder the input. */
++export function deriveShelfEntries(books: Book[], assignments: ShelfBookGroup[], groups: ShelfGroup[],
++  openedGroupId: string = ''): ShelfEntry[] {
++  const groupByBook: Map<string, string> = new Map<string, string>();
++  const names: Map<string, string> = new Map<string, string>();
++  for (const group of groups) names.set(group.id, group.name);
++  for (const assignment of assignments) {
++    if (names.has(assignment.groupId)) groupByBook.set(assignment.bookId, assignment.groupId);
++  }
++  const entries: ShelfEntry[] = [];
++  const folders: Map<string, ShelfEntry> = new Map<string, ShelfEntry>();
++  for (const book of books) {
++    const groupId: string = groupByBook.get(book.id) ?? '';
++    if (openedGroupId.length > 0 && groupId !== openedGroupId) continue;
++    if (openedGroupId.length > 0 || groupId.length === 0) {
++      entries.push({ id: 'book:' + book.id, groupId: groupId, name: book.title, books: [book] });
++    } else {
++      const folder: ShelfEntry | undefined = folders.get(groupId);
++      if (folder !== undefined) folder.books.push(book);
++      else {
++        const next: ShelfEntry = { id: 'folder:' + groupId, groupId: groupId, name: names.get(groupId) ?? '', books: [book] };
++        folders.set(groupId, next);
++        entries.push(next);
++      }
++    }
++  }
++  // A group with just one matching book is a normal draggable card, including after filtering.
++  return entries.map((entry: ShelfEntry): ShelfEntry => entry.books.length === 1 ?
++    { id: 'book:' + entry.books[0].id, groupId: entry.groupId, name: entry.books[0].title, books: entry.books } : entry);
++}
+--- a/entry/src/main/ets/model/ReaderModels.ets
++++ b/entry/src/main/ets/model/ReaderModels.ets
+@@ -58,6 +58,14 @@
+ export interface ShelfBookGroup {
+   bookId: string;
+   groupId: string;
++}
++
++/** A folder contains the directly assigned books surviving the current filters. */
++export interface ShelfEntry {
++  id: string;
++  groupId: string;
++  name: string;
++  books: Book[];
+ }
+ 
+ export interface ReaderSettings {
+--- a/entry/src/main/ets/pages/Index.ets
++++ b/entry/src/main/ets/pages/Index.ets
+@@ -4,7 +4,7 @@
+ import { image } from '@kit.ImageKit';
+ import { pasteboard } from '@kit.BasicServicesKit';
+ import { webview } from '@kit.ArkWeb';
+-import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, ShelfGroup, ShelfBookGroup, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
++import { Book, Bookmark, Chapter, ReaderSettings, ReadingDay, ReadingStats, ShelfSettings, ShelfGroup, ShelfBookGroup, ShelfEntry, TxtChapterManifest, TxtManifest, defaultReaderSettings, defaultReadingStats } from '../model/ReaderModels';
+ import { ReaderAnnotation, ANNOTATION_COLORS } from '../model/AnnotationModels';
+ import { NotesViewPreferences, NotesFilters, NotesListItem } from '../model/NotesViewModels';
+ import { defaultNotesViewPreferences, defaultNotesFilters, notesTypeColorKey, toggleNotesTypeColor, toggleNotesTypeColors, toggleNotesViewSort, deriveNotesList } from '../data/NotesLibrary';
+@@ -20,7 +20,7 @@
+ import { AnxNotesBookFingerprint, AnxNotesNote, AnxNotesPayload, matchAnxNotesFingerprint, parseAnxNotesJson, serializeAnxNotesJson } from '../data/NoteTransfer';
+ import { prepareAnxNotesImport } from '../data/NotesImport';
+ import { NotesImportResult, PreparedNotesImport } from '../model/NotesImportModels';
+-import { defaultShelfSettings, filterShelf, shelfAscending } from '../data/ShelfLibrary';
++import { defaultShelfSettings, deriveShelfEntries, filterShelf, shelfAscending } from '../data/ShelfLibrary';
+ import { BookTag, BookTagLink } from '../model/BookTagModels';
+ import { BookDetails, BookReadingDay, BookCover } from '../model/BookDetailModels';
+ import { ShelfCover } from '../components/ShelfCover';
+@@ -194,6 +194,12 @@
+   @State private shelfSettings: ShelfSettings = defaultShelfSettings();
+   @State private shelfGroups: ShelfGroup[] = [];
+   @State private shelfAssignments: ShelfBookGroup[] = [];
++  @State private shelfEntries: ShelfEntry[] = [];
++  @State private openedShelfGroupId: string = '';
++  private shelfFolderReturnPage: number = 0;
++  private shelfDraggedBookId: string = '';
++  private shelfOrganizationId: string = '';
++  private shelfFilterRevision: number = 0;
+   @State private bookTags: BookTag[] = [];
+   @State private bookTagLinks: BookTagLink[] = [];
+   @State private shelfTagFilter: string[] = [];
+@@ -210,6 +216,7 @@
+   @State private bookCovers: BookCover[] = [];
+   private readerDetailSessionId: string = '';
+   private detailShelfPage: number = 0;
++  private readerShelfPage: number = 0;
+   @State private bookDetails: BookDetails | null = null;
+   @State private detailCoverPixelMap: image.PixelMap | null = null;
+   private detailCoverPath: string = '';
+@@ -364,6 +371,9 @@
+ 
+   aboutToDisappear(): void {
+     this.applicationVisible = false;
++    this.shelfDraggedBookId = '';
++    this.shelfOrganizationId = '';
++    this.groupBusy = false;
+     this.statisticsLoadId = '';
+     this.importCancelRequested = true;
+     this.invalidateNotesNavigation();
+@@ -443,17 +453,151 @@
+     this.shelfTagFilter = this.bookTags.length === 0 ? [] : this.shelfTagFilter.filter((id: string): boolean =>
+       id === NO_TAG_FILTER || this.bookTags.some((tag: BookTag): boolean => tag.id === id));
+     this.shelfBooks = filterTaggedBooks(filterShelf(this.books, this.shelfQuery, this.shelfSettings, this.shelfAssignments), this.shelfTagFilter, this.bookTagLinks);
++    if (this.openedShelfGroupId.length > 0 && !this.shelfGroups.some((group: ShelfGroup): boolean => group.id === this.openedShelfGroupId)) {
++      this.openedShelfGroupId = '';
++      this.confirmDeleteGroupId = '';
++    }
++    this.shelfEntries = deriveShelfEntries(this.shelfBooks, this.shelfAssignments, this.shelfGroups, this.openedShelfGroupId);
++    this.shelfDraggedBookId = '';
+     this.shelfPageIndex = 0;
+   }
+ 
+   private visibleShelf(): Book[] {
+     return this.shelfBooks.slice(this.shelfPageIndex * 50, (this.shelfPageIndex + 1) * 50);
++  }
++
++  private visibleShelfEntries(): ShelfEntry[] {
++    return this.shelfEntries.slice(this.shelfPageIndex * 50, (this.shelfPageIndex + 1) * 50);
++  }
++
++  private shelfEntryKey(entry: ShelfEntry): string {
++    return JSON.stringify([entry.id, entry.name, entry.books.map((book: Book): string => this.shelfBookKey(book))]);
++  }
++
++  private openedShelfGroupName(): string {
++    return this.shelfGroups.find((group: ShelfGroup): boolean => group.id === this.openedShelfGroupId)?.name ?? '文件夹';
++  }
++
++  private shelfFolderMemberCount(): number {
++    return this.shelfAssignments.filter((item: ShelfBookGroup): boolean => item.groupId === this.openedShelfGroupId).length;
++  }
++
++  private openShelfFolder(groupId: string): void {
++    if (!this.canChangeHomePage() || this.route !== 'shelf' || !this.shelfGroups.some((group: ShelfGroup): boolean => group.id === groupId)) return;
++    if (this.openedShelfGroupId.length === 0) this.shelfFolderReturnPage = this.shelfPageIndex;
++    this.openedShelfGroupId = groupId;
++    this.confirmDeleteGroupId = '';
++    this.refreshShelf();
++  }
++
++  private closeShelfFolder(): void {
++    if (!this.canChangeHomePage() || this.route !== 'shelf') return;
++    this.openedShelfGroupId = '';
++    this.confirmDeleteGroupId = '';
++    this.refreshShelf();
++    this.shelfPageIndex = Math.min(this.shelfFolderReturnPage, Math.max(0, Math.ceil(this.shelfEntries.length / 50) - 1));
++  }
++
++  private editShelfFolder(): void {
++    const group: ShelfGroup | undefined = this.shelfGroups.find((item: ShelfGroup): boolean => item.id === this.openedShelfGroupId);
++    if (group === undefined || !this.canChangeHomePage()) return;
++    this.openGroupPanel();
++    this.renamingGroupId = group.id;
++    this.groupNameDraft = group.name;
++  }
++
++  private async dissolveShelfFolder(): Promise<void> {
++    if (!this.canChangeHomePage() || this.route !== 'shelf') return;
++    const group: ShelfGroup | undefined = this.shelfGroups.find((item: ShelfGroup): boolean => item.id === this.openedShelfGroupId);
++    if (group !== undefined) await this.deleteShelfGroup(group);
++  }
++
++  private canOrganizeShelf(): boolean {
++    return this.applicationVisible && this.route === 'shelf' && this.canChangeHomePage();
++  }
++
++  private startShelfBookDrag(book: Book): DragItemInfo {
++    this.shelfDraggedBookId = '';
++    if (!this.canOrganizeShelf() || !this.shelfEntries.some((entry: ShelfEntry): boolean => entry.books.length === 1 && entry.books[0].id === book.id)) return {};
++    this.shelfDraggedBookId = book.id;
++    return { extraInfo: book.id };
++  }
++
++  private shelfOrganizationCurrent(id: string): boolean {
++    return this.applicationVisible && this.route === 'shelf' && this.shelfOrganizationId === id;
++  }
++
++  private async refreshShelfOrganization(id: string): Promise<void> {
++    const page: number = this.shelfPageIndex;
++    const filterRevision: number = this.shelfFilterRevision;
++    const groups: ShelfGroup[] = await this.store.listShelfGroups();
++    const assignments: ShelfBookGroup[] = await this.store.listShelfBookGroups();
++    if (!this.shelfOrganizationCurrent(id)) return;
++    // Publish the complete membership snapshot together; a failed read keeps the old view.
++    this.shelfGroups = groups;
++    this.shelfAssignments = assignments;
++    this.refreshShelf();
++    if (filterRevision === this.shelfFilterRevision) this.shelfPageIndex = Math.min(page, Math.max(0, Math.ceil(this.shelfEntries.length / 50) - 1));
++  }
++
++  private async reloadShelfOrganization(): Promise<void> {
++    if (!this.canOrganizeShelf()) return;
++    const id: string = util.generateRandomUUID(false);
++    this.shelfOrganizationId = id;
++    this.groupBusy = true;
++    try { await this.refreshShelfOrganization(id); }
++    catch (error) { if (this.shelfOrganizationCurrent(id)) this.showNotice('分组刷新失败：' + this.errorText(error)); }
++    finally { if (this.shelfOrganizationId === id) { this.shelfOrganizationId = ''; this.groupBusy = false; } }
++  }
++
++  private async dropShelfBook(target: Book): Promise<void> {
++    const sourceId: string = this.shelfDraggedBookId;
++    this.shelfDraggedBookId = '';
++    if (!this.canOrganizeShelf() || sourceId === target.id || sourceId.length === 0 ||
++      !this.shelfBooks.some((book: Book): boolean => book.id === sourceId) ||
++      !this.shelfBooks.some((book: Book): boolean => book.id === target.id)) return;
++    const id: string = util.generateRandomUUID(false);
++    this.shelfOrganizationId = id;
++    this.groupBusy = true;
++    let committed: boolean = false;
++    try {
++      const group: ShelfGroup = await this.store.dropBookOntoBook(sourceId, target.id);
++      committed = true;
++      if (!this.shelfOrganizationCurrent(id)) return;
++      await this.refreshShelfOrganization(id);
++      if (this.shelfOrganizationCurrent(id)) this.showNotice('已移入“' + group.name + '”');
++    } catch (error) {
++      if (this.shelfOrganizationCurrent(id)) this.showNotice((committed ? '分组已保存，书架刷新失败，请刷新核对：' : '拖放分组失败：') + this.errorText(error));
++    } finally {
++      if (this.shelfOrganizationId === id) { this.shelfOrganizationId = ''; this.groupBusy = false; }
++    }
++  }
++
++  private async moveBookOutOfFolder(book: Book): Promise<void> {
++    if (!this.canOrganizeShelf() || this.openedShelfGroupId.length === 0 ||
++      !this.shelfAssignments.some((item: ShelfBookGroup): boolean => item.bookId === book.id && item.groupId === this.openedShelfGroupId)) return;
++    const id: string = util.generateRandomUUID(false);
++    this.shelfOrganizationId = id;
++    this.groupBusy = true;
++    let committed: boolean = false;
++    try {
++      await this.store.setBookShelfGroup(book.id, '');
++      committed = true;
++      if (!this.shelfOrganizationCurrent(id)) return;
++      await this.refreshShelfOrganization(id);
++      if (this.shelfOrganizationCurrent(id)) this.showNotice('已将《' + book.title + '》移出文件夹');
++    } catch (error) {
++      if (this.shelfOrganizationCurrent(id)) this.showNotice((committed ? '已移出，书架刷新失败，请刷新核对：' : '移出文件夹失败：') + this.errorText(error));
++    } finally {
++      if (this.shelfOrganizationId === id) { this.shelfOrganizationId = ''; this.groupBusy = false; }
++    }
+   }
+ 
+   private chooseTagFilter(id: string): void {
+     if (this.route !== 'shelf' || this.tagBusy || this.tagPanel || this.importingBooks || this.isLoading) return;
+     if (id.length > 0 && id !== NO_TAG_FILTER && !this.bookTags.some((tag: BookTag): boolean => tag.id === id)) return;
+     this.shelfTagFilter = id.length === 0 ? [] : toggleBookTagFilter(this.shelfTagFilter, id);
++    this.shelfFilterRevision++;
+     this.refreshShelf();
+   }
+ 
+@@ -707,7 +851,7 @@
+     if (this.route !== 'bookDetail' || this.detailBusy || this.tagPanel) return;
+     if (this.detailEditing) { this.cancelBookDetailEdit(); return; }
+     this.openShelf();
+-    this.shelfPageIndex = Math.min(this.detailShelfPage, Math.max(0, Math.ceil(this.shelfBooks.length / 50) - 1));
++    this.shelfPageIndex = Math.min(this.detailShelfPage, Math.max(0, Math.ceil(this.shelfEntries.length / 50) - 1));
+   }
+ 
+   private async saveBookDetail(): Promise<void> {
+@@ -802,12 +946,15 @@
+   }
+ 
+   private changeShelfQuery(value: string): void {
++    this.shelfFilterRevision++;
+     this.shelfQuery = value.substring(0, 100);
+     this.refreshShelf();
+   }
+ 
+   private async updateShelf(sort: string, format: string, status: string, group: string = this.shelfSettings.group,
+     direction: string = this.shelfSettings.direction ?? ''): Promise<void> {
++    this.shelfFilterRevision++;
++    if (group !== this.shelfSettings.group) this.openedShelfGroupId = '';
+     const next: ShelfSettings = { sort: sort, format: format, status: status, group: group };
+     if (direction === 'asc' || direction === 'desc') next.direction = direction;
+     this.shelfSettings = next;
+@@ -943,10 +1090,13 @@
+ 
+   private async renameShelfGroup(group: ShelfGroup): Promise<void> {
+     if (this.groupBusy) return;
++    const page: number = this.shelfPageIndex;
++    const filterRevision: number = this.shelfFilterRevision;
+     this.groupBusy = true;
+     try {
+       await this.store.renameShelfGroup(group.id, this.groupNameDraft);
+       await this.reloadBooks();
++      if (filterRevision === this.shelfFilterRevision) this.shelfPageIndex = Math.min(page, Math.max(0, Math.ceil(this.shelfEntries.length / 50) - 1));
+       this.groupNameDraft = '';
+       this.renamingGroupId = '';
+       this.showNotice('分组名称已更新');
+@@ -1895,6 +2045,7 @@
+         returnRoute === 'statistics' && origin === 'statistics' ? 'statistics' :
+         returnRoute === 'bookDetail' && origin === 'bookDetail' && this.detailBookId === book.id && this.detailSessionId.length > 0 ? 'bookDetail' : 'shelf';
+       this.readerDetailSessionId = this.readerReturnRoute === 'bookDetail' ? detailSession : '';
++      this.readerShelfPage = this.readerReturnRoute === 'shelf' ? this.shelfPageIndex : 0;
+       if (this.readerDetailSessionId.length > 0) void this.releaseDetailCoverPixelMap();
+       this.readerStartLocation = location;
+       this.resetReaderStartup();
+@@ -2952,6 +3103,7 @@
+       if (returnRoute === 'bookDetail' && (!this.applicationVisible || this.readerDetailSessionId !== this.detailSessionId)) return;
+       this.readerDetailSessionId = '';
+       this.route = returnRoute;
++      if (returnRoute === 'shelf') this.shelfPageIndex = Math.min(this.readerShelfPage, Math.max(0, Math.ceil(this.shelfEntries.length / 50) - 1));
+       if (returnRoute === 'bookNotes') await this.reloadLibraryNotes();
+       if (returnRoute === 'statistics') await this.reloadStatistics();
+       if (returnRoute === 'bookDetail') await this.reloadBookDetail();
+@@ -3332,7 +3484,7 @@
+   }
+ 
+   onBackPress(): boolean {
+-    if (this.dashboardSaving) return true;
++    if (this.dashboardSaving || this.groupBusy) return true;
+     if (this.route === 'statistics' && this.dashboardEditing) { this.discardDashboard(); return true; }
+     if (this.importingBooks) {
+       this.importCancelRequested = true;
+@@ -3429,6 +3581,7 @@
+       this.route = 'shelf';
+       return true;
+     }
++    if (this.openedShelfGroupId.length > 0) { this.closeShelfFolder(); return true; }
+     return false;
+   }
+ 
+@@ -4446,12 +4599,103 @@
+   }
+ 
+   @Builder
++  private shelfBookCard(book: Book) {
++    Row({ space: 15 }) {
++      Column() {
++        ShelfCover({ coverPath: this.shelfCoverPath(book.id), format: book.format })
++          .onClick((): void => { void this.openBookDetail(book); });
++        Text(book.format.toUpperCase()).fontSize(9).fontColor('#698074').margin({ top: 5 });
++        Button('详情').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').margin({ top: 6 })
++          .height(30).width(62).accessibilityText('查看《' + book.title + '》详情')
++          .onClick((): void => { void this.openBookDetail(book); });
++      }.width(68);
++      Column({ space: 6 }) {
++        Text(book.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#2C4037')
++          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
++          .onClick((): void => { void this.openBookDetail(book); });
++        Text(book.author.length > 0 ? book.author : book.chapterLabel || '本地书籍')
++          .fontSize(12).fontColor('#839087').maxLines(1).width('100%');
++        Row({ space: 6 }) {
++          Text('分组 · ' + this.groupNameForBook(book.id)).fontSize(11).fontColor('#748579')
++            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
++          if (this.openedShelfGroupId.length > 0) {
++            Button('移出').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4').height(28)
++              .enabled(!this.groupBusy).accessibilityText('将《' + book.title + '》移出文件夹')
++              .onClick((): void => { void this.moveBookOutOfFolder(book); });
++          }
++          Button('调整分组').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4')
++            .borderRadius(11).height(28).onClick((): void => { this.openBookGroup(book); });
++        }.width('100%');
++        Row({ space: 5 }) {
++          ForEach(this.tagsForBook(book.id).slice(0, 3), (tag: BookTag) => {
++            Text(tag.name).fontSize(10).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).padding(4).borderRadius(7)
++              .backgroundColor(tag.color).fontColor(this.tagTextColor(tag.color)).constraintSize({ maxWidth: 70 });
++          }, (tag: BookTag): string => tag.id + ':' + tag.name + ':' + tag.color + ':' + tag.bookCount.toString());
++          Blank();
++          Button('标签').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4').height(26)
++            .onClick((): void => { this.openTagPanel(book); });
++        }.width('100%');
++        Row({ space: 8 }) {
++          Progress({ value: book.progress * 100, total: 100, type: ProgressType.Linear })
++            .color('#6C9380').backgroundColor('#E2E8DF').layoutWeight(1).height(4);
++          Text(Math.round(book.progress * 100).toString() + '%').fontSize(11).fontColor('#789083');
++        }.width('100%');
++        Row({ space: 8 }) {
++          Text(this.formatSize(book.size)).fontSize(11).fontColor('#A0A9A0');
++          Blank();
++          Button('移除').fontSize(11).fontColor('#8A766A').backgroundColor('#F1ECE4')
++            .borderRadius(12).onClick((): void => { this.requestRemoveBook(book); });
++          Button(book.progress > 0 ? '继续阅读' : '开始阅读').fontSize(12).fontColor('#FFFFFF')
++            .backgroundColor('#315D53').borderRadius(13).onClick((): void => { this.openBook(book); });
++        }.width('100%');
++      }.alignItems(HorizontalAlign.Start).layoutWeight(1);
++    }.padding(14).width('100%').backgroundColor('#FFFEFA').borderRadius(18)
++      .shadow({ radius: 12, color: '#0D000000', offsetY: 3 })
++      .draggable(this.canOrganizeShelf())
++      .onDragStart((_event: DragEvent): DragItemInfo => this.startShelfBookDrag(book))
++      .onDrop((_event: DragEvent): void => { void this.dropShelfBook(book); })
++      .onDragEnd((): void => { this.shelfDraggedBookId = ''; });
++  }
++
++  @Builder
++  private shelfFolderCard(entry: ShelfEntry) {
++    Column({ space: 10 }) {
++      Column({ space: 8 }) {
++        Row({ space: 8 }) {
++          ForEach(entry.books.slice(0, 2), (book: Book) => {
++            ShelfCover({ coverPath: this.shelfCoverPath(book.id), format: book.format });
++          }, (book: Book): string => this.shelfBookKey(book));
++        }
++        if (entry.books.length > 2) {
++          Row({ space: 8 }) {
++            ForEach(entry.books.slice(2, 4), (book: Book) => {
++              ShelfCover({ coverPath: this.shelfCoverPath(book.id), format: book.format });
++            }, (book: Book): string => this.shelfBookKey(book));
++          }
++        }
++      }.width('100%').alignItems(HorizontalAlign.Start);
++      Row({ space: 10 }) {
++        Column({ space: 5 }) {
++          Text(entry.name).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#2C4037').maxLines(2);
++          Text(entry.books.length.toString() + ' 本匹配的书籍').fontSize(12).fontColor('#718077');
++        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
++        Button('打开文件夹').fontSize(12).fontColor('#FFFFFF').backgroundColor('#315D53')
++          .enabled(!this.groupBusy).onClick((): void => { this.openShelfFolder(entry.groupId); });
++      }.width('100%');
++    }.padding(16).width('100%').backgroundColor('#E6ECE1').borderRadius(18)
++      .accessibilityText('文件夹“' + entry.name + '”，' + entry.books.length.toString() + '本匹配书籍')
++      .onClick((): void => { this.openShelfFolder(entry.groupId); })
++      .onDrop((_event: DragEvent): void => { void this.dropShelfBook(entry.books[0]); });
++  }
++
++  @Builder
+   private shelfPage() {
+     Column() {
+       Row({ space: 8 }) {
+         Column({ space: 4 }) {
+           Text($r('app.string.app_name')).fontSize(13).fontColor('#769086').fontWeight(FontWeight.Medium);
+-          Text('我的书架').fontSize(29).fontWeight(FontWeight.Bold).fontColor('#273A32');
++          Text(this.openedShelfGroupId.length > 0 ? this.openedShelfGroupName() : '我的书架')
++            .fontSize(29).fontWeight(FontWeight.Bold).fontColor('#273A32').maxLines(2);
+         }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+         Button('分组').fontSize(13).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(16)
+           .onClick((): void => { this.openGroupPanel(); });
+@@ -4459,6 +4703,29 @@
+           .fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(18)
+           .onClick((): void => { this.pickAndImport(); });
+       }.width('100%').padding({ left: 22, right: 22, top: 24, bottom: 16 });
++      Row({ space: 8 }) {
++        if (this.openedShelfGroupId.length > 0) {
++          Button('‹ 书架').fontSize(12).enabled(!this.groupBusy).onClick((): void => { this.closeShelfFolder(); });
++          Button('改名').fontSize(12).enabled(!this.groupBusy).onClick((): void => { this.editShelfFolder(); });
++          Button(this.confirmDeleteGroupId === this.openedShelfGroupId ? '确认解散' : '解散').fontSize(12).fontColor('#8A6255')
++            .enabled(!this.groupBusy).onClick((): void => { void this.dissolveShelfFolder(); });
++        } else {
++          Text('长按拖书到另一本书或文件夹归组').fontSize(12).fontColor('#718077').layoutWeight(1);
++        }
++        Button('刷新').fontSize(12).enabled(!this.groupBusy && !this.isLoading)
++          .onClick((): void => { void this.reloadShelfOrganization(); });
++      }.width('100%').padding({ left: 22, right: 22, bottom: 10 });
++      if (this.openedShelfGroupId.length > 0) {
++        Text('当前筛选显示 ' + this.shelfEntries.length.toString() + ' / ' + this.shelfFolderMemberCount().toString() + ' 本')
++          .fontSize(12).fontColor('#718077').width('100%').padding({ left: 22, right: 22, bottom: 8 });
++      }
++      if (this.confirmDeleteGroupId.length > 0 && this.confirmDeleteGroupId === this.openedShelfGroupId) {
++        Row({ space: 8 }) {
++          Text('解散会移出全部成员，书籍、进度和笔记保留。').fontSize(12).fontColor('#8A6255').layoutWeight(1);
++          Button('取消').fontSize(12).enabled(!this.groupBusy).onClick((): void => { this.confirmDeleteGroupId = ''; });
++        }.width('100%').padding({ left: 22, right: 22, bottom: 8 });
++      }
++      if (this.groupBusy) LoadingProgress().width(24).height(24).color('#315D53');
+       Row({ space: 8 }) {
+         Button(this.duplicateImportPolicy === 'skip' ? '跳过重复文件 ✓' : '重复文件：刷新原书缓存')
+           .fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').borderRadius(14)
+@@ -4541,7 +4808,7 @@
+           Button('选择本地书籍').fontColor('#FFFFFF').backgroundColor('#315D53').borderRadius(18)
+             .onClick((): void => { this.pickAndImport(); });
+         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).padding(28);
+-      } else if (this.shelfBooks.length === 0) {
++      } else if (this.shelfEntries.length === 0) {
+         Column({ space: 12 }) {
+           Text('没有匹配的书籍').fontSize(17).fontWeight(FontWeight.Medium).fontColor('#35473E');
+           Text('试试清空搜索词或切换格式、进度筛选。').fontSize(13).fontColor('#819087');
+@@ -4550,66 +4817,22 @@
+         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+       } else {
+         List({ space: 12 }) {
+-          ForEach(this.visibleShelf(), (book: Book) => {
++          ForEach(this.visibleShelfEntries(), (entry: ShelfEntry) => {
+             ListItem() {
+-              Row({ space: 15 }) {
+-                Column() {
+-                  ShelfCover({ coverPath: this.shelfCoverPath(book.id), format: book.format })
+-                    .onClick((): void => { void this.openBookDetail(book); });
+-                  Text(book.format.toUpperCase()).fontSize(9).fontColor('#698074').margin({ top: 5 });
+-                  Button('详情').fontSize(12).fontColor('#315D53').backgroundColor('#E5ECE4').margin({ top: 6 })
+-                    .height(30).width(62).accessibilityText('查看《' + book.title + '》详情')
+-                    .onClick((): void => { void this.openBookDetail(book); });
+-                }.width(68);
+-                Column({ space: 6 }) {
+-                  Text(book.title).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#2C4037')
+-                    .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+-                  Text(book.author.length > 0 ? book.author : book.chapterLabel || '本地书籍')
+-                    .fontSize(12).fontColor('#839087').maxLines(1).width('100%');
+-                  Row({ space: 6 }) {
+-                    Text('分组 · ' + this.groupNameForBook(book.id)).fontSize(11).fontColor('#748579')
+-                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
+-                    Button('调整分组').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4')
+-                      .borderRadius(11).height(28).onClick((): void => { this.openBookGroup(book); });
+-                  }.width('100%');
+-                  Row({ space: 5 }) {
+-                    ForEach(this.tagsForBook(book.id).slice(0, 3), (tag: BookTag) => {
+-                      Text(tag.name).fontSize(10).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).padding(4).borderRadius(7)
+-                        .backgroundColor(tag.color).fontColor(this.tagTextColor(tag.color)).constraintSize({ maxWidth: 70 });
+-                    }, (tag: BookTag): string => tag.id + ':' + tag.name + ':' + tag.color + ':' + tag.bookCount.toString());
+-                    Blank();
+-                    Button('标签').fontSize(10).fontColor('#315D53').backgroundColor('#E5ECE4').height(26)
+-                      .onClick((): void => { this.openTagPanel(book); });
+-                  }.width('100%');
+-                  Row({ space: 8 }) {
+-                    Progress({ value: book.progress * 100, total: 100, type: ProgressType.Linear })
+-                      .color('#6C9380').backgroundColor('#E2E8DF').layoutWeight(1).height(4);
+-                    Text(Math.round(book.progress * 100).toString() + '%').fontSize(11).fontColor('#789083');
+-                  }.width('100%');
+-                  Row({ space: 8 }) {
+-                    Text(this.formatSize(book.size)).fontSize(11).fontColor('#A0A9A0');
+-                    Blank();
+-                    Button('移除').fontSize(11).fontColor('#8A766A').backgroundColor('#F1ECE4')
+-                      .borderRadius(12).onClick((): void => { this.requestRemoveBook(book); });
+-                    Button(book.progress > 0 ? '继续阅读' : '开始阅读').fontSize(12).fontColor('#FFFFFF')
+-                      .backgroundColor('#315D53').borderRadius(13).onClick((): void => { this.openBook(book); });
+-                  }.width('100%');
+-                }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+-              }
+-              .padding(14).width('100%').backgroundColor('#FFFEFA').borderRadius(18)
+-              .shadow({ radius: 12, color: '#0D000000', offsetY: 3 });
++              if (entry.books.length > 1) this.shelfFolderCard(entry);
++              else this.shelfBookCard(entry.books[0]);
+             }.width('100%');
+-          }, (book: Book): string => this.shelfBookKey(book));
++          }, (entry: ShelfEntry): string => this.shelfEntryKey(entry));
+         }
+         .width('100%').layoutWeight(1).padding({ left: 18, right: 18, bottom: 18 })
+         .backgroundColor(this.themeBackground()).divider({ strokeWidth: 0, color: '#00000000', startMargin: 0, endMargin: 0 });
+-        if (this.shelfBooks.length > 50) {
++        if (this.shelfEntries.length > 50) {
+           Row({ space: 12 }) {
+             Button('上一页').fontSize(12).enabled(this.shelfPageIndex > 0)
+               .onClick((): void => { this.shelfPageIndex--; });
+-            Text((this.shelfPageIndex + 1).toString() + ' / ' + Math.ceil(this.shelfBooks.length / 50).toString())
++            Text((this.shelfPageIndex + 1).toString() + ' / ' + Math.ceil(this.shelfEntries.length / 50).toString())
+               .fontSize(12).fontColor('#65776D').layoutWeight(1).textAlign(TextAlign.Center);
+-            Button('下一页').fontSize(12).enabled((this.shelfPageIndex + 1) * 50 < this.shelfBooks.length)
++            Button('下一页').fontSize(12).enabled((this.shelfPageIndex + 1) * 50 < this.shelfEntries.length)
+               .onClick((): void => { this.shelfPageIndex++; });
+           }.width('100%').padding({ left: 22, right: 22, bottom: 10 });
+         }

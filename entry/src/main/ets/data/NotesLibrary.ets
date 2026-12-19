@@ -129,8 +129,8 @@ function bookmarkListItem(bookmark: Bookmark): NotesListItem {
   return {
     key: 'bookmark:' + bookmark.id, id: bookmark.id, bookId: bookmark.bookId,
     location: bookmark.location, text: bookmark.excerpt.length > 0 ? bookmark.excerpt : bookmark.label,
-    chapter: bookmark.label, kind: 'bookmark', color: '', note: '',
-    createdAt: bookmark.createdAt, updatedAt: bookmark.createdAt, progress: bookmark.progress
+    chapter: bookmark.label, kind: 'bookmark', color: '', note: bookmark.note ?? '',
+    createdAt: bookmark.createdAt, updatedAt: bookmark.updatedAt ?? bookmark.createdAt, progress: bookmark.progress
   };
 }
 

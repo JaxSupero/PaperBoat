@@ -171,6 +171,7 @@ async function fixture(t, bytes = makeFont()) {
   });
   fs.mkdirSync(f.filesDir); fs.writeFileSync(f.picker, bytes); f.uri = pathToFileURL(f.picker).href;
   const { ReaderFontLibrary } = load('ReaderFontLibrary'); f.parse = load('OpenTypeFont').parseOpenTypeFont;
+  f.limits = load('../model/ReaderFontModels');
   f.open = async () => { const library = new ReaderFontLibrary(); await library.init({ filesDir: f.filesDir }); return library; };
   f.library = await f.open(); f.fontPath = asset => path.join(f.root, asset.id, asset.id + '.' + asset.extension);
   f.metadata = () => fs.existsSync(f.catalog) ? JSON.parse(fs.readFileSync(f.catalog, 'utf8')) : [];
@@ -207,7 +208,7 @@ test('rejects invalid input IDs, raw paths, extensions, signatures and extension
   for (const uri of ['', f.picker, 'https://example.test/font.ttf', 'file://bad\n.ttf']) await assert.rejects(f.library.importUri(uri), /URI/);
   for (const name of ['font.woff', 'font.ttc', '.ttf']) await assert.rejects(f.library.importUri(f.uri, name));
   await assert.rejects(f.library.importUri(f.uri, 'wrong.otf'), /不匹配/);
-  for (const bytes of [Buffer.alloc(31), Buffer.alloc(32), Buffer.alloc(8 * MiB + 1)]) {
+  for (const bytes of [Buffer.alloc(31), Buffer.alloc(32), Buffer.alloc(32 * MiB + 1)]) {
     fs.writeFileSync(f.picker, bytes); await assert.rejects(f.library.importUri(f.uri));
   }
   for (const id of ['../catalog.json', '/private/font', 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA', undefined]) await assert.rejects(f.library.remove(id));
@@ -260,12 +261,66 @@ test('same SHA-256 bytes reuse the original record and remain reusable at 16 fil
   fs.writeFileSync(f.picker, makeFont('Over limit')); await assert.rejects(f.library.importUri(f.uri), /16/); assert.deepEqual(fs.readFileSync(f.catalog), before);
 });
 
-test('enforces 64 MiB and 8 MiB limits while allowing a duplicate at exact capacity', async t => {
+test('enforces 256 MiB and 32 MiB limits while allowing a duplicate at exact capacity', async t => {
   const f = await fixture(t); let first;
-  for (let i = 0; i < 8; i++) { fs.writeFileSync(f.picker, makeFont('Large ' + i, 'ttf', 8 * MiB)); const item = await f.library.importUri(f.uri); if (i === 0) first = item; }
-  assert.equal(f.metadata().reduce((sum, item) => sum + item.size, 0), 64 * MiB);
-  fs.writeFileSync(f.picker, makeFont('Large 0', 'ttf', 8 * MiB)); assert.deepEqual(await f.library.importUri(f.uri), first);
-  fs.writeFileSync(f.picker, makeFont('Too much')); await assert.rejects(f.library.importUri(f.uri), /64 MiB/); assert.equal(f.metadata().length, 8);
+  assert.equal(f.limits.READER_FONT_MAX_BYTES, 32 * MiB);
+  assert.equal(f.limits.READER_FONT_LIBRARY_MAX_BYTES, 256 * MiB);
+  assert.equal(f.limits.READER_FONT_MAX_COUNT, 16);
+  assert.equal(f.limits.READER_FONT_MAX_CHUNK_BYTES, 256 * 1024);
+  for (let i = 0; i < 8; i++) { fs.writeFileSync(f.picker, makeFont('Large ' + i, 'ttf', 32 * MiB)); const item = await f.library.importUri(f.uri); if (i === 0) first = item; }
+  assert.equal(f.metadata().reduce((sum, item) => sum + item.size, 0), 256 * MiB);
+  assert.deepEqual(await (await f.open()).list(), f.metadata(), 'reopening accepts the new exact catalog capacity');
+  fs.writeFileSync(f.picker, makeFont('Large 0', 'ttf', 32 * MiB)); assert.deepEqual(await f.library.importUri(f.uri), first);
+  const before = fs.readFileSync(f.catalog);
+  fs.writeFileSync(f.picker, makeFont('Too much')); await assert.rejects(f.library.importUri(f.uri), /256 MiB/); assert.equal(f.metadata().length, 8);
+  assert.deepEqual(fs.readFileSync(f.catalog), before);
+});
+
+test('accepts a font above the old cap and transfers the exact 32 MiB boundary in bounded chunks', async t => {
+  const f = await fixture(t, makeFont('Above old cap', 'ttf', 8 * MiB + 1));
+  const larger = await f.library.importUri(f.uri);
+  assert.equal(larger.size, 8 * MiB + 1);
+  const bytes = makeFont('Maximum font', 'ttf', 32 * MiB); fs.writeFileSync(f.picker, bytes);
+  const asset = await f.library.importUri(f.uri);
+  let hashes = 0; f.hooks.afterDigest = () => { hashes++; };
+  const transferred = crypto.createHash('sha256');
+  for (let offset = 0; offset < asset.size; offset += 256 * 1024) {
+    const chunk = await f.library.readBase64Chunk(asset.id, offset);
+    const data = Buffer.from(chunk.base64, 'base64');
+    assert.equal(chunk.total, 32 * MiB); assert.equal(chunk.offset, offset);
+    assert.equal(data.length, 256 * 1024); assert.equal(chunk.length, data.length);
+    assert.equal(chunk.eof, offset + data.length === asset.size);
+    assert.deepEqual(data, bytes.subarray(offset, offset + data.length)); transferred.update(data);
+  }
+  assert.equal(hashes, 1, '128 chunks share one verified snapshot');
+  assert.equal(transferred.digest('hex'), asset.sha256);
+});
+
+test('parser accepts exact 32 MiB OTF and rejects one extra byte before parsing or native reads', async t => {
+  const bytes = makeFont('Maximum OTF', 'otf', 32 * MiB); const f = await fixture(t);
+  assert.equal(f.parse(bytes, 'otf').name, 'Maximum OTF');
+  const tooLarge = Buffer.alloc(32 * MiB + 1);
+  assert.throws(() => f.parse(tooLarge, 'ttf'), /32 字节至 32 MiB/);
+  fs.writeFileSync(f.picker, tooLarge); let sourceReads = 0;
+  f.hooks.beforeRead = filename => { if (filename === f.picker) sourceReads++; };
+  await assert.rejects(f.library.importUri(f.uri), /32 字节至 32 MiB/);
+  assert.equal(sourceReads, 0, 'oversize file is rejected before allocating and reading its bytes');
+  assert.deepEqual(f.metadata(), []); assert.deepEqual(f.contents(), []);
+});
+
+test('catalog rejects a font above 32 MiB and a total one byte above 256 MiB', async t => {
+  const f = await fixture(t);
+  const entry = (size, index) => ({ id: crypto.randomUUID(), name: 'Catalog ' + index, extension: 'ttf', size,
+    sha256: crypto.createHash('sha256').update(String(index)).digest('hex') });
+  fs.writeFileSync(f.catalog, JSON.stringify([entry(32 * MiB + 1, 0)]));
+  await assert.rejects(f.library.list(), /无效项目/);
+  const assets = Array.from({ length: 8 }, (_, index) => entry(32 * MiB, index));
+  fs.writeFileSync(f.catalog, JSON.stringify(assets)); assert.deepEqual(await f.library.list(), assets);
+  assets[7].size -= 31; assets.push(entry(32, 8));
+  assert.equal(assets.reduce((sum, asset) => sum + asset.size, 0), 256 * MiB + 1);
+  fs.writeFileSync(f.catalog, JSON.stringify(assets)); const before = fs.readFileSync(f.catalog);
+  await assert.rejects(f.library.list(), /容量上限/); await assert.rejects(f.open(), /容量上限/);
+  assert.deepEqual(fs.readFileSync(f.catalog), before);
 });
 
 test('retains missing and same-size damaged metadata during later imports, and permits removing each', async t => {

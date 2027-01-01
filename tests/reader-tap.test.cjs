@@ -111,17 +111,63 @@ test('tap classification selects edges and center, rejecting selection, controls
   assert.equal(classifyReaderTap({ ...base, viewportWidth: 0 }), '');
 });
 
-test('paginated drag is stopped without blocking scrolled flow or an unmoved touch end', async () => {
-  const { shouldStopPaginatedTouch } = await import('../entry/src/main/resources/rawfile/reader/tap-policy.mjs');
-  assert.equal(shouldStopPaginatedTouch('paginated', 'move', false), true);
-  assert.equal(shouldStopPaginatedTouch('paginated', 'end', true), true);
-  assert.equal(shouldStopPaginatedTouch('paginated', 'end', false), false);
-  assert.equal(shouldStopPaginatedTouch('scrolled', 'move', true), false);
-  assert.equal(shouldStopPaginatedTouch('scrolled', 'end', true), false);
-  assert.match(readerSource, /doc\.addEventListener\('selectionchange'/);
-  assert.match(readerSource, /doc\.addEventListener\('touchmove',[\s\S]*?event\.stopImmediatePropagation\(\);\s*\}, true\);/);
-  assert.doesNotMatch(readerSource.match(/doc\.addEventListener\('touchmove',[\s\S]*?\}, true\);/)?.[0] || '', /preventDefault/);
-  assert.match(readerSource, /doc\.addEventListener\('touchend',[\s\S]*?event\.stopImmediatePropagation\(\);/);
+test('single-finger horizontal swipes respect threshold, axis, selection, RTL and scrolling', async () => {
+  const { classifyReaderSwipe } = await import('../entry/src/main/resources/rawfile/reader/tap-policy.mjs');
+  const base = { startX: 330, startY: 350, endX: 100, endY: 355, startTime: 0, endTime: 180, viewportWidth: 420, flow: 'paginated' };
+  assert.equal(classifyReaderSwipe(base), 'next');
+  assert.equal(classifyReaderSwipe({ ...base, rtl: true }), 'prev');
+  assert.equal(classifyReaderSwipe({ ...base, startX: 100, endX: 330 }), 'prev');
+  assert.equal(classifyReaderSwipe({ ...base, startX: 100, endX: 330, rtl: true }), 'next');
+  for (const change of [{ flow:'scrolled' },{ selected:true },{ interactive:true },{ cancelled:true },{ multitouch:true },
+    { primary:false },{ endTime:421 },{ endTime:-1 },{ endX:300 },{ endY:550 },{ viewportWidth:NaN }]) {
+    assert.equal(classifyReaderSwipe({ ...base, ...change }), '', JSON.stringify(change));
+  }
+});
+
+test('nine-region taps use visible width and height, validate actions, and retain legacy hit regions', async () => {
+  const { classifyReaderTap, normalizeReaderControls } = await import('../entry/src/main/resources/rawfile/reader/tap-policy.mjs');
+  const actions = ['prev', 'toc', 'next', 'bookmarks', 'toolbar', 'search', 'settings', 'none', 'toolbar'];
+  const controls = normalizeReaderControls({ tapZones: actions, keyboardEnabled: false });
+  actions[0] = 'settings';
+  assert.equal(controls.tapZones[0], 'prev', 'Normalization owns a copy of the native array');
+  assert.equal(controls.keyboardEnabled, false);
+  for (let index = 0; index < 9; index++) {
+    const x = (index % 3 + 0.5) * 100;
+    const y = (Math.floor(index / 3) + 0.5) * 200;
+    const input = { startX: x, startY: y, endX: x, endY: y, startTime: 1, endTime: 40,
+      viewportWidth: 300, viewportHeight: 600, controls };
+    assert.equal(classifyReaderTap(input), controls.tapZones[index] === 'none' ? '' : controls.tapZones[index]);
+    assert.equal(classifyReaderTap({ ...input, selected: true }), '');
+    assert.equal(classifyReaderTap({ ...input, interactive: true }), '');
+    assert.equal(classifyReaderTap({ ...input, endY: 600 }), '');
+    assert.equal(classifyReaderTap({ ...input, endX: -1 }), '');
+    assert.equal(classifyReaderTap({ ...input, viewportHeight: 0 }), '');
+  }
+  const bad = normalizeReaderControls({ tapZones: ['evil', 'toc', 'next', 'bookmarks', 'toolbar', 'search', 'settings', 'none', 'toolbar'] });
+  assert.equal(bad.tapZones[0], 'prev');
+  assert.deepEqual(normalizeReaderControls({ tapZones: ['none'] }).tapZones,
+    ['prev', 'toolbar', 'next', 'prev', 'toolbar', 'next', 'prev', 'toolbar', 'next']);
+  assert.equal(normalizeReaderControls(), null);
+  const edge = { startX: 90, startY: 10, endX: 90, endY: 10, startTime: 1, endTime: 40,
+    viewportWidth: 300, viewportHeight: 600 };
+  assert.equal(classifyReaderTap(edge), 'toolbar', 'Old clients keep 28 percent edge width');
+  assert.equal(classifyReaderTap({ ...edge, controls: normalizeReaderControls({}) }), 'prev', 'Configured hosts get equal thirds');
+});
+
+test('keyboard policy preserves editing, selection, composition and shortcuts', async () => {
+  const { readerKeyAction, isReaderInputTarget } = await import('../entry/src/main/resources/rawfile/reader/tap-policy.mjs');
+  for (const key of ['ArrowRight', 'PageDown', ' ']) assert.equal(readerKeyAction({ key }), 'next');
+  for (const key of ['ArrowLeft', 'PageUp']) assert.equal(readerKeyAction({ key }), 'prev');
+  assert.equal(readerKeyAction({ key: 'Enter' }), '');
+  for (const flag of ['interactive', 'selected', 'defaultPrevented', 'isComposing', 'ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
+    assert.equal(readerKeyAction({ key: 'ArrowRight', [flag]: true }), '', flag);
+  }
+  assert.equal(readerKeyAction({ key: 'PageDown', enabled: false }), '');
+  assert.equal(isReaderInputTarget({ nodeType: 1, isContentEditable: true }), true);
+  const input = { nodeType: 1, closest: selector => selector.includes('input') ? {} : null };
+  assert.equal(isReaderInputTarget(input), true);
+  assert.equal(isReaderInputTarget({ nodeType: 3, parentElement: input }), true);
+  assert.equal(isReaderInputTarget({ nodeType: 1, closest: () => null }), false);
 });
 
 test('packaged reader allowlist contains only the exact tap policy module', () => {

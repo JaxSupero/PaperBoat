@@ -1,5 +1,7 @@
 # 本地存储与 TXT 导入
 
+2026-12-30新增自定义CSS可选偏好：`reading` JSON中的`customCss: { enabled, text }`，不改变v9数据库。旧四字段JSON原形保留；仅对象值进入归一，文本限32768个UTF-16代码单元、拒绝NUL/超限、归一换行、严格布尔开关。停用保留文本，保存前复制并沿用Preferences串行队列和flush；加载不重写磁盘。真实文件重开及与书籍进度/其它偏好的共存见[本批验证](<custom-css-verification.md>)。
+
 数据层采用 API 12 已提供的能力，编译目标为本机 API 26。UIAbility 与页面共用 `readerRuntime` 单例及其 `ReaderStore`，页面初始化时调用 `await readerRuntime.init(context)`。系统文件选择器由 ArkUI 层调用，将返回的 URI 传给 `importUri`；不需要申请全盘存储权限。
 
 ## 文件与数据库
@@ -150,9 +152,9 @@ await store.flush(); // 等待此前发起的写入；显式退出时可使用
 
 ## 本地字体文件
 
-[ReaderFontLibrary](<../entry/src/main/ets/data/ReaderFontLibrary.ets>)独立管理 `filesDir/reader-fonts/<UUID>/<UUID>.ttf|otf`，单项8MiB、16项、当前引用payload总64MiB，按完整SHA-256复用重复内容。内部名称来自[SFNT结构解析](<../entry/src/main/ets/data/OpenTypeFont.ets>)，不作为路径。元数据更新在独占创建的 `catalog-<12位序号>-<UUID>` 目录写临时文件、fsync/关闭、rename到此前不存在的catalog.json；旧代数保留，最高已提交代数损坏即拒绝，未提交目录忽略且保留。当前没有GC，历史目录与扫描成本增长；文件fsync不等于目录项掉电持久性。
+[ReaderFontLibrary](<../entry/src/main/ets/data/ReaderFontLibrary.ets>)独立管理 `filesDir/reader-fonts/<UUID>/<UUID>.ttf|otf`，单项32MiB、16项、当前引用payload总256MiB，按完整SHA-256复用重复内容；原生、SFNT结构检查和Web接收上限统一，单块最多256KiB。该限额不包含历史目录和遗留文件。内部名称来自[SFNT结构解析](<../entry/src/main/ets/data/OpenTypeFont.ets>)，不作为路径。元数据更新在独占创建的 `catalog-<12位序号>-<UUID>` 目录写临时文件、fsync/关闭、rename到此前不存在的catalog.json；旧代数保留，最高已提交代数损坏即拒绝，未提交目录忽略且保留。当前没有GC，历史目录与扫描成本增长；文件fsync不等于目录项掉电持久性。上限从8/64MiB调整至32/256MiB的本地证据见[本批验证](<cover-font-insets-verification-20270101.md>)；历史字体批次记录保留当时限额。
 
-`init(context)`、`list()`、`importUri(uri,displayName='')`、`readBase64Chunk(id,offset,length=262144)` 和 `remove(id)` 共享进程内串行队列。每次分块重读元数据，首次完整核验并捕获最多8MiB快照，后续返回该快照，EOF/新传输/移除时清空。失效资产仍可列出及删除；删除先提交新目录记录再尽力回收受控文件，未知文件不递归清理。UUID、目录inode、文件类型/大小与摘要限制私有资源访问；这不是跨进程锁或完整字体引擎，真机语义和异常掉电仍待验。详见[本批提交规则和证据](<font-custom-verification.md>)。
+`init(context)`、`list()`、`importUri(uri,displayName='')`、`readBase64Chunk(id,offset,length=262144)` 和 `remove(id)` 共享进程内串行队列。每次分块重读元数据，首次完整核验并捕获最多32MiB快照，后续返回该快照，EOF/新传输/移除时清空。失效资产仍可列出及删除；删除先提交新目录记录再尽力回收受控文件，未知文件不递归清理。UUID、目录inode、文件类型/大小与摘要限制私有资源访问；这不是跨进程锁或完整字体引擎，真机语义、32MiB字体的解码与内存性能和异常掉电仍待验。详见[历史提交规则和证据](<font-custom-verification.md>)及[本批扩容验证](<cover-font-insets-verification-20270101.md>)。
 
 ## 与阅读引擎的协议
 
@@ -162,7 +164,7 @@ Web 发出 `chapterRequest {bookId,index,requestId}` 后，原生调用 `readTxt
 
 Web 的 `relocate {bookId,location,fraction,label,index,excerpt}` 对应 `saveProgress(bookId,location,fraction,label)`。CFI 不在原生层改写；空 location 不覆盖已保存位置。书签可使用同一事件的 location、label、fraction、excerpt。
 
-EPUB 使用 `readBookBase64Chunk` 分块传输。该 API 返回 `{offset,length,total,base64,eof}`，默认每块 49152 字节。每块重新打开独立 FD，按绝对 offset 读取，避免与其他读取共享文件游标。完整的 EPUB 容器、章节、图片、脚注与字体解析由 foliate-js 完成，数据层仅检查 ZIP 起始标记。
+EPUB 使用 `readBookBase64Chunk` 分块传输。该 API 返回 `{offset,length,total,base64,eof}`，默认每块 196608 字节（192KiB）。每块重新打开独立 FD，按绝对 offset 读取，避免与其他读取共享文件游标。完整的 EPUB 容器、章节、图片、脚注与字体解析由 foliate-js 完成，数据层仅检查 ZIP 起始标记。
 
 ## TXT 处理规则与边界
 

@@ -3,13 +3,10 @@ import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { BusinessError } from '@kit.BasicServicesKit';
-import { ReaderFontAsset, ReaderFontChunk, ReaderFontExtension } from '../model/ReaderFontModels';
+import { ReaderFontAsset, ReaderFontChunk, ReaderFontExtension, READER_FONT_MAX_BYTES,
+  READER_FONT_LIBRARY_MAX_BYTES, READER_FONT_MAX_COUNT, READER_FONT_MAX_CHUNK_BYTES } from '../model/ReaderFontModels';
 import { ParsedOpenTypeFont, parseOpenTypeFont } from './OpenTypeFont';
 
-const MAX_FONT_BYTES: number = 8 * 1024 * 1024;
-const MAX_LIBRARY_BYTES: number = 64 * 1024 * 1024;
-const MAX_FONT_COUNT: number = 16;
-const MAX_CHUNK_BYTES: number = 256 * 1024;
 const MAX_CATALOG_BYTES: number = 32768;
 const FONT_ID: RegExp = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -108,9 +105,11 @@ export class ReaderFontLibrary {
           await this.assertSourceUnchanged(source.fd, before, digest);
           return duplicate;
         }
-        if (assets.length >= MAX_FONT_COUNT) throw new Error('最多管理 16 个字体文件');
+        if (assets.length >= READER_FONT_MAX_COUNT) throw new Error('最多管理 ' + READER_FONT_MAX_COUNT.toString() + ' 个字体文件');
         const total: number = assets.reduce((sum: number, item: ReaderFontAsset): number => sum + item.size, 0);
-        if (total + before.size > MAX_LIBRARY_BYTES) throw new Error('字体库总容量上限为 64 MiB');
+        if (total + before.size > READER_FONT_LIBRARY_MAX_BYTES) {
+          throw new Error('字体库总容量上限为 ' + (READER_FONT_LIBRARY_MAX_BYTES / (1024 * 1024)).toString() + ' MiB');
+        }
         const id: string = this.uuid();
         owned = this.createOwnedDirectory(id);
         path = this.fontPath(id, extension);
@@ -150,9 +149,9 @@ export class ReaderFontLibrary {
     });
   }
 
-  readBase64Chunk(id: string, offset: number, length: number = MAX_CHUNK_BYTES): Promise<ReaderFontChunk> {
+  readBase64Chunk(id: string, offset: number, length: number = READER_FONT_MAX_CHUNK_BYTES): Promise<ReaderFontChunk> {
     if (typeof id !== 'string' || !FONT_ID.test(id) || !Number.isSafeInteger(offset) || offset < 0 ||
-      !Number.isSafeInteger(length) || length <= 0 || length > MAX_CHUNK_BYTES) {
+      !Number.isSafeInteger(length) || length <= 0 || length > READER_FONT_MAX_CHUNK_BYTES) {
       return Promise.reject(new Error('字体分块请求无效；每块最多 262144 字节'));
     }
     return this.enqueue(async (): Promise<ReaderFontChunk> => {
@@ -160,7 +159,7 @@ export class ReaderFontLibrary {
       const asset: ReaderFontAsset | undefined = assets.find((item: ReaderFontAsset): boolean => item.id === id);
       if (asset === undefined) { this.snapshot = undefined; throw new Error('字体不存在'); }
       if (offset > asset.size) throw new Error('字体分块位置无效');
-      // Each transfer owns one verified snapshot (at most 8 MiB), never mutable disk slices.
+      // Each transfer owns one verified snapshot (at most 32 MiB), never mutable disk slices.
       // Offset zero always starts a fresh transfer; the first nonzero request also verifies all bytes.
       if (offset === 0 || this.snapshot?.id !== asset.id || this.snapshot?.size !== asset.size ||
         this.snapshot?.sha256 !== asset.sha256) this.snapshot = undefined;
@@ -285,8 +284,8 @@ export class ReaderFontLibrary {
   }
 
   private assertFontSize(stat: fileIo.Stat): void {
-    if (!stat.isFile() || !Number.isSafeInteger(stat.size) || stat.size < 32 || stat.size > MAX_FONT_BYTES) {
-      throw new Error('字体文件须为 32 字节至 8 MiB');
+    if (!stat.isFile() || !Number.isSafeInteger(stat.size) || stat.size < 32 || stat.size > READER_FONT_MAX_BYTES) {
+      throw new Error('字体文件须为 32 字节至 ' + (READER_FONT_MAX_BYTES / (1024 * 1024)).toString() + ' MiB');
     }
   }
 
@@ -373,7 +372,7 @@ export class ReaderFontLibrary {
     } finally { await fileIo.close(file); }
     let parsed: ReaderFontAsset[];
     try { parsed = JSON.parse(value) as ReaderFontAsset[]; } catch (_) { throw new Error('字体目录记录无法解析'); }
-    if (!Array.isArray(parsed) || parsed.length > MAX_FONT_COUNT) throw new Error('字体目录记录超出范围');
+    if (!Array.isArray(parsed) || parsed.length > READER_FONT_MAX_COUNT) throw new Error('字体目录记录超出范围');
     const result: ReaderFontAsset[] = [];
     const ids: Set<string> = new Set<string>();
     const digests: Set<string> = new Set<string>();
@@ -382,14 +381,14 @@ export class ReaderFontLibrary {
       if (item === null || typeof item !== 'object' || typeof item.id !== 'string' || !FONT_ID.test(item.id) || ids.has(item.id) ||
         (item.extension !== 'ttf' && item.extension !== 'otf') || typeof item.name !== 'string' ||
         item.name.trim().length === 0 || item.name.length > 80 || /[\u0000-\u001f\u007f]/.test(item.name) ||
-        !Number.isSafeInteger(item.size) || item.size < 32 || item.size > MAX_FONT_BYTES ||
+        !Number.isSafeInteger(item.size) || item.size < 32 || item.size > READER_FONT_MAX_BYTES ||
         typeof item.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(item.sha256) || digests.has(item.sha256)) {
         throw new Error('字体目录记录包含无效项目');
       }
       ids.add(item.id);
       digests.add(item.sha256);
       total += item.size;
-      if (total > MAX_LIBRARY_BYTES) throw new Error('字体目录记录超过容量上限');
+      if (total > READER_FONT_LIBRARY_MAX_BYTES) throw new Error('字体目录记录超过容量上限');
       result.push({ id: item.id, name: item.name, extension: item.extension, size: item.size, sha256: item.sha256 });
     }
     return result;

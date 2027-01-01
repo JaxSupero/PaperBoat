@@ -36,6 +36,9 @@ const pageOutput = transpile(pageLogic, pagePath);
 const modelPath = path.join(sourceRoot, 'model/ReaderModels.ets');
 const modelModule = { exports: {} };
 new Function('module', 'exports', transpile(fs.readFileSync(modelPath, 'utf8'), modelPath))(modelModule, modelModule.exports);
+const fontModelPath = path.join(sourceRoot, 'model/ReaderFontModels.ets');
+const fontModelModule = { exports: {} };
+new Function('module', 'exports', transpile(fs.readFileSync(fontModelPath, 'utf8'), fontModelPath))(fontModelModule, fontModelModule.exports);
 const readerValidationPath = path.join(sourceRoot, 'data/ReaderValidation.ets');
 const readerValidationModule = { exports: {} };
 new Function('require', 'module', 'exports', transpile(fs.readFileSync(readerValidationPath, 'utf8'), readerValidationPath))(name => {
@@ -626,7 +629,12 @@ function createHarness() {
       async close(file) { calls.push(['fileClose', file.fd]); }
     } },
     '@kit.ArkWeb': { webview: { WebviewController: HostWebviewController } },
-    '@kit.ArkUI': { promptAction: { showToast(value) { toasts.push(clone(value)); calls.push(['toast']); } } },
+    '@kit.ArkUI': { window: { findWindow(name) {
+      calls.push(['findWindow', name]);
+      if (hooks.findWindow) return hooks.findWindow(name);
+      return { async setWindowSystemBarProperties(value) { calls.push(['systemBars', clone(value)]);
+        if (hooks.systemBars) await hooks.systemBars(value); } };
+    } }, promptAction: { showToast(value) { toasts.push(clone(value)); calls.push(['toast']); } } },
     '@kit.BasicServicesKit': { pasteboard: {
       MIMETYPE_TEXT_PLAIN: 'text/plain', ShareOption: { LOCALDEVICE: 1 },
       createData(_mimeType, value) {
@@ -637,6 +645,7 @@ function createHarness() {
         if (hooks.pasteboardSet) await hooks.pasteboardSet(data); } }; }
     } },
     '../model/ReaderModels': modelModule.exports,
+    '../model/ReaderFontModels': fontModelModule.exports,
     '../data/ReaderValidation': readerValidationModule.exports,
     '../model/HomeNavigationModels': navigationModule.exports,
     '../data/ReadingStatistics': statisticsModule.exports,
@@ -649,7 +658,7 @@ function createHarness() {
      '../data/BookTags': bookTagsModule.exports,
      '../data/NoteTransfer': noteTransferModule.exports,
      '../data/NotesImport': notesImportModule.exports,
-    '../data/ReaderStore': {},
+    '../data/ReaderStore': { BOOK_TRANSFER_CHUNK_BYTES: 196608 },
     '../data/ReaderFontLibrary': { ReaderFontLibrary: HostReaderFontLibrary },
     '../data/NotesLibrary': notesLibraryModule.exports,
     '../data/NotesExport': notesExportModule.exports,
@@ -678,7 +687,8 @@ function createHarness() {
     () => ({})
   );
   const page = new module.exports.Index();
-  page.getUIContext = () => ({ getPromptAction: () => kits['@kit.ArkUI'].promptAction, getHostContext: () => ({}) });
+  page.getUIContext = () => ({ getPromptAction: () => kits['@kit.ArkUI'].promptAction, getHostContext: () => ({}),
+    getWindowName: () => hooks.windowName ?? 'paperboat-main' });
   for (const name of ['handleReaderEvent', 'acceptTocBatch', 'visibleToc', 'requestSnapshot', 'toggleBookmark', 'closeReader']) {
     assert.equal(typeof page[name], 'function', 'execute actual page method ' + name);
   }
@@ -1336,6 +1346,41 @@ test('EPUB metadata refresh preserves the latest CFI and notes export reads the 
   assert.equal(output.notes.length, 1); assert.equal(output.notes[0].content, note.text);
   assert.equal(output.notes[0].updateTime, new Date(note.updatedAt).toISOString());
   assert.equal(h.calls.filter(c => c[0] === 'fileClose').length, 1);
+});
+
+test('opened restores annotations before changed metadata and avoids refreshing the whole shelf', async () => {
+  const h = createHarness(); const book = bookFixture(); await h.openReadyBook(book);
+  h.calls.length = 0;
+  await h.page.handleReaderEvent(eventFor(h.page, 'opened', { metadata: { title: '新标题', author: '作者' } }));
+  const annotations = h.calls.findIndex(c => c[0] === 'getAnnotations');
+  const metadata = h.calls.findIndex(c => c[0] === 'updateMetadata');
+  assert.ok(annotations >= 0 && metadata > annotations);
+  assert.equal(h.calls.some(c => c[0] === 'listBooks' || c[0] === 'listBookCovers'), false);
+  assert.equal(h.page.activeBook.title, '新标题');
+  h.calls.length = 0;
+  await h.page.handleReaderEvent(eventFor(h.page, 'opened', { metadata: { title: '新标题', author: '作者' } }));
+  assert.equal(h.calls.some(c => c[0] === 'updateMetadata'), false, 'unchanged metadata requires no write');
+  assert.equal(h.page.annotationsInitializing, false);
+});
+
+test('EPUB opening uses bounded larger chunks and waits for each acknowledgement', async () => {
+  const h = createHarness(); const book = bookFixture(); book.size = 10 * 1024 * 1024;
+  const reads = []; const acknowledgement = deferred();
+  h.hooks.chunk = (_bookId, offset, length) => {
+    reads.push({ offset, length });
+    const count = Math.min(length, book.size - offset);
+    return { length: count, base64: Buffer.alloc(count).toString('base64') };
+  };
+  h.hooks.command = command => command.type === 'chunk' && reads.length === 1 ? acknowledgement.promise : 'accepted';
+  await h.page.openBook(book); h.hooks.ready = true;
+  const opening = h.page.probeReaderStartup(h.page.activeSessionId); await turn();
+  assert.equal(reads.length, 1, 'no next read while the Web acknowledgement is pending');
+  assert.equal(h.commands.filter(c => c.type === 'end').length, 0);
+  acknowledgement.resolve('accepted'); await opening;
+  assert.equal(reads.length, 54, '10 MiB previously required 214 round trips');
+  assert.ok(reads.every((read, index) => read.length === 196608 && read.offset === index * 196608));
+  assert.ok(h.commands.filter(c => c.type === 'chunk').every(c => c.data.length <= 300000));
+  assert.equal(h.commands.filter(c => c.type === 'end').length, 1);
 });
 
 test('same-selection draft edits during DB or Web acknowledgement remain pending and reuse the committed annotation', async () => {
@@ -4136,6 +4181,65 @@ test('reader typography patches are bounded, persisted and sent without losing l
   assert.deepEqual(h.commands.at(-1).settings.typography, expectedTypography);
 });
 
+test('lighting and page motion patch legacy settings while later theme, font and flow choices preserve effects', async () => {
+  const h = createHarness();
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('effects'); h.page.activeSessionId = 'effects-session';
+  assert.deepEqual(h.page.readerEffects(), modelModule.exports.defaultReaderEffects());
+  assert.equal(Object.hasOwn(h.page.settings, 'effects'), false);
+  await h.page.patchReaderEffects({ immersiveLight: false, lightIntensity: 82.7, lightWarmth: -4, pageAnimation: 'fade' });
+  const effects = { immersiveLight: false, lightIntensity: 83, lightWarmth: 0, pageAnimation: 'fade' };
+  assert.deepEqual(h.page.settings.effects, effects);
+  assert.deepEqual(h.savedReaderSettings.at(-1).effects, effects);
+  assert.deepEqual(h.commands.at(-1).settings.effects, effects);
+  await h.page.changeFont(1); await h.page.cycleTheme(); await h.page.toggleFlow();
+  await h.page.patchReaderTypography({ topMargin: 40 });
+  assert.deepEqual(h.page.settings.effects, effects);
+  assert.deepEqual(h.commands.at(-1).settings.effects, effects);
+  assert.equal(h.page.settings.typography.topMargin, 40);
+});
+
+test('lighting saves retain typography, CSS and tap controls and rollback a failed preference write', async () => {
+  const h = createHarness();
+  h.page.applicationVisible = true;
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('light-failure'); h.page.activeSessionId = 'light-failure-session';
+  const typography = { ...modelModule.exports.defaultReaderTypography(), sideMargin: 14 };
+  const customCss = { enabled: true, text: 'p { color: inherit; }' };
+  const controls = modelModule.exports.defaultReaderControls();
+  h.page.settings = { ...h.page.settings, typography, customCss, controls };
+  await h.page.patchReaderEffects({ lightWarmth: 100 });
+  assert.deepEqual(h.page.settings.typography, typography);
+  assert.deepEqual(h.page.settings.customCss, customCss);
+  assert.deepEqual(h.page.settings.controls, controls);
+  const confirmed = clone(h.page.settings);
+  const commandCount = h.commands.length;
+  h.hooks.saveSettings = async () => { throw new Error('disk unavailable'); };
+  assert.equal(await h.page.patchReaderEffects({ immersiveLight: false }), false);
+  assert.deepEqual(h.page.settings, confirmed);
+  assert.equal(h.commands.length, commandCount);
+  assert.match(h.page.noticeText, /阅读设置未能确认保存/);
+});
+
+test('rapid lighting changes retain the latest levels and cannot send to a replaced reader session', async () => {
+  const h = createHarness();
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('rapid-light'); h.page.activeSessionId = 'rapid-light-session';
+  const first = deferred(); const second = deferred();
+  let writes = 0; h.hooks.saveSettings = () => (++writes === 1 ? first.promise : second.promise);
+  const older = h.page.patchReaderEffects({ lightIntensity: 10 });
+  const newer = h.page.patchReaderEffects({ lightWarmth: 90 });
+  first.resolve(); await older;
+  assert.equal(h.commands.some(item => item.type === 'settings'), false);
+  second.resolve(); await newer;
+  const commands = h.commands.filter(item => item.type === 'settings');
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].settings.effects.lightIntensity, 10);
+  assert.equal(commands[0].settings.effects.lightWarmth, 90);
+  const gate = deferred(); h.hooks.saveSettings = () => gate.promise;
+  const saving = h.page.patchReaderEffects({ pageAnimation: 'none' });
+  h.page.activeSessionId = 'another-session';
+  gate.resolve(); await saving;
+  assert.equal(h.commands.filter(item => item.type === 'settings').length, 1);
+});
+
 test('ReaderValidation keeps old payloads compact and rejects malformed typography values', () => {
   const legacy = { fontSize: 14, lineHeight: 1.2, theme: 'dark', flow: 'scrolled' };
   assert.deepEqual(readerValidationModule.exports.normalizeSettings(legacy), legacy);
@@ -4380,6 +4484,41 @@ test('font reply rejects malformed or unselected requests and filters each read 
   assert.equal(h.commands.filter(command => command.type === 'fontChunk').length, 1);
 });
 
+test('system bars target the current page window and track theme changes and failed-save rollback', async () => {
+  const h = createHarness(); h.page.applicationVisible = true;
+  h.page.syncSystemBarStyle();
+  assert.deepEqual(h.calls.filter(c => c[0] === 'findWindow'), [['findWindow', 'paperboat-main']]);
+  const initial = h.calls.find(c => c[0] === 'systemBars')[1];
+  assert.equal(initial.statusBarColor, '#00000000'); assert.equal(initial.navigationBarColor, '#00000000');
+  assert.equal(initial.statusBarContentColor, h.page.themeForeground());
+  assert.equal(await h.page.updateSettings({ ...h.page.settings, theme: 'dark' }), true);
+  const dark = h.calls.filter(c => c[0] === 'systemBars').at(-1)[1];
+  assert.equal(dark.statusBarContentColor, h.page.themeForeground());
+  assert.notEqual(dark.statusBarContentColor, initial.statusBarContentColor);
+  h.hooks.saveSettings = async () => { throw new Error('write unavailable'); };
+  assert.equal(await h.page.updateSettings({ ...h.page.settings, theme: 'paper' }), false);
+  assert.equal(h.page.settings.theme, 'dark');
+  assert.deepEqual(h.calls.filter(c => c[0] === 'systemBars').at(-1)[1], dark);
+});
+
+test('unavailable system-bar APIs never prevent settings persistence or modify another window', async () => {
+  const h = createHarness(); h.page.applicationVisible = true;
+  h.hooks.windowName = ''; h.page.syncSystemBarStyle();
+  assert.equal(h.calls.some(c => c[0] === 'findWindow'), false);
+  h.hooks.windowName = 'paperboat-main'; h.hooks.findWindow = () => { throw new Error('detached'); };
+  assert.equal(await h.page.updateSettings({ ...h.page.settings, theme: 'dark' }), true);
+  h.page.applicationVisible = false; h.calls.length = 0; h.page.syncSystemBarStyle();
+  assert.equal(h.calls.some(c => c[0] === 'findWindow'), false);
+});
+
+test('cover animation preference persists and survives unrelated typography updates', async () => {
+  const h = createHarness();
+  await h.page.patchReaderEffects({ pageAnimation: 'cover' });
+  assert.equal(h.page.readerEffects().pageAnimation, 'cover');
+  await h.page.patchReaderTypography({ letterSpacing: 1.5 });
+  assert.equal(h.savedReaderSettings.at(-1).effects.pageAnimation, 'cover');
+});
+
 test('a pending settings write never sends reader commands after the route changes', async () => {
   const h = createHarness();
   const gate = deferred(); h.hooks.saveSettings = () => gate.promise;
@@ -4422,4 +4561,242 @@ test('rapid settings saves only send the latest values and expose persistence fa
   await h.page.patchReaderTypography({ topMargin: 40 });
   assert.match(h.page.noticeText, /阅读设置未能确认保存/);
   assert.equal(h.commands.filter(item => item.type === 'settings').length, 1, 'Unconfirmed settings are not sent to the renderer');
+});
+
+function prepareCustomCssEditor(h, customCss) {
+  h.page.applicationVisible = true;
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('css-book'); h.page.activeSessionId = 'css-session';
+  h.page.panel = 'settings'; h.page.readerTypographyOpen = true;
+  if (customCss) h.page.settings = { ...h.page.settings, customCss: clone(customCss) };
+  h.page.openReaderCustomCss();
+}
+
+test('custom CSS edits remain a draft until saved, and closing or returning cancels them', async () => {
+  const h = createHarness();
+  h.page.openReaderCustomCss();
+  assert.equal(h.page.readerCustomCssOpen, false, 'entry is scoped to the typography settings');
+  prepareCustomCssEditor(h, { enabled: false, text: 'p { color: blue; }' });
+  assert.equal(h.page.readerCustomCssOpen, true);
+  h.page.editReaderCustomCss('p { color: red; }'); h.page.readerCustomCssEnabled = true;
+  assert.equal(h.page.settings.customCss.text, 'p { color: blue; }');
+  assert.equal(h.savedReaderSettings.length, 0);
+  assert.equal(h.page.onBackPress(), true);
+  assert.equal(h.page.readerCustomCssOpen, false);
+  assert.equal(h.page.readerTypographyOpen, true, 'back closes the top editor first');
+  h.page.openReaderCustomCss();
+  assert.equal(h.page.readerCustomCssText, 'p { color: blue; }');
+  assert.equal(h.page.readerCustomCssEnabled, false);
+  h.page.closeReaderTypography();
+  assert.equal(h.page.readerCustomCssOpen, false);
+  assert.equal(h.page.readerCustomCssText, '');
+});
+
+test('custom CSS save preserves legacy and typography settings, while disabling keeps the text', async () => {
+  const h = createHarness();
+  h.page.settings = { ...modelModule.exports.defaultReaderSettings(), typography: modelModule.exports.defaultReaderTypography() };
+  prepareCustomCssEditor(h);
+  const typography = clone(h.page.settings.typography);
+  h.page.readerCustomCssEnabled = true;
+  h.page.editReaderCustomCss('p {\r\n  color: red !important;\r}\n');
+  await h.page.saveReaderCustomCss();
+  const expected = { enabled: true, text: 'p {\n  color: red !important;\n}\n' };
+  assert.deepEqual(h.page.settings.customCss, expected);
+  assert.deepEqual(h.savedReaderSettings.at(-1).customCss, expected);
+  assert.deepEqual(h.commands.at(-1).settings.customCss, expected);
+  assert.deepEqual(h.page.settings.typography, typography);
+  h.page.readerCustomCssEnabled = false;
+  await h.page.saveReaderCustomCss();
+  assert.deepEqual(h.page.settings.customCss, { ...expected, enabled: false });
+  await h.page.cycleTheme();
+  await h.page.patchReaderTypography({ letterSpacing: 2 });
+  assert.deepEqual(h.commands.at(-1).settings.customCss, { ...expected, enabled: false }, 'other controls preserve CSS');
+  assert.match(h.page.readerCustomCssMessage, /已保存/);
+});
+
+test('invalid custom CSS payloads are bounded without truncation or implicit enablement', async () => {
+  const { normalizeCustomCss, normalizeSettings } = readerValidationModule.exports;
+  for (const value of [undefined, null, [], false, 'p {}', {}, { enabled: true, text: 1 },
+    { enabled: true, text: 'x'.repeat(32769) }, { enabled: true, text: 'p\0{}' }]) {
+    assert.deepEqual(normalizeCustomCss(value), { enabled: false, text: '' });
+  }
+  assert.deepEqual(normalizeCustomCss({ enabled: 'true', text: 'p{}' }), { enabled: false, text: 'p{}' });
+  assert.equal(normalizeCustomCss({ enabled: true, text: 'x'.repeat(32768) }).text.length, 32768);
+  assert.deepEqual(normalizeSettings(modelModule.exports.defaultReaderSettings()), modelModule.exports.defaultReaderSettings());
+  const h = createHarness(); prepareCustomCssEditor(h);
+  h.page.editReaderCustomCss('x'.repeat(32769)); await h.page.saveReaderCustomCss();
+  assert.equal(h.savedReaderSettings.length, 0); assert.match(h.page.readerCustomCssMessage, /32768/);
+  h.page.editReaderCustomCss('p\0{}'); await h.page.saveReaderCustomCss();
+  assert.equal(h.savedReaderSettings.length, 0);
+});
+
+test('custom CSS failed writes keep the draft and never send unconfirmed styles', async () => {
+  const h = createHarness(); prepareCustomCssEditor(h, { enabled: false, text: 'p{}' });
+  h.hooks.saveSettings = async () => { throw new Error('disk unavailable'); };
+  h.page.editReaderCustomCss('p { color: red; }'); h.page.readerCustomCssEnabled = true;
+  await h.page.saveReaderCustomCss();
+  assert.deepEqual(h.page.settings.customCss, { enabled: false, text: 'p{}' });
+  assert.equal(h.page.readerCustomCssText, 'p { color: red; }');
+  assert.equal(h.page.readerCustomCssSaving, false); assert.match(h.page.readerCustomCssMessage, /重试/);
+  assert.equal(h.commands.some(item => item.type === 'settings'), false);
+});
+
+test('pending CSS saves ignore duplicate taps, later sessions and a reopened editor', async () => {
+  const h = createHarness(); prepareCustomCssEditor(h);
+  const gate = deferred(); h.hooks.saveSettings = () => gate.promise;
+  h.page.editReaderCustomCss('p { color: red; }'); h.page.readerCustomCssEnabled = true;
+  const saving = h.page.saveReaderCustomCss();
+  await h.page.saveReaderCustomCss();
+  assert.equal(h.savedReaderSettings.length, 1);
+  h.page.editReaderCustomCss('late edit');
+  assert.equal(h.page.readerCustomCssText, 'p { color: red; }', 'input is locked during save');
+  h.page.closeReaderCustomCss();
+  h.page.activeBook = bookFixture('css-new-book'); h.page.activeSessionId = 'css-new-session';
+  h.page.openReaderCustomCss(); h.page.editReaderCustomCss('p { color: green; }');
+  gate.resolve(); await saving;
+  assert.equal(h.commands.some(item => item.type === 'settings'), false, 'no command targets the newer book');
+  assert.equal(h.page.readerCustomCssText, 'p { color: green; }');
+  assert.equal(h.page.readerCustomCssMessage, '', 'an old completion cannot label a new draft saved');
+  assert.equal(h.savedReaderSettings[0].customCss.text, 'p { color: red; }');
+});
+
+function prepareControlsEditor(h) {
+  h.page.applicationVisible = true;
+  h.page.route = 'reader'; h.page.activeBook = bookFixture('controls-book'); h.page.activeSessionId = 'controls-session';
+  h.page.panel = 'settings'; h.page.readerTypographyOpen = true;
+  h.page.openReaderControls();
+}
+
+test('controls editor keeps drafts isolated and provides the five fixed upstream tap presets', () => {
+  const h = createHarness();
+  h.page.openReaderControls(); assert.equal(h.page.readerControlsOpen, false);
+  prepareControlsEditor(h);
+  const presets = [
+    ['prev', 'toolbar', 'next', 'prev', 'toolbar', 'next', 'prev', 'toolbar', 'next'],
+    ['prev', 'prev', 'next', 'prev', 'toolbar', 'next', 'prev', 'next', 'next'],
+    ['prev', 'prev', 'next', 'prev', 'toolbar', 'next', 'next', 'next', 'next'],
+    ['toolbar', 'toolbar', 'toolbar', 'prev', 'next', 'next', 'prev', 'next', 'next'],
+    ['next', 'toolbar', 'next', 'next', 'prev', 'next', 'next', 'next', 'next']
+  ];
+  for (let index = 0; index < presets.length; index++) {
+    h.page.chooseReaderControlsPreset(index);
+    assert.deepEqual(h.page.readerControlsDraft.tapZones, presets[index]);
+  }
+  h.page.cycleReaderTapZone(0); assert.equal(h.page.readerControlsDraft.tapZones[0], 'toolbar');
+  assert.equal(h.page.settings.controls, undefined); assert.equal(h.savedReaderSettings.length, 0);
+  h.page.onBackPress(); assert.equal(h.page.readerControlsOpen, false); assert.equal(h.page.readerTypographyOpen, true);
+  h.page.openReaderControls(); assert.deepEqual(h.page.readerControlsDraft, modelModule.exports.defaultReaderControls());
+  h.page.readerControlsDraft.tapZones[0] = 'settings'; h.page.resetReaderControls();
+  assert.deepEqual(h.page.readerControlsDraft, modelModule.exports.defaultReaderControls());
+  h.page.closeReaderTypography(); assert.equal(h.page.readerControlsOpen, false);
+});
+
+test('controls saves retain typography and CSS, reject inaccessible menus and report failures', async () => {
+  const h = createHarness(); prepareControlsEditor(h);
+  const typography = modelModule.exports.defaultReaderTypography();
+  const customCss = { enabled: true, text: 'p { color: red; }' };
+  h.page.settings = { ...h.page.settings, typography: clone(typography), customCss: clone(customCss) };
+  h.page.readerControlsDraft = { tapZones: Array(9).fill('none'), keyboardEnabled: false };
+  await h.page.saveReaderControls();
+  assert.equal(h.savedReaderSettings.length, 0); assert.match(h.page.readerControlsMessage, /菜单.*设置/);
+  h.page.readerControlsDraft.tapZones[4] = 'settings';
+  await h.page.saveReaderControls();
+  const saved = h.savedReaderSettings.at(-1);
+  assert.deepEqual(saved.controls, { tapZones: ['none', 'none', 'none', 'none', 'settings', 'none', 'none', 'none', 'none'], keyboardEnabled: false });
+  assert.deepEqual(saved.typography, typography); assert.deepEqual(saved.customCss, customCss);
+  assert.deepEqual(h.commands.at(-1).settings.controls, saved.controls);
+  await h.page.cycleTheme(); await h.page.patchReaderTypography({ letterSpacing: 1 });
+  assert.deepEqual(h.commands.at(-1).settings.controls, saved.controls);
+  h.hooks.saveSettings = async () => { throw new Error('controls disk failure'); };
+  h.page.chooseReaderControlsPreset(2); await h.page.saveReaderControls();
+  assert.match(h.page.readerControlsMessage, /重试/); assert.equal(h.page.readerControlsSaving, false);
+  assert.deepEqual(h.page.settings.controls, saved.controls);
+});
+
+test('controls pending saves ignore duplicate requests and cannot label a later session draft saved', async () => {
+  const h = createHarness(); prepareControlsEditor(h);
+  const gate = deferred(); h.hooks.saveSettings = () => gate.promise;
+  h.page.chooseReaderControlsPreset(1); const before = clone(h.page.readerControlsDraft);
+  const saving = h.page.saveReaderControls();
+  await h.page.saveReaderControls(); h.page.cycleReaderTapZone(0); h.page.chooseReaderControlsPreset(3);
+  assert.equal(h.savedReaderSettings.length, 1); assert.deepEqual(h.page.readerControlsDraft, before);
+  h.page.closeReaderControls(); h.page.activeBook = bookFixture('other-controls'); h.page.activeSessionId = 'other-session';
+  h.page.openReaderControls(); h.page.chooseReaderControlsPreset(4);
+  gate.resolve(); await saving;
+  assert.equal(h.commands.some(item => item.type === 'settings'), false);
+  assert.equal(h.page.readerControlsMessage, ''); assert.equal(h.page.readerControlsDraft.tapZones[4], 'prev');
+});
+
+test('controls reader actions open only supported scoped panels and respect native overlays', async () => {
+  const h = createHarness(); await h.openReadyBook(bookFixture('actions'));
+  for (const action of ['toc', 'bookmarks', 'search', 'settings']) {
+    h.page.panel = ''; h.page.readerToolbarVisible = true;
+    await h.page.handleReaderEvent(eventFor(h.page, 'readerAction', { action }));
+    assert.equal(h.page.panel, action); assert.equal(h.page.readerToolbarVisible, false);
+  }
+  h.page.panel = '';
+  await h.page.handleReaderEvent(eventFor(h.page, 'readerAction', { action: 'unknown' }));
+  assert.equal(h.page.panel, '');
+  await h.page.handleReaderEvent(eventFor(h.page, 'readerAction', { action: 'toc', sessionId: 'stale' }));
+  assert.equal(h.page.panel, '');
+  for (const [field, value] of [['panel', 'selection'], ['imagePreviewOpen', true], ['readerLoading', true], ['closingReader', true]]) {
+    h.page[field] = value; const panel = h.page.panel; const count = h.commands.length;
+    await h.page.handleReaderEvent(eventFor(h.page, 'readerAction', { action: 'settings' }));
+    await h.page.handleReaderEvent(eventFor(h.page, 'tap', { zone: 'next' }));
+    assert.equal(h.page.panel, panel); assert.equal(h.commands.length, count);
+    h.page[field] = typeof value === 'string' ? '' : false;
+  }
+});
+
+test('selection copy writes the exact local text once and keeps the selection available', async () => {
+  const h = createHarness(); await h.openReadyBook(bookFixture('copy'));
+  const text = '  选中文本\n😀 second line  ';
+  await h.page.handleReaderEvent(selectionEvent(h.page, { text }));
+  h.page.annotationsReady = false;
+  const gate = deferred(); h.hooks.pasteboardSet = () => gate.promise;
+  const copying = h.page.copyReaderSelection(); await h.page.copyReaderSelection();
+  assert.equal(h.pasteboardWrites.length, 1); assert.equal(h.pasteboardWrites[0].value, text);
+  assert.equal(h.pasteboardWrites[0].getProperty().shareOption, 1);
+  assert.equal(h.page.panel, 'selection'); assert.equal(h.page.selectionCopying, true);
+  gate.resolve(); await copying;
+  assert.equal(h.page.selectionCopying, false); assert.equal(h.page.panel, 'selection');
+  assert.equal(h.toasts.at(-1).message, '选中文本已复制');
+});
+
+test('selection copy errors are visible only to the owning selection and stale completion is silent', async () => {
+  const h = createHarness(); await h.openReadyBook(bookFixture('copy-owner'));
+  await h.page.handleReaderEvent(selectionEvent(h.page));
+  h.hooks.pasteboardSet = async () => { throw new Error('clipboard denied'); };
+  await h.page.copyReaderSelection(); assert.match(h.page.noticeText, /复制失败.*clipboard denied/);
+  h.page.noticeText = ''; h.toasts.length = 0;
+  const gate = deferred(); h.hooks.pasteboardSet = () => gate.promise;
+  const pending = h.page.copyReaderSelection();
+  await h.page.handleReaderEvent(selectionEvent(h.page, { selectionId: 'selection-2', text: '新的选区' }));
+  gate.reject(new Error('old clipboard error')); await pending;
+  assert.equal(h.page.noticeText, ''); assert.equal(h.toasts.length, 0);
+  const later = deferred(); h.hooks.pasteboardSet = () => later.promise;
+  const copying = h.page.copyReaderSelection();
+  h.page.clearSelectionPanel(); h.page.activeBook = bookFixture('copy-new'); h.page.activeSessionId = 'copy-new-session';
+  later.resolve(); await copying;
+  assert.equal(h.toasts.length, 0); assert.equal(h.page.selectionCopying, false);
+});
+
+test('selection search uses the exact short query and preserves overlong selections or unsaved thoughts', async () => {
+  const h = createHarness(); await h.openReadyBook(bookFixture('selection-search'));
+  await h.page.handleReaderEvent(selectionEvent(h.page, { text: '  needle😀  ' }));
+  await h.page.searchReaderSelection();
+  assert.equal(h.page.panel, 'search'); assert.equal(h.page.searchQuery, 'needle😀');
+  assert.equal(h.commands.filter(item => item.type === 'search').at(-1).query, 'needle😀');
+  assert.equal(h.page.selectedReaderSelection, null);
+  h.page.cancelSearch(); h.page.panel = '';
+  await h.page.handleReaderEvent(selectionEvent(h.page, { selectionId: 'long-selection', text: '字'.repeat(101) }));
+  const count = h.commands.filter(item => item.type === 'search').length;
+  await h.page.searchReaderSelection();
+  assert.equal(h.page.panel, 'selection'); assert.equal(h.page.selectedReaderSelection.text.length, 101);
+  assert.match(h.page.noticeText, /100/); assert.equal(h.commands.filter(item => item.type === 'search').length, count);
+  h.page.selectedReaderSelection.text = 'short'; h.page.annotationThoughtOpen = true; h.page.annotationNote = '未保存想法';
+  await h.page.searchReaderSelection(); assert.equal(h.page.panel, 'selection'); assert.match(h.page.noticeText, /先保存/);
+  h.page.annotationThoughtOpen = false; h.page.readerLoading = true;
+  await h.page.searchReaderSelection(); assert.equal(h.page.panel, 'selection');
+  h.page.readerLoading = false; h.page.searchQuery = '字'.repeat(101); await h.page.startSearch();
+  assert.equal(h.commands.filter(item => item.type === 'search').length, count, 'manual calls cannot silently truncate a query');
 });

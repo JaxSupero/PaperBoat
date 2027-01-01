@@ -1,0 +1,178 @@
+{
+  "verifiedAt": "2027-01-01T15:46:29.235Z",
+  "batch": "cover-font-insets-dock-20270101",
+  "features": [
+    "native backgrounds and lighting extend to system edges with safe controls",
+    "full-width dock base with buttons lowered by 4 vp (54 vp row, 44 vp targets)",
+    "cover animation with readable layered page DOMs and directional shadow",
+    "32 MiB per-font and 256 MiB library limits"
+  ],
+  "artifact": "deliverables/PaperBoat-cover-font-insets-dock-20270101-unsigned.hap",
+  "hapBytes": 2719398,
+  "hapSha256": "072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6",
+  "signing": "unsigned",
+  "installedOnDevice": false,
+  "databaseVersion": 9,
+  "databaseMigration": false,
+  "internetPermission": false,
+  "fontLimits": {
+    "oldFontBytes": 8388608,
+    "fontBytes": 33554432,
+    "libraryBytes": 268435456,
+    "count": 16,
+    "chunkBytes": 262144,
+    "largeFontStructureAndTransferTested": true,
+    "largeFontArkWebDecodingTested": false
+  },
+  "systemEdges": {
+    "baseline": "tests/cover-font-insets-20270101/native-edge-baseline.json",
+    "drawingExpanded": true,
+    "contentSafeAreaPreserved": true,
+    "dockButtonShiftVp": 4,
+    "dockRowHeightVp": 54,
+    "dockTouchTargetHeightVp": 44,
+    "nativeGeometryTestedAfterChange": false,
+    "gestureIndicatorKept": true
+  },
+  "coverAnimation": {
+    "value": "cover",
+    "defaultRemains": "slide",
+    "durationMs": 340,
+    "modes": [
+      "slide",
+      "cover",
+      "fade",
+      "none"
+    ],
+    "oldAndNewPageDOMsVisible": true,
+    "rtl": true,
+    "crossChapter": true,
+    "fixedLayout": true,
+    "snapshotFailureFallsBack": true,
+    "reducedMotionSkipsCopies": true
+  },
+  "build": {
+    "tasks": 34,
+    "executed": 34,
+    "verifiedInputs": 80,
+    "readerAssets": 21,
+    "log": "tests/cover-font-insets-20270101/dock-build-final.log",
+    "logSha256": "1a5c9e77a47387bba580559b45deeea4aa299310c59ec22a3622d9304f303611"
+  },
+  "host": {
+    "receipt": "tests/cover-font-insets-20270101/dock-final-host/host-runs.json",
+    "sha256": "c8afbb80627adbcd6ab9e5aeeab356733dcb7e89617a6202597c86b8d6c4001f",
+    "node": "v24.14.1",
+    "sourcesUnchanged": true,
+    "suites": [
+      {
+        "name": "host",
+        "exitCode": 0,
+        "tests": 483,
+        "passed": 483,
+        "logSha256": "4087f317bc7caed45ed462a5ed80d78bbedfad104dee6f11cdaa4ff7c2660f11"
+      },
+      {
+        "name": "statistics",
+        "exitCode": 0,
+        "tests": 75,
+        "passed": 75,
+        "logSha256": "eaec9722abd077bb0a52eed4e26e36e80bb11f038228d258a37a857b3be98e10"
+      },
+      {
+        "name": "commands",
+        "exitCode": 0,
+        "logSha256": "7c7c17cded43201001620a843898cc3f3abfede8a36c7c2314afecebc310c181"
+      },
+      {
+        "name": "zip",
+        "exitCode": 0,
+        "logSha256": "f3c94e545cdf1baf5df6e926f43b045100914451baacdac7e0a4dae9b487b0b1"
+      }
+    ]
+  },
+  "browser": {
+    "results": "tests/cover-font-insets-20270101/browser/results.json",
+    "sha256": "cf12a655206b3e06620b6f45b2f1d5ec429b5eb2d3613ccf398cd84d103d5b44",
+    "passed": 90,
+    "browser": "Edg/159.0.4402.78",
+    "externalRequests": 0,
+    "uncaughtExceptions": 0,
+    "arkwebDeviceTested": false
+  },
+  "gestures": {
+    "results": "tests/cover-font-insets-20270101/gesture-cover-browser/results.json",
+    "sha256": "35276a83a267617b6d3de1e0aaae8b9af10cc517191cbc1c3b1ba57133a11385",
+    "passed": 13,
+    "browser": "Edg/159.0.4402.78",
+    "viewport": {
+      "width": 420,
+      "height": 880,
+      "deviceScaleFactor": 2,
+      "mobile": true
+    },
+    "rtlEPUB": true,
+    "reducedMotion": true,
+    "originalSampleText": true,
+    "arkwebDeviceTested": false
+  },
+  "slideGestures": {
+    "results": "tests/cover-font-insets-20270101/gesture-slide-browser/results.json",
+    "passed": 13,
+    "sha256": "853ba7e8bfa65e4300d627d80a563156044158b5995d6beb01c45aaab914ede4"
+  },
+  "coverBrowser": {
+    "results": "tests/cover-font-insets-20270101/cover-browser/results.json",
+    "passed": 10,
+    "sha256": "4131d95e30e3d530ad3ba8a4463800d45e3fa1cb31b5698e1c02f719ccf35a83"
+  },
+  "device": {
+    "unlockedAtCapture": true,
+    "deviceClicks": 0,
+    "userSwitches": 0,
+    "installedBuildComparedToNewSource": false,
+    "userDataChanges": 0,
+    "newBuildInstalled": false,
+    "signingBlocker": "Project has no PaperBoat signing config; previously inspected available profile is bound to a different bundle.",
+    "matchingSigningProfileAvailable": false,
+    "currentPageCaptured": true,
+    "connected": true,
+    "connectedTargetCount": 1,
+    "checkedAt": "2027-01-01T15:17:05.3502757Z",
+    "privateScreenshotsDelivered": false,
+    "historicalEvidence": true,
+    "recheckedThisContinuation": false
+  },
+  "changedRuntimeAndTestFiles": [
+    "entry/src/main/ets/data/OpenTypeFont.ets",
+    "entry/src/main/ets/data/ReaderFontLibrary.ets",
+    "entry/src/main/ets/data/ReaderValidation.ets",
+    "entry/src/main/ets/model/ReaderFontModels.ets",
+    "entry/src/main/ets/model/ReaderModels.ets",
+    "entry/src/main/ets/pages/Index.ets",
+    "entry/src/main/resources/rawfile/reader/reader.css",
+    "entry/src/main/resources/rawfile/reader/reader.js",
+    "tests/engine-browser.mjs",
+    "tests/native-page.test.cjs",
+    "tests/reader-cover-browser.mjs",
+    "tests/reader-effects-model.test.cjs",
+    "tests/reader-effects.test.cjs",
+    "tests/reader-font-transfer.test.cjs",
+    "tests/reader-fonts.test.cjs",
+    "tests/reader-gesture-browser.mjs",
+    "tools/run-regression.mjs"
+  ],
+  "earlierValidation": [
+    "Web/browser/cover/gesture evidence is reused from the previous turn; all referenced Web resources and browser scripts still match their recorded hashes. Host suites and SDK build were rerun after the Dock padding change.",
+    "The first complete Edge run overlapped two touch suites and failed at the configured-input CFI assertion. The unchanged final sources passed all 90 checks when rerun alone; both run logs are retained."
+  ],
+  "limitations": [
+    "Previous phone-page evidence was captured read-only; the phone was not rechecked in this continuation. The new local build has not been installed.",
+    "No provisioning profile matching com.example.harmonyreader is available; the new HAP has not been signed or installed.",
+    "Native system-edge rendering, dock geometry and ArkWeb cover gestures need the new build on hardware.",
+    "Web radial light and native edge gradients still need hardware visual review; native system-edge expansion is not browser-tested.",
+    "32 MiB synthetic font structure/transfer tests do not establish real large-font decoder performance on ArkWeb.",
+    "Earlier PB_check_63Q test imports and sample reading sessions remain; no existing user books or notes were modified.",
+    "Full Anx Reader parity remains incomplete."
+  ]
+}

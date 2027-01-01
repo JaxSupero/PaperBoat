@@ -1,7 +1,7 @@
 {
-  "builtAt": "2026-12-12T00:03:18.898Z",
+  "builtAt": "2027-01-01T15:39:02.390Z",
   "sourceRoot": "F:\\DSH\\鸿蒙阅读工作区\\anx-harmony-reader",
-  "buildPath": "F:\\DSH\\.paperboat-build\\paperboat-TvUcVU",
+  "buildPath": "F:\\DSH\\.paperboat-build\\paperboat-R5wBjA",
   "mode": "verified-input-snapshot",
   "inputs": [
     {
@@ -37,12 +37,36 @@
       "sha256": "3b41baa661511f9bcd35295b17702e988bb80749adda678e6fe44ecf3fc580db"
     },
     {
+      "path": "entry/src/main/ets/components/ShelfCover.ets",
+      "sha256": "fe2b5e010d7c196621a2139cd481033677fa40a418df2a817e7ed0b2c64f9488"
+    },
+    {
       "path": "entry/src/main/ets/data/AnnotationDefaults.ets",
       "sha256": "79c405f2aaccebe9eb3b89571e093c1e7aa5b1cda979c08ef75bb18d5ea09e5b"
     },
     {
+      "path": "entry/src/main/ets/data/BookCover.ets",
+      "sha256": "d05a5902b21679c4b70ee2fae4ff4b14a965538e8b45959157e7ef1e8b86dc6e"
+    },
+    {
+      "path": "entry/src/main/ets/data/BookDetails.ets",
+      "sha256": "b348f774540e0bae72820c78c33be80ee48bc097aa22c9ef0f584785c7174adf"
+    },
+    {
       "path": "entry/src/main/ets/data/BookFingerprint.ets",
       "sha256": "ee685128b625024e19a116382df9fb7dd5a419734b79c2c29d65208b84352745"
+    },
+    {
+      "path": "entry/src/main/ets/data/BookTags.ets",
+      "sha256": "def7c44cdba4d2e9701ac87a1563e0c41bb891e17eb18616668f6757753ab701"
+    },
+    {
+      "path": "entry/src/main/ets/data/DashboardLayout.ets",
+      "sha256": "7263a3f1527decddc71a3f20b6d4700c3b4e5c1d7016b7edf032859b66674a9e"
+    },
+    {
+      "path": "entry/src/main/ets/data/DashboardStatistics.ets",
+      "sha256": "e662d2c6d1622091fecccf90d0b382d048758e06915878bfa539496d079e1ad0"
     },
     {
       "path": "entry/src/main/ets/data/GlobalNotesDataSource.ets",
@@ -50,19 +74,23 @@
     },
     {
       "path": "entry/src/main/ets/data/NoteTransfer.ets",
-      "sha256": "f2d7899690ca89105c38c17f5839b89c5c6f1cdb3e028c96a10b796948d7c96f"
+      "sha256": "5dc706607962b08abb0d9abfe01b60ec8416254ba015dc7996fad13182fc5223"
     },
     {
       "path": "entry/src/main/ets/data/NotesExport.ets",
-      "sha256": "df915d3279ae05ac4660456774982e788436ce325581a439907b84b75c8ee872"
+      "sha256": "e9a888f3ed2d371237bf2d78f37d4ba6a7ddd274318682241cdad1836e96a546"
     },
     {
       "path": "entry/src/main/ets/data/NotesExportEncoding.ets",
       "sha256": "1f28210f909e29e916d4dfec1ec53586a0e484890744136f4d159624d5252371"
     },
     {
+      "path": "entry/src/main/ets/data/NotesImport.ets",
+      "sha256": "755370f1c1837ef2e5d986f88c95a3316f2880200ca2057923d49b30d3d36e4a"
+    },
+    {
       "path": "entry/src/main/ets/data/NotesLibrary.ets",
-      "sha256": "63ecee5350856b774c76f200897be535265222f59d5fa0ab2bc4322cfbfe5911"
+      "sha256": "cd4e3d29784f92821230e63434f426c024908f98fee8033e945bfaf0c9256a37"
     },
     {
       "path": "entry/src/main/ets/data/NotesListDataSource.ets",
@@ -73,24 +101,36 @@
       "sha256": "3543612a1e40e3f6c8fb5763e16c898f17f84135f1045efbc6fa43393663de17"
     },
     {
+      "path": "entry/src/main/ets/data/OpenTypeFont.ets",
+      "sha256": "2f56ef80bf2ae258d484c3c4a4ec9528ffabb0df3e0713214c94379a8721f7a6"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderFontLibrary.ets",
+      "sha256": "4d60af5356071e0aa6cde5df86f3202fe6d22b7bf1a984b272c4cc592576865a"
+    },
+    {
       "path": "entry/src/main/ets/data/ReaderRuntime.ets",
-      "sha256": "c5524bddb29e03dadd88b75ff14d66d1d32c2ded19803bcf1d67de4ff3026c14"
+      "sha256": "99d78b5ccd5858cce00e59000cc8ebff11ae23d21ee385104e718da361b26e8a"
     },
     {
       "path": "entry/src/main/ets/data/ReaderStore.ets",
-      "sha256": "8d8a136c44ac4ec7f32a7693b03dd6874f72fc01ec8d04e6f560a10c0eb9ab9a"
+      "sha256": "f33e9d4c96738d971c8f4e8ccc1d0e01939f10883434b37f349ae28ae4a59a5b"
     },
     {
       "path": "entry/src/main/ets/data/ReaderValidation.ets",
-      "sha256": "a21b733e7c84747a3ed32deb7b7cc0f13ca7043f3c269e3ceee09c1b6d63b1c8"
+      "sha256": "ec659e36f00bad85c6ed64e6a2e47ffccfcfb29548d410af125ac24524bfed57"
     },
     {
       "path": "entry/src/main/ets/data/ReaderWebAssets.ets",
-      "sha256": "c3a055e6dc3982635566ad40395d01b7438730c788080fae8ac0a6b04543b407"
+      "sha256": "06a3778f4c1116791c36ab2a98f5b314fd0cc0b97d2f1c9a302a010872b0c01e"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReadingStatistics.ets",
+      "sha256": "61c93ec430be867726ed4b2b37b25c375feed85626689a004440f18e23a4ac92"
     },
     {
       "path": "entry/src/main/ets/data/ShelfLibrary.ets",
-      "sha256": "e7d44a3f9e501781060955839f6965ca2c741c54a76c808956964c3e3066f1ab"
+      "sha256": "7385f2d14e8ec6ba49f91b7a96ab159162d5775484e2e449e67da80e607cb777"
     },
     {
       "path": "entry/src/main/ets/data/TxtEncoding.ets",
@@ -113,24 +153,56 @@
       "sha256": "87a5805f8af289678196b194cb519c129e2f3e299fbe39150ba3724ac6c52ad4"
     },
     {
+      "path": "entry/src/main/ets/model/BookDetailModels.ets",
+      "sha256": "1d53ac31c072cc5c7c7754eba513b62b77de771f8c8c2d71c9a90a90148fdfbd"
+    },
+    {
+      "path": "entry/src/main/ets/model/BookImportModels.ets",
+      "sha256": "60ed8c54dc4a38bed13926952280e6365c5f8dcb7fd4b3ac17df4e5450378f52"
+    },
+    {
+      "path": "entry/src/main/ets/model/BookTagModels.ets",
+      "sha256": "7abd0e50c92dc0d9746e999829f3a501d784bc41c146078a8d55a774a4076499"
+    },
+    {
+      "path": "entry/src/main/ets/model/DashboardModels.ets",
+      "sha256": "ae184b9de5c86727341f3f2937e9cccd7890348534989e4151532676b5a68740"
+    },
+    {
       "path": "entry/src/main/ets/model/GlobalNotesModels.ets",
       "sha256": "a28e2564315d3fa6dfc21f5914e0280ab2b796999cfe3a9616392a055d98ce9a"
+    },
+    {
+      "path": "entry/src/main/ets/model/HomeNavigationModels.ets",
+      "sha256": "c8d498bd7ac237302d177744ead30db99e2cb7c7d33454d0abc77a07ced2fd33"
     },
     {
       "path": "entry/src/main/ets/model/LibrarySearchModels.ets",
       "sha256": "6eb7453c7a9d7be36923edfbf0dc546131d18850377d1686f665f8dc810158c8"
     },
     {
+      "path": "entry/src/main/ets/model/NotesImportModels.ets",
+      "sha256": "2251dc915bb6bcb3990c4a8a6ab46dd55f083f379adcc6130fb32f20c139bafe"
+    },
+    {
       "path": "entry/src/main/ets/model/NotesViewModels.ets",
       "sha256": "197d016f377714bd22b1f9446f27e72328fbd5569d4f3b0d611ce81c0e09c764"
     },
     {
+      "path": "entry/src/main/ets/model/ReaderFontModels.ets",
+      "sha256": "23f7590b023eafc5aed8f733a65c29bb99a52790318fadfd974484d1cb808e16"
+    },
+    {
       "path": "entry/src/main/ets/model/ReaderModels.ets",
-      "sha256": "e2295ecb7aef90304909816bdc91e70da939d66dd6eb5187b0e527387c331e96"
+      "sha256": "8a3b4e1249d86dfa8006492fd01f8a4ae15fe13de2ac0601b8d6fa30904c906b"
+    },
+    {
+      "path": "entry/src/main/ets/model/StatisticsModels.ets",
+      "sha256": "e036fdb4abaf42875a47d2461b424416a9023fc76a8bac6e887cb3fcf71e0a48"
     },
     {
       "path": "entry/src/main/ets/pages/Index.ets",
-      "sha256": "cd5ba43af26a2c846cfe621b80df7a59d4328cfd64b681cb30f785cd01d43e05"
+      "sha256": "bc8ed5d9bc5b32cbb51232986a1a13c733f697a18f415c87650e941a87584d54"
     },
     {
       "path": "entry/src/main/ets/workers/TxtImportWorker.ets",
@@ -166,11 +238,11 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/reader.css",
-      "sha256": "d81630fe94368f85475db1327d8a5ad5fc5f693f0256a0d270a9fc45f4177f60"
+      "sha256": "1f1215af2efc0b641e4e49beabf8e3311ff3b479bef3afd7b75d1fda7ae424aa"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/reader.js",
-      "sha256": "a32e8c625ecf8fb129a8c8ab5b1ee0fd5771fb2aa34e86f96019b263d7a09d0e"
+      "sha256": "e960b187780e7fecad4dedd33a3cdd5ebe61718099ae93449fc2a2603c6fe6eb"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/search.js",
@@ -178,7 +250,11 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/security.js",
-      "sha256": "04179ec6f7645bd465a83036f8bbbc499afe784dbccf52e1f2bcb4670dfb7124"
+      "sha256": "e0111583e2de4bfdc2da4061f1522f7a9e53448d061b521828ae71d1b76ef72b"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/tap-policy.mjs",
+      "sha256": "e28def8ea55beca25717d2f6af6e1267ac06fa145ee9e1785d7cd1b94bd9fbff"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/text-book.js",
@@ -214,7 +290,7 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/paginator.js",
-      "sha256": "4ce80a9740c05e15fac0f62097bb770846c986a158a427bb5f0c3004c5250d81"
+      "sha256": "09ade176379b6dfff77e04af4f7ffb2e88ed02ac3640c3166869ef5051c01aaf"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/progress.js",
@@ -230,7 +306,7 @@
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/vendor/provenance.json",
-      "sha256": "0a47f4db651988db3fa3250c5813ff77ec7a6ed85c88f3869420c56d8620da93"
+      "sha256": "c493813fc56644c1e6a7b6e74e0e92e12379403714bc0f2fcc105a0607c8dd95"
     },
     {
       "path": "entry/src/main/resources/rawfile/reader/zip-loader.js",
@@ -249,7 +325,7 @@
       "sha256": "204a2e79de0fea0b43924726ab8e5399b2320d44bef56d2fedc4d86519412807"
     }
   ],
-  "hapSha256": "b910af144be3831fbda13daf673693f0f9e3c5dc403f59b88ba1bc5cb7a6f2d1",
-  "hapBytes": 1514910,
+  "hapSha256": "072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6",
+  "hapBytes": 2719398,
   "copiedBack": true
 }

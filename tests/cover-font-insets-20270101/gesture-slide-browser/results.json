@@ -1,0 +1,394 @@
+{
+  "testedAt": "2027-01-01T15:11:05.015Z",
+  "sourceHashes": {
+    "index.html": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c",
+    "bootstrap.js": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587",
+    "reader.js": "e960b187780e7fecad4dedd33a3cdd5ebe61718099ae93449fc2a2603c6fe6eb",
+    "reader.css": "1f1215af2efc0b641e4e49beabf8e3311ff3b479bef3afd7b75d1fda7ae424aa",
+    "security.js": "e0111583e2de4bfdc2da4061f1522f7a9e53448d061b521828ae71d1b76ef72b",
+    "text-book.js": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b",
+    "zip-loader.js": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135",
+    "search.js": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a",
+    "tap-policy.mjs": "e28def8ea55beca25717d2f6af6e1267ac06fa145ee9e1785d7cd1b94bd9fbff",
+    "vendor/fflate.js": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7",
+    "vendor/foliate/view.js": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945",
+    "vendor/foliate/epub.js": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc",
+    "vendor/foliate/epubcfi.js": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645",
+    "vendor/foliate/progress.js": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1",
+    "vendor/foliate/overlayer.js": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb",
+    "vendor/foliate/text-walker.js": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92",
+    "vendor/foliate/paginator.js": "09ade176379b6dfff77e04af4f7ffb2e88ed02ac3640c3166869ef5051c01aaf",
+    "vendor/foliate/fixed-layout.js": "dbf256a5efea5417e60b68c12623fe34b438d5fc2c11d1830fd46ae696f0e13c",
+    "tests/reader-gesture-browser.mjs": "bc193ee045ca8ab31af946a3d4399dbbe86c111153351b17cfa4c1753cc631c2"
+  },
+  "pageAnimation": "slide",
+  "viewport": {
+    "width": 420,
+    "height": 880,
+    "deviceScaleFactor": 2,
+    "mobile": true
+  },
+  "fixture": "Original two-chapter TXT, no publication CSS, default controls, fresh document",
+  "checks": [
+    "Fresh phone-size original TXT shows at least three complete paragraphs with normal typography",
+    "Enabled warm edge lighting preserves every visible text rectangle and exact CFI",
+    "Second original chapter also renders at least three complete paragraphs",
+    "Trusted horizontal swipes emit one native action and forwarded commands change and restore exact CFI",
+    "Real top page margin supports center taps and single horizontal swipe without an iframe hit",
+    "Vertical, short, long-press, multi-touch and cancelled gestures never emit page actions",
+    "Existing native text selection protects swipes and remains selectable",
+    "Link, image and form controls retain their own touch interaction without page actions",
+    "Back-to-back swipes each emit once, post-swipe compatibility click is suppressed and intentional new click remains available",
+    "Forwarded swipe crosses chapter without the paginator blank spacer and runs the selected page animation",
+    "Reduced-motion still navigates while skipping layered page animation",
+    "Real RTL EPUB maps right swipe to next and left swipe to previous and restores exact CFI",
+    "Zero uncaught exceptions and zero external requests"
+  ],
+  "errors": [],
+  "externalRequests": [],
+  "arkwebDeviceTested": false,
+  "plain": {
+    "viewport": {
+      "width": 420,
+      "height": 880
+    },
+    "heading": "第一章 清晨的港湾",
+    "index": 0,
+    "fontSize": "20px",
+    "lineHeight": "36px",
+    "writingMode": "horizontal-tb",
+    "bodyOpacity": "1",
+    "viewOpacity": "1",
+    "paragraphs": [
+      {
+        "text": "清晨的港湾",
+        "top": 127.78125,
+        "bottom": 163.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "清晨，海湾还没有醒来，码头上的灯便一盏盏熄了。我推开窗，看见第一艘小船沿着银白的水纹缓缓归来。",
+        "top": 176.78125,
+        "bottom": 284.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "阿澄把一封信放在桌边，说是从对岸带来的。信纸很薄，边角沾着一点盐，字迹却依然清楚。",
+        "top": 297.78125,
+        "bottom": 405.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "我们沿着石阶走向海边。风吹动旧船上的绳结，也带来面包房刚开炉的香气，新的一天就这样开始了。",
+        "top": 418.78125,
+        "bottom": 526.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "码头上有人整理渔网，有人给木板重新上漆。那只黑猫绕过水桶，安静地停在一块被阳光照暖的石头上。",
+        "top": 539.78125,
+        "bottom": 647.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "我把眼前的景色写进蓝色册子，准备在下次见面时，讲给住在山里的朋友听。",
+        "top": 660.78125,
+        "bottom": 732.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "午后的潮水慢慢升高，岸边的小路只剩下一条细线。我们约好等灯塔亮起，再把回信交给夜航的船。",
+        "top": 745.78125,
+        "bottom": 853.78125,
+        "left": 34,
+        "right": 386.8125
+      }
+    ],
+    "light": {
+      "opacity": "0.00596775",
+      "pointerEvents": "none"
+    }
+  },
+  "light": {
+    "viewport": {
+      "width": 420,
+      "height": 880
+    },
+    "heading": "第一章 清晨的港湾",
+    "index": 0,
+    "fontSize": "20px",
+    "lineHeight": "36px",
+    "writingMode": "horizontal-tb",
+    "bodyOpacity": "1",
+    "viewOpacity": "1",
+    "paragraphs": [
+      {
+        "text": "清晨的港湾",
+        "top": 127.78125,
+        "bottom": 163.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "清晨，海湾还没有醒来，码头上的灯便一盏盏熄了。我推开窗，看见第一艘小船沿着银白的水纹缓缓归来。",
+        "top": 176.78125,
+        "bottom": 284.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "阿澄把一封信放在桌边，说是从对岸带来的。信纸很薄，边角沾着一点盐，字迹却依然清楚。",
+        "top": 297.78125,
+        "bottom": 405.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "我们沿着石阶走向海边。风吹动旧船上的绳结，也带来面包房刚开炉的香气，新的一天就这样开始了。",
+        "top": 418.78125,
+        "bottom": 526.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "码头上有人整理渔网，有人给木板重新上漆。那只黑猫绕过水桶，安静地停在一块被阳光照暖的石头上。",
+        "top": 539.78125,
+        "bottom": 647.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "我把眼前的景色写进蓝色册子，准备在下次见面时，讲给住在山里的朋友听。",
+        "top": 660.78125,
+        "bottom": 732.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "午后的潮水慢慢升高，岸边的小路只剩下一条细线。我们约好等灯塔亮起，再把回信交给夜航的船。",
+        "top": 745.78125,
+        "bottom": 853.78125,
+        "left": 34,
+        "right": 386.8125
+      }
+    ],
+    "light": {
+      "opacity": "0.14954",
+      "pointerEvents": "none"
+    }
+  },
+  "chapterTwo": {
+    "viewport": {
+      "width": 420,
+      "height": 880
+    },
+    "heading": "第二章 灯塔的回信",
+    "index": 1,
+    "fontSize": "20px",
+    "lineHeight": "36px",
+    "writingMode": "horizontal-tb",
+    "bodyOpacity": "1",
+    "viewOpacity": "1",
+    "paragraphs": [
+      {
+        "text": "灯塔的回信",
+        "top": 127.78125,
+        "bottom": 163.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "傍晚，我们顺着海堤走到灯塔下。天边最后一片云变成了淡金色，远处的船笛声在水面轻轻回荡。",
+        "top": 176.78125,
+        "bottom": 284.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "阿澄打开信封，看了很久才笑起来。他说，对岸的小镇也下过一场雨，如今窗台上的花已经开了。",
+        "top": 297.78125,
+        "bottom": 405.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "我们把回信折好，交给准备出发的船长。船身离开码头时，水里铺开了一条缓慢而明亮的路。",
+        "top": 418.78125,
+        "bottom": 526.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "我在册子的最后写下日期，又留了一页空白。也许下一次来信的时候，海湾会换上另一种颜色。",
+        "top": 539.78125,
+        "bottom": 647.78125,
+        "left": 34,
+        "right": 386.8125
+      },
+      {
+        "text": "灯塔的光转过来，短暂照亮每个人的脸。我们向远去的小船挥手，直到它融进深蓝色的夜里。",
+        "top": 660.78125,
+        "bottom": 768.78125,
+        "left": 34,
+        "right": 386.8125
+      }
+    ],
+    "light": {
+      "opacity": "0.15",
+      "pointerEvents": "none"
+    }
+  },
+  "trustedEvents": [
+    {
+      "type": "touchstart",
+      "trusted": true
+    },
+    {
+      "type": "touchmove",
+      "trusted": true
+    },
+    {
+      "type": "touchmove",
+      "trusted": true
+    },
+    {
+      "type": "touchmove",
+      "trusted": true
+    },
+    {
+      "type": "touchmove",
+      "trusted": true
+    },
+    {
+      "type": "pointerup",
+      "trusted": true
+    },
+    {
+      "type": "touchend",
+      "trusted": true
+    }
+  ],
+  "layeredMidpoint": {
+    "transform": "none",
+    "filter": "none",
+    "shadow": "0.818865"
+  },
+  "gestures": [
+    {
+      "name": "left-swipe",
+      "action": "next",
+      "count": 1,
+      "nativeForwarded": true,
+      "changed": true
+    },
+    {
+      "name": "right-swipe",
+      "action": "prev",
+      "count": 1,
+      "restored": true
+    },
+    {
+      "name": "outer-top-margin",
+      "tap": "toolbar",
+      "swipe": "next"
+    },
+    {
+      "name": "vertical",
+      "actions": 0
+    },
+    {
+      "name": "short",
+      "actions": 0
+    },
+    {
+      "name": "long-press-drag",
+      "actions": 0
+    },
+    {
+      "name": "two-finger",
+      "actions": 0
+    },
+    {
+      "name": "cancel",
+      "actions": 0
+    },
+    {
+      "name": "selected-text",
+      "actions": 0
+    },
+    {
+      "name": "a",
+      "actions": 0
+    },
+    {
+      "name": "img",
+      "actions": 0
+    },
+    {
+      "name": "input",
+      "actions": 0
+    },
+    {
+      "name": "scrolled-flow",
+      "actions": 0
+    },
+    {
+      "name": "back-to-back-swipes",
+      "actions": 2
+    },
+    {
+      "name": "cross-chapter-swipe",
+      "targetChapter": 1,
+      "entryDuration": 220
+    },
+    {
+      "name": "rtl-epub",
+      "rightSwipe": "next",
+      "leftSwipe": "prev",
+      "exactCfiRestored": true
+    }
+  ],
+  "motion": [
+    {
+      "frames": [
+        {
+          "transform": "translateX(0)",
+          "opacity": 1
+        },
+        {
+          "transform": "translateX(-10px)",
+          "opacity": 0.6
+        }
+      ],
+      "options": {
+        "duration": 100,
+        "easing": "cubic-bezier(.2,.65,.3,1)",
+        "fill": "none"
+      }
+    },
+    {
+      "frames": [
+        {
+          "transform": "translateX(24px)",
+          "opacity": 0.6
+        },
+        {
+          "transform": "translateX(0)",
+          "opacity": 1
+        }
+      ],
+      "options": {
+        "duration": 220,
+        "easing": "cubic-bezier(.2,.65,.3,1)",
+        "fill": "none"
+      }
+    }
+  ],
+  "browser": "Edg/159.0.4402.78"
+}

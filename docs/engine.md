@@ -1,5 +1,7 @@
 # ArkWeb + foliate-js 离线阅读引擎
 
+2026-12-30新增自定义CSS：`settings.customCss`按原生同一边界归一，启用时经`sanitizeCustomCSS`后追加到正文`renderer.setStyles`末尾。自定义样式不允许资源引用/导入，出版物清理默认行为和CSP保留；旧客户端缺少该字段会清除之前启用的CSS。样式通过正文iframe的`style.textContent`写入，宿主DOM不接收；沿用CFI可见起点恢复与批注绘制。行为和固定上游差异见[本批验证](<custom-css-verification.md>)。
+
 ## 采用版本及选择
 
 2026-12-08 核对：
@@ -94,7 +96,7 @@ interface Settings {
 
 分页器增加独立上下外边距、写入方向变化时清除旧布局内联宽高并重算分页轴。大图使用已扣外层留白的内容视口，不再次扣边距；滚动模式还原CSS上限，避免上轮分页像素值遗留。补丁原文件与当前文件哈希分别保留于[来源清单](<../entry/src/main/resources/rawfile/reader/vendor/provenance.json>)。本批[Edge44项](<../tests/reading-style-20261215/browser-final-02/results.json>)重新执行模块/搜索/批注/图片及新增排版验证，不能由后文历史31项替代。
 
-后续[本地字体批次](<font-custom-verification.md>)增加UUID形式的`customFontId`：Web通过`fontRequest`索取所选资产，原生仅传该资产的已验证私有快照；`fontChunk`单块最多256KiB、总量最多8MiB，匹配request/book/session/asset并严格验证连续偏移和结束标志。完整Blob由FontFace解码，成功发送`fontApplied`，失败发送`fontError`并回退system-ui。超时、换字体、切书和关闭会取消旧任务并释放Blob/FontFace；同步排入的过期设置由revision跳过。字体资源没有放宽普通文件访问或出版物CSS清洗，线上下载和Custom CSS仍未实现。
+后续[本地字体批次](<font-custom-verification.md>)增加UUID形式的`customFontId`：Web通过`fontRequest`索取所选资产，原生仅传该资产的已验证私有快照；当前`fontChunk`单块最多256KiB、总量最多32MiB，匹配request/book/session/asset并严格验证连续偏移和结束标志。原生、SFNT结构检查和Web上限已在[2027-01-01扩容批次](<cover-font-insets-verification-20270101.md>)统一，字体库仍最多16项、当前引用payload总256MiB；历史字体记录中的8MiB/64MiB为当时上限。完整Blob由FontFace解码，成功发送`fontApplied`，失败发送`fontError`并回退system-ui。超时、换字体、切书和关闭会取消旧任务并释放Blob/FontFace；同步排入的过期设置由revision跳过。字体资源没有放宽普通文件访问或出版物CSS清洗，线上下载仍未实现；受控Custom CSS见[后续实现记录](<custom-css-verification.md>)。32MiB结构与分块测试不能替代真机字体解码和内存性能验证。
 
 字体批次[Edge76项](<../tests/font-custom-20261215/browser-final-02/results.json>)包括上述44项及新增32项，真实系统TTF完成分块重组、解码和出版物CSS应用。超时与迟到解码采用明确注入；生成OTF结构fixture不代表真实OTF引擎解码。原生删除保存屏障的后续修复只改ArkTS页面，最终Web资源哈希由[本批回执](<../tests/font-custom-20261215/final-verification.json>)绑定。
 

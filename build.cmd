@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if not defined DEVECO_HOME if exist "D:\APP\DevEco Studio\tools\node\node.exe" set "DEVECO_HOME=D:\APP\DevEco Studio"
 if not defined DEVECO_HOME set "DEVECO_HOME=D:\DevEcoStudio"
 set "DEVECO_SDK_HOME=%DEVECO_HOME%\sdk"
 set "JAVA_HOME=%DEVECO_HOME%\jbr"

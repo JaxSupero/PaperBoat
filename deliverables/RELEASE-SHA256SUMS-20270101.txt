@@ -1,0 +1,7 @@
+072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6  PaperBoat-cover-font-insets-dock-20270101-unsigned.hap
+0c86411d7d879158fd069f0007e567aa0a8ef612e7ec79a64d4aa1ed5a204b9c  PaperBoat-cover-font-insets-dock-20270101-source.zip
+f29c16d00f23049382d40d556225ce12432e2242dac519336736642905b949b4  PaperBoat-cover-font-insets-dock-20270101-verification.json
+61e7c9080e35e80fd9f712516c53441efb64d497f0f76953be499381df842df9  PaperBoat-cover-font-insets-dock-20270101-验证记录.md
+42fb9cfe1e0aab243959900067390b56bd84b09d71b389790133882121ae21e5  PaperBoat-cover-font-insets-dock-20270101-source-verification.json
+38c96472bd0660deeaece325e8c7dbef8ad0d5f0d3245f053427599a0a3ad161  PaperBoat-cover-font-insets-dock-20270101-preview.png
+1a5c9e77a47387bba580559b45deeea4aa299310c59ec22a3622d9304f303611  build-cover-font-dock-20270101.log

@@ -1,11 +1,16 @@
-# 纸舟 · PaperBoat · 笔记与原文件指纹预发布
+# 纸舟当前交付
 
-[v0.1.0-notes.20261212](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-notes.20261212)
+当前预发布：[v0.1.0-reader.20270101](https://github.com/JaxSupero/PaperBoat/releases/tag/v0.1.0-reader.20270101)。
 
-- [最新未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-fingerprint-20261212-unsigned.hap)，1514910 字节，SHA-256 `b910af144be3831fbda13daf673693f0f9e3c5dc403f59b88ba1bc5cb7a6f2d1`。
-- [完整源码 ZIP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/PaperBoat-notes-20261212-source.zip)包含当前工程、测试、分批证据、最新及历史 HAP，不含构建缓存、浏览器配置或签名凭据。
-- [附件校验](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/SHA256SUMS.txt)、[实际构建日志](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/build-fingerprint-20261212.log)、[验证说明](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/fingerprint-verification.md)与[完整验收矩阵](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-notes.20261212/anx-parity-matrix.md)。
+- [未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-unsigned.hap)
+- [完整冻结源码 ZIP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-source.zip)
+- [验证记录](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-%E9%AA%8C%E8%AF%81%E8%AE%B0%E5%BD%95.md)
+- [SHA-256 校验值](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/SHA256SUMS.txt)
 
-宿主240/240、统计14/14、命令与ZIP通过；Hvigor34任务全执行，61输入核验，31s800ms；HAP未签名、真机和原版互操作仍待验。数据库增量到纸舟v5，旧v4构建不可直接读取。不是100%Anx复刻完成版。
+HAP 为 2,719,398 字节，SHA-256 为 `072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6`。未签名、未安装；手机新布局和 ArkWeb 行为待匹配签名后的真机验收。
 
-发布时只调整了文档下载入口和证据位置；运行源码/编译输入与已验证版本逐字节一致。历史HAP的文档链接下载完整源码ZIP，请在deliverables目录按原文件名查找。
+运行源码、顶层测试与构建输入均保持冻结快照字节。仓库 README、当前验证文档的下载链接及忽略规则为发布而调整；冻结源码 ZIP 保留原始本地版本。`local-snapshot-manifest-20270101.json` 描述冻结 ZIP，`current-source-SHA256SUMS.txt` 描述本次覆盖的仓库文件，`RELEASE-SHA256SUMS-20270101.txt` 描述发布附件。
+
+[历史发布](https://github.com/JaxSupero/PaperBoat/releases)和远端历史文件保留。完整功能范围与未完成项见 [矩阵](../docs/anx-v1.15.0-beta.3-matrix.md)。
+
+旧 `deliverables/SHA256SUMS.txt` 为 2026-12-12 历史快照清单，不适用于当前 main；本次仓库覆盖文件使用 `current-source-SHA256SUMS.txt` 核验。

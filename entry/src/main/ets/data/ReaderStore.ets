@@ -33,6 +33,9 @@ import { isControlledBookCoverPath, verifyPackedCover } from './BookCover';
 import { image } from '@kit.ImageKit';
 import { emptyDashboardSummary, dashboardReadingStreak, trailingReadingDays, ReadingStreak } from './DashboardStatistics';
 
+// Base64 expands this to 262144 characters, below the Web bridge's 300000 limit.
+export const BOOK_TRANSFER_CHUNK_BYTES: number = 196608;
+
 export interface BookBinaryChunk {
   offset: number;
   length: number;
@@ -602,14 +605,14 @@ export class ReaderStore {
   }
 
   /** Reopen for each bounded read, and retain the queue until that read closes. */
-  readBookBase64Chunk(bookId: string, offset: number, length: number = 49152): Promise<BookBinaryChunk> {
+  readBookBase64Chunk(bookId: string, offset: number, length: number = BOOK_TRANSFER_CHUNK_BYTES): Promise<BookBinaryChunk> {
     if (!Number.isInteger(offset) || offset < 0 || !Number.isFinite(length) || length <= 0) {
       return Promise.reject(new Error('无效的书籍分块位置或长度'));
     }
     return this.enqueue(async (): Promise<BookBinaryChunk> => {
       const book: Book = await this.findBook(bookId);
       const original: string = await this.checkedOriginalPath(book);
-      const count: number = Math.max(1, Math.min(65536, Math.floor(length)));
+      const count: number = Math.max(1, Math.min(BOOK_TRANSFER_CHUNK_BYTES, Math.floor(length)));
       const file: fileIo.File = await fileIo.open(original, fileIo.OpenMode.READ_ONLY);
       try {
         const buffer: ArrayBuffer = new ArrayBuffer(count);

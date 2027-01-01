@@ -3,10 +3,10 @@ import './vendor/foliate/view.js';
 import { EPUB } from './vendor/foliate/epub.js';
 import { makeZipLoader } from './zip-loader.js';
 import { makeTextBook, textSourceOf, textRange } from './text-book.js';
-import { restrictPublication, sanitizeDocument } from './security.js';
+import { restrictPublication, sanitizeDocument, sanitizeCustomCSS } from './security.js';
 import { searchDocument, searchTextBoundary } from './search.js';
 import { Overlayer } from './vendor/foliate/overlayer.js';
-import { classifyReaderTap, shouldStopPaginatedTouch } from './tap-policy.mjs';
+import { classifyReaderTap, shouldStopPaginatedTouch, normalizeReaderControls, readerKeyAction, isReaderInputTarget, classifyReaderSwipe } from './tap-policy.mjs';
 
 // API 12 devices may ship an older ArkWeb than the SDK compiler version.
 if (!Object.groupBy) Object.groupBy = (items, key) => {
@@ -116,7 +116,7 @@ let settingsRevision = 0;
 // remembering whether a caller sent the newer object. Four-field clients keep
 // the historical CSS path below.
 let settings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated',
-  typography: cleanTypography(), typographyPresent: false };
+  typography: cleanTypography(), typographyPresent: false, customCss: { enabled: false, text: '' }, controls: null, effects: cleanEffects() };
 let requestNumber = 0;
 const pendingChapters = new Map();
 const pendingSnapshots = new Set();
@@ -141,6 +141,7 @@ const SEARCH_LIMIT = 200;
 const SEARCH_BATCH = 20;
 const SEARCH_CHARACTERS = 50 * 1024 * 1024;
 const MAX_BYTES = 100 * 1024 * 1024;
+const MAX_FONT_BYTES = 32 * 1024 * 1024;
 const emit = (type, data = {}) => {
   const event = { version: 1, type, ...(current ? { bookId: current.bookId, sessionId: current.sessionId } : {}), ...data };
   if (nativePost) nativePost(JSON.stringify(event));
@@ -161,6 +162,12 @@ function cleanSettings(value = {}) {
   if (['paginated', 'scrolled'].includes(input.flow)) next.flow = input.flow;
   next.typographyPresent = !!input.typography && typeof input.typography === 'object' && !Array.isArray(input.typography);
   next.typography = cleanTypography(input.typography);
+  next.controls = normalizeReaderControls(input.controls);
+  next.effects = cleanEffects(input.effects);
+  const customCss = input.customCss;
+  next.customCss = customCss && typeof customCss === 'object' && !Array.isArray(customCss) &&
+    typeof customCss.text === 'string' && customCss.text.length <= 32768 && !customCss.text.includes('\u0000') ?
+    { enabled: customCss.enabled === true, text: customCss.text.replace(/\r\n?/g, '\n') } : { enabled: false, text: '' };
   return next;
 }
 function cleanTypography(value) {
@@ -270,11 +277,279 @@ function requestCustomFont(fontAssetId, owner) {
     }
   });
 }
+// Effects stay outside publication markup and layout. The fixed, noninteractive
+// glow also covers fixed-layout EPUB pages without changing CFI coordinates.
+function cleanEffects(value) {
+  const result = { immersiveLight: true, lightIntensity: 35, lightWarmth: 50, pageAnimation: 'slide' };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+  if (typeof value.immersiveLight === 'boolean') result.immersiveLight = value.immersiveLight;
+  for (const key of ['lightIntensity', 'lightWarmth']) {
+    if (Number.isFinite(value[key])) result[key] = Math.round(Math.max(0, Math.min(100, value[key])));
+  }
+  if (['slide', 'cover', 'fade', 'none'].includes(value.pageAnimation)) result.pageAnimation = value.pageAnimation;
+  return result;
+}
+const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const pageAnimations = new Set();
+const pageCopies = new Set();
+function configurePageMotion() {
+  const renderer = view?.renderer;
+  if (!renderer) return;
+  // Foliate animates the real column position, preserving its RTL/vertical
+  // layout handling. Scrolled reading keeps the platform's natural scrolling.
+  if (settings.flow === 'paginated' && settings.effects.pageAnimation === 'slide' && !motionPreference?.matches) {
+    renderer.setAttribute('animated', '');
+  } else renderer.removeAttribute?.('animated');
+}
+motionPreference?.addEventListener?.('change', configurePageMotion);
+function applyVisualEffects() {
+  const effect = settings.effects;
+  const warmth = effect.lightWarmth / 100;
+  const color = [143 + 112 * warmth, 193 + 8 * warmth, 228 - 96 * warmth].map(Math.round).join(', ');
+  const style = document.documentElement.style;
+  style.setProperty('--light-color', color);
+  style.setProperty('--light-opacity', effect.immersiveLight ? String(effect.lightIntensity / 100 * (settings.theme === 'dark' ? .12 : .20)) : '0');
+  configurePageMotion();
+}
+async function animatePage(element, frames, duration) {
+  if (typeof element?.animate !== 'function' || motionPreference?.matches) return;
+  let animation;
+  let timer;
+  try {
+    animation = element.animate(frames, { duration, easing: 'cubic-bezier(.2,.65,.3,1)', fill: 'none' });
+    pageAnimations.add(animation);
+    // A cancelled animation rejects finished. Closing or hiding a reader must
+    // release the command queue even when a WebView stops animation frames.
+    await Promise.race([Promise.resolve(animation.finished).catch(() => {}),
+      new Promise(resolve => { timer = setTimeout(resolve, duration + 250); })]);
+  } catch { /* Older ArkWeb may not implement Web Animations. Navigation still works. */ }
+  finally {
+    clearTimeout(timer);
+    pageAnimations.delete(animation);
+    try { animation?.cancel(); } catch {}
+  }
+}
+function adjacentPageSection(direction, renderer) {
+  if (!Number.isFinite(renderer?.page) || !Number.isFinite(renderer?.pages)) return null;
+  const atBoundary = direction === 'next' ? renderer.page >= renderer.pages - 2 : renderer.page <= 1;
+  if (!atBoundary) return null;
+  const index = renderer.getContents?.()[0]?.index;
+  if (!Number.isInteger(index) || !Array.isArray(book?.sections)) return null;
+  const step = direction === 'next' ? 1 : -1;
+  for (let next = index + step; next >= 0 && next < book.sections.length; next += step) {
+    if (book.sections[next].linear !== 'no') return next;
+  }
+  return null;
+}
+function publicationClip(frame, sourceView) {
+  const bounds = sourceView.getBoundingClientRect();
+  const clip = { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom };
+  // A paginator iframe contains all columns. Its clipping container lives in a
+  // closed shadow root, but walking from the trusted document's frame preserves
+  // its exact visible viewport, including margins, vertical writing and spreads.
+  for (let parent = frame.parentElement; parent && parent !== sourceView;
+    parent = parent.parentElement || parent.getRootNode?.().host) {
+    const style = getComputedStyle(parent);
+    const rect = parent.getBoundingClientRect();
+    if (style.overflowX !== 'visible') { clip.left = Math.max(clip.left, rect.left); clip.right = Math.min(clip.right, rect.right); }
+    if (style.overflowY !== 'visible') { clip.top = Math.max(clip.top, rect.top); clip.bottom = Math.min(clip.bottom, rect.bottom); }
+  }
+  return clip;
+}
+async function copyVisiblePage(sourceView, active) {
+  if (typeof host === 'undefined' || typeof document.createElement !== 'function') return null;
+  const contents = sourceView.renderer?.getContents?.() || [];
+  if (!contents.length) return null;
+  const layer = document.createElement('div');
+  layer.className = 'reader-page-copy';
+  layer.style.visibility = 'hidden';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  const urls = [];
+  const pending = new Set();
+  let disposed = false;
+  const copy = { element: layer, dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const finish of pending) finish(false);
+    pending.clear();
+    layer.remove();
+    for (const url of urls) URL.revokeObjectURL(url);
+    pageCopies.delete(copy);
+  } };
+  pageCopies.add(copy);
+  const origin = sourceView.getBoundingClientRect();
+  try {
+    const loads = contents.map(({ doc, overlayer }) => {
+      const frame = doc?.defaultView?.frameElement;
+      if (!frame || !doc.documentElement) throw new Error('Publication page is unavailable');
+      const frameRect = frame.getBoundingClientRect();
+      if (!frameRect.width || !frameRect.height) return Promise.resolve(true);
+      const frameStyle = getComputedStyle(frame);
+      const frameWidth = parseFloat(frameStyle.width) || frameRect.width;
+      const frameHeight = parseFloat(frameStyle.height) || frameRect.height;
+      const clip = publicationClip(frame, sourceView);
+      const viewport = document.createElement('div');
+      viewport.className = 'reader-page-copy-viewport';
+      Object.assign(viewport.style, { left: `${clip.left - origin.left}px`, top: `${clip.top - origin.top}px`,
+        width: `${Math.max(0, clip.right - clip.left)}px`, height: `${Math.max(0, clip.bottom - clip.top)}px` });
+      const clone = doc.documentElement.cloneNode(true);
+      // Only already-sanitized local publication DOM is copied. Keep the copy
+      // passive even if future renderer markup gains forms or script elements.
+      for (const node of clone.querySelectorAll('script, meta[http-equiv="refresh"]')) node.remove();
+      const url = URL.createObjectURL(new Blob(['<!doctype html>', new XMLSerializer().serializeToString(clone)], { type: 'text/html' }));
+      urls.push(url);
+      const iframe = document.createElement('iframe');
+      iframe.setAttribute('sandbox', 'allow-same-origin');
+      iframe.setAttribute('scrolling', 'no');
+      iframe.setAttribute('tabindex', '-1');
+      iframe.setAttribute('aria-hidden', 'true');
+      Object.assign(iframe.style, { left: `${frameRect.left - clip.left}px`, top: `${frameRect.top - clip.top}px`,
+        width: `${frameWidth}px`, height: `${frameHeight}px`, transformOrigin: 'top left',
+        transform: `scale(${frameRect.width / frameWidth}, ${frameRect.height / frameHeight})` });
+      const ready = new Promise(resolve => {
+        let timer;
+        const finish = value => { clearTimeout(timer); pending.delete(finish); resolve(value); };
+        pending.add(finish);
+        iframe.addEventListener('load', async () => {
+          const target = iframe.contentDocument;
+          if (!target?.body || disposed) { finish(false); return; }
+          try {
+            await target.fonts?.ready;
+            await Promise.all(Array.from(target.images, image => image.decode?.().catch(() => {})));
+            target.documentElement.scrollLeft = doc.documentElement.scrollLeft;
+            target.documentElement.scrollTop = doc.documentElement.scrollTop;
+            finish(!disposed && active());
+          } catch { finish(false); }
+        }, { once: true });
+        iframe.addEventListener('error', () => finish(false), { once: true });
+        timer = setTimeout(() => finish(false), 1500);
+      });
+      iframe.src = url;
+      viewport.append(iframe);
+      if (overlayer?.element) {
+        const overlay = overlayer.element.cloneNode(true);
+        const rect = overlayer.element.getBoundingClientRect();
+        Object.assign(overlay.style, { left: `${rect.left - clip.left}px`, top: `${rect.top - clip.top}px`,
+          width: `${rect.width}px`, height: `${rect.height}px`, margin: '0' });
+        viewport.append(overlay);
+      }
+      layer.append(viewport);
+      return ready;
+    });
+    host.append(layer);
+    if (!(await Promise.all(loads)).every(Boolean) || !layer.childElementCount || !active()) { copy.dispose(); return null; }
+    layer.style.visibility = '';
+    return copy;
+  } catch { copy.dispose(); return null; }
+}
+async function coverPage(direction, sourceView, active) {
+  const copy = await copyVisiblePage(sourceView, active);
+  if (!active()) { copy?.dispose(); return; }
+  if (!copy) { await sourceView[direction](); return; }
+  const sign = (direction === 'next' ? 1 : -1) * (book?.dir === 'rtl' ? -1 : 1);
+  const shadow = `${-sign * 16}px 0 32px rgba(12, 22, 17, .25)`;
+  const previous = { position: sourceView.style.position, zIndex: sourceView.style.zIndex,
+    boxShadow: sourceView.style.boxShadow, background: sourceView.style.background, transform: sourceView.style.transform };
+  try {
+    // The opaque copy holds the old page while the real renderer resolves the
+    // new CFI/section. Its loaded local styles, images and fonts stay alive even
+    // when unloading the old section revokes its resource URLs.
+    copy.element.dataset.coverPage = 'outgoing';
+    const nextSection = adjacentPageSection(direction, sourceView.renderer);
+    if (nextSection !== null && typeof sourceView.renderer.goTo === 'function') {
+      await sourceView.renderer.goTo({ index: nextSection, anchor: direction === 'prev' ? () => 1 : () => 0 });
+    } else await sourceView[direction]();
+    if (!active() || motionPreference?.matches || document.hidden) return;
+    sourceView.style.position = 'relative';
+    sourceView.style.background = 'var(--paper)';
+    if (direction === 'next') {
+      copy.element.style.boxShadow = `${sign * 16}px 0 32px rgba(12, 22, 17, .25)`;
+      await animatePage(copy.element, [{ transform: 'translateX(0)' }, { transform: `translateX(${-sign * 100}%)` }], 340);
+    } else {
+      sourceView.style.zIndex = '2';
+      sourceView.style.boxShadow = shadow;
+      sourceView.style.transform = `translateX(${sign * 100}%)`;
+      await animatePage(sourceView, [{ transform: `translateX(${sign * 100}%)` }, { transform: 'translateX(0)' }], 340);
+    }
+  } finally {
+    Object.assign(sourceView.style, previous);
+    copy.dispose();
+  }
+}
+async function turnPage(direction) {
+  const owner = current;
+  const sourceView = view;
+  if (!sourceView) return;
+  const renderer = sourceView.renderer;
+  const active = () => current === owner && view === sourceView;
+  const mode = settings.flow === 'paginated' && !motionPreference?.matches ? settings.effects.pageAnimation : 'none';
+  configurePageMotion();
+  if (direction === 'prev' && renderer?.atStart || direction === 'next' && renderer?.atEnd) return;
+  const previousIndex = renderer?.getContents?.()[0]?.index;
+  if (mode === 'cover') { await coverPage(direction, sourceView, active); return; }
+  if (mode === 'fade') {
+    try {
+      await animatePage(sourceView, [{ opacity: 1 }, { opacity: .12 }], 90);
+      if (!active()) return;
+      sourceView.style.opacity = '.12';
+      await sourceView[direction]();
+      if (!active()) return;
+      sourceView.style.opacity = '';
+      await animatePage(sourceView, [{ opacity: .12 }, { opacity: 1 }], 160);
+    } finally { sourceView.style.opacity = ''; }
+    return;
+  }
+  if (mode !== 'slide') { await sourceView[direction](); return; }
+  const sign = (direction === 'next' ? 1 : -1) * (book?.dir === 'rtl' ? -1 : 1);
+  const nextSection = adjacentPageSection(direction, renderer);
+  const shade = typeof host === 'undefined' ? null : host;
+  shade?.setAttribute?.('data-page-turn', sign > 0 ? 'from-right' : 'from-left');
+  try {
+    if (nextSection !== null && typeof renderer.goTo === 'function') {
+      // Resolve the next local section while the old page is still visible.
+      // Direct goTo avoids the paginator's blank spacer page and 100ms pause.
+      const ready = Promise.resolve().then(() => book.sections[nextSection].load?.()).catch(() => {});
+      await animatePage(sourceView, [{ transform: 'translateX(0)', opacity: 1 },
+        { transform: `translateX(${-sign * 10}px)`, opacity: .6 }], 100);
+      await ready;
+      if (!active()) return;
+      sourceView.style.opacity = '.6';
+      await renderer.goTo({ index: nextSection, anchor: direction === 'prev' ? () => 1 : () => 0 });
+      if (!active()) return;
+      sourceView.style.opacity = '';
+      await animatePage(sourceView, [{ transform: `translateX(${sign * 24}px)`, opacity: .6 },
+        { transform: 'translateX(0)', opacity: 1 }], 220);
+    } else {
+      // Real column movement and a very small depth/brightness change run in
+      // parallel. Text remains the renderer's live DOM throughout the turn.
+      const depth = animatePage(sourceView, [{ transform: 'scale(1)', filter: 'brightness(1)' },
+        { transform: 'scale(.998)', filter: 'brightness(.985)', offset: .42 },
+        { transform: 'scale(1)', filter: 'brightness(1)' }], 320);
+      await Promise.all([sourceView[direction](), depth]);
+      if (!active()) return;
+      const nextIndex = renderer?.getContents?.()[0]?.index;
+      // Fixed-layout books have a different renderer without paginator pages.
+      if (previousIndex !== undefined && nextIndex !== previousIndex) {
+        await animatePage(sourceView, [{ transform: `translateX(${sign * 16}px)`, opacity: .72 },
+          { transform: 'translateX(0)', opacity: 1 }], 180);
+      }
+    }
+  } finally {
+    sourceView.style.opacity = '';
+    shade?.removeAttribute?.('data-page-turn');
+  }
+}
+function layoutSettingsKey(value) {
+  const { effects, ...layout } = value;
+  return JSON.stringify(layout);
+}
 async function applySettings() {
   const colors = settings.theme === 'dark' ? ['#1c2420', '#cdd8cd'] : settings.theme === 'sepia' ? ['#eee1c6', '#44382a'] : ['#f8f6ef', '#26382f'];
   document.documentElement.style.setProperty('--paper', colors[0]);
   document.documentElement.style.setProperty('--ink', colors[1]);
   document.documentElement.style.colorScheme = settings.theme === 'dark' ? 'dark' : 'light';
+  applyVisualEffects();
   if (!view?.renderer) return;
   const ownerView = view;
   const ownerBook = current;
@@ -342,10 +617,11 @@ async function applySettings() {
     ${customFontFace}
     :root { color-scheme: ${settings.theme === 'dark' ? 'dark' : 'light'}; background: ${colors[0]} !important; color: ${colors[1]} !important; ${writingMode} }
     html, body { background: ${colors[0]} !important; color: ${colors[1]} !important; }
-    body { overflow-wrap: break-word; ${writingMode} }
+    body { overflow-wrap: break-word; touch-action: ${settings.flow === 'paginated' ? 'pan-y pinch-zoom' : 'auto'}; ${writingMode} }
     ${typographyStyles}
     a { color: ${settings.theme === 'dark' ? '#a9c9a6' : '#315f4b'} !important; }
     img, svg { max-width: 100%; object-fit: contain; }
+    ${settings.customCss.enabled ? sanitizeCustomCSS(settings.customCss.text) : ''}
   `);
   activeCustomFont = customFont;
   if (previousCustomFont && previousCustomFont !== customFont) releaseCustomFont(previousCustomFont);
@@ -365,14 +641,21 @@ const plainName = value => {
   if (value && typeof value === 'object') return plainName(Object.values(value)[0]);
   return '';
 };
-function flattenTOC(items, level = 0, output = []) {
+function flattenTOC(items, level = 0, output = [], indexes = new Map()) {
   if (level > 64) throw new Error('书籍目录层级过深');
   for (const item of items || []) {
     if (output.length >= 20000) throw new Error('书籍目录超过 20000 项');
     let index = -1;
-    try { index = book.resolveHref(item.href)?.index ?? -1; } catch {}
+    // Parent headings and child entries may point at the same location. Keep
+    // this cache local to one traversal and retain the complete href: distinct
+    // fragments can have different resolver semantics in publication formats.
+    if (typeof item.href === 'string' && indexes.has(item.href)) index = indexes.get(item.href);
+    else {
+      try { index = book.resolveHref(item.href)?.index ?? -1; } catch {}
+      if (typeof item.href === 'string') indexes.set(item.href, index);
+    }
     output.push({ label: String(item.label || '未命名章节').slice(0, 512), href: String(item.href || '').slice(0, 8192), index, level });
-    if (item.subitems) flattenTOC(item.subitems, level + 1, output);
+    if (item.subitems) flattenTOC(item.subitems, level + 1, output, indexes);
   }
   return output;
 }
@@ -580,12 +863,111 @@ async function tryFootnote(event) {
   note.showModal();
   emit('footnote', { text: text.slice(0, 1000) });
 }
+function bindReaderInput(surface, owner, sourceView, publication = null) {
+  let pointerStart = null;
+  let gesture = null;
+  let suppressClickUntil = 0;
+  const active = () => current === owner && view === sourceView;
+  const selected = () => publication ? !!publication.getSelection()?.toString() :
+    !!sourceView.renderer?.getContents?.().some(({ doc }) => doc.getSelection()?.toString());
+  const blocked = target => isReaderInputTarget(target) || !!target?.closest?.('label, img, svg, video, audio, canvas');
+  const point = (x, y) => {
+    const viewport = sourceView.getBoundingClientRect();
+    const frame = publication?.defaultView?.frameElement?.getBoundingClientRect();
+    if (publication && !frame) return null;
+    return { x: x + (frame?.left || 0) - viewport.left, y: y + (frame?.top || 0) - viewport.top,
+      width: viewport.width, height: viewport.height };
+  };
+  const tap = zone => {
+    if (['prev', 'next', 'toolbar'].includes(zone)) emit('tap', { zone });
+    else if (zone) emit('readerAction', { action: zone });
+  };
+  surface.addEventListener('click', event => {
+    if (performance.now() >= suppressClickUntil) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
+  surface.addEventListener('touchstart', event => {
+    if (!active()) return;
+    if (settings.flow === 'paginated') event.stopImmediatePropagation();
+    if (event.touches.length !== 1 || gesture) {
+      if (gesture) gesture.cancelled = true;
+      pointerStart = null;
+      return;
+    }
+    const touch = event.touches[0];
+    const start = point(touch.clientX, touch.clientY);
+    if (!start) return;
+    gesture = { ...start, id: touch.identifier, time: performance.now(),
+      blocked: blocked(event.target), selected: selected(), cancelled: false, moved: false };
+  }, { capture: true, passive: false });
+  surface.addEventListener('touchmove', event => {
+    if (!active() || settings.flow !== 'paginated') return;
+    event.stopImmediatePropagation();
+    const start = gesture;
+    if (!start || event.touches.length !== 1) { if (start) start.cancelled = true; pointerStart = null; return; }
+    const touch = Array.from(event.touches).find(t => t.identifier === start.id);
+    if (!touch) { start.cancelled = true; return; }
+    const end = point(touch.clientX, touch.clientY);
+    if (!end) return;
+    const dx = end.x - start.x, dy = end.y - start.y;
+    if (Math.hypot(dx, dy) > 12) { start.moved = true; pointerStart = null; }
+    // Claim only a short, single-finger horizontal drag. Native long-press
+    // selection, vertical scrolling and multi-touch retain browser handling.
+    if (!start.blocked && !start.selected && !start.cancelled && !selected() &&
+        performance.now() - start.time <= 420 && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+      event.preventDefault();
+    }
+  }, { capture: true, passive: false });
+  surface.addEventListener('touchend', event => {
+    if (!active()) return;
+    if (settings.flow === 'paginated') event.stopImmediatePropagation();
+    const start = gesture;
+    if (!start) return;
+    if (event.touches.length) { start.cancelled = true; pointerStart = null; return; }
+    gesture = null;
+    const touch = Array.from(event.changedTouches).find(t => t.identifier === start.id);
+    const end = touch ? point(touch.clientX, touch.clientY) : null;
+    if (!end || note.open || imagePreview.open) return;
+    const zone = classifyReaderSwipe({ startX: start.x, startY: start.y, endX: end.x, endY: end.y,
+      startTime: start.time, endTime: performance.now(), viewportWidth: end.width, flow: settings.flow,
+      interactive: start.blocked || blocked(event.target), selected: start.selected || selected(),
+      cancelled: start.cancelled, rtl: book?.dir === 'rtl' });
+    if (!zone) return;
+    pointerStart = null;
+    suppressClickUntil = performance.now() + 500;
+    event.preventDefault();
+    tap(zone);
+  }, { capture: true, passive: false });
+  surface.addEventListener('touchcancel', () => { gesture = null; pointerStart = null; }, true);
+  surface.addEventListener('pointerdown', event => {
+    if (!active() || event.isPrimary === false || event.button !== 0 || event.sourceCapabilities?.firesTouchEvents && event.pointerType === 'mouse') { pointerStart = null; return; }
+    const start = point(event.clientX, event.clientY);
+    pointerStart = start ? { ...start, time: performance.now(), pointerId: event.pointerId,
+      blocked: blocked(event.target), selected: selected() } : null;
+  });
+  surface.addEventListener('pointercancel', () => { pointerStart = null; });
+  surface.addEventListener('pointerup', event => {
+    const start = pointerStart;
+    pointerStart = null;
+    if (!active() || !start || start.pointerId !== event.pointerId || note.open || imagePreview.open ||
+        gesture?.cancelled || gesture?.moved) return;
+    const end = point(event.clientX, event.clientY);
+    if (!end || end.width <= 0 || end.height <= 0) return;
+    const content = publication ? sourceView.renderer.getContents().find(item => item.doc === publication) : null;
+    if (content?.overlayer?.hitTest({ x: event.clientX, y: event.clientY }).length > 0) return;
+    tap(classifyReaderTap({ startX: start.x, startY: start.y, endX: end.x, endY: end.y,
+      startTime: start.time, endTime: performance.now(), viewportWidth: end.width, viewportHeight: end.height,
+      controls: settings.controls, selected: start.selected || selected(),
+      interactive: start.blocked || blocked(event.target), primary: event.isPrimary !== false }));
+  });
+}
 function setupView() {
   view = document.createElement('foliate-view');
   host.replaceChildren(view);
   const owner = current;
   const sourceView = view;
   const active = () => current === owner && view === sourceView;
+  bindReaderInput(sourceView, owner, sourceView);
   view.addEventListener('relocate', event => { if (active()) onRelocate(event); });
   view.addEventListener('external-link', event => { event.preventDefault(); if (active()) emit('externalBlocked'); });
   view.addEventListener('link', event => {
@@ -618,8 +1000,7 @@ function setupView() {
     // publication markup, and serialize only its exact range CFI and text.
     doc.addEventListener('selectionchange', () => scheduleSelection(owner, doc, index));
     scheduleSelection(owner, doc, index);
-    let pointerStart = null;
-    let pageTouchMoved = false;
+    bindReaderInput(doc, owner, sourceView, doc);
     doc.addEventListener('click', event => {
       if (!active() || doc.getSelection()?.toString()) return;
       const image = event.target.closest?.('img, svg');
@@ -627,50 +1008,17 @@ function setupView() {
       event.preventDefault();
       event.stopImmediatePropagation();
     }, true);
-    // Suppress the vendored paginator's drag-to-turn handler without preventing
-    // the browser's own long-press text selection or native scrolling behavior.
-    doc.addEventListener('touchstart', () => { pageTouchMoved = false; }, true);
-    doc.addEventListener('touchmove', event => {
-      if (!active() || !shouldStopPaginatedTouch(settings.flow, 'move', pageTouchMoved)) return;
-      pageTouchMoved = true;
-      event.stopImmediatePropagation();
-    }, true);
-    doc.addEventListener('touchend', event => {
-      const stopPaginator = shouldStopPaginatedTouch(settings.flow, 'end', pageTouchMoved);
-      pageTouchMoved = false;
-      if (active() && stopPaginator) event.stopImmediatePropagation();
-    }, true);
-    doc.addEventListener('touchcancel', () => { pageTouchMoved = false; }, true);
-    doc.addEventListener('pointerdown', event => {
-      if (!active() || event.isPrimary === false || event.button !== 0) { pointerStart = null; return; }
-      pointerStart = { x: event.clientX, y: event.clientY, time: performance.now(), pointerId: event.pointerId };
-    });
-    doc.addEventListener('pointercancel', () => { pointerStart = null; });
-    doc.addEventListener('pointerup', event => {
-      const start = pointerStart;
-      pointerStart = null;
-      if (!active() || !start || start.pointerId !== event.pointerId || note.open || imagePreview.open) return;
-      const viewportRect = sourceView.getBoundingClientRect();
-      const frameRect = doc.defaultView?.frameElement?.getBoundingClientRect();
-      if (!frameRect || viewportRect.width <= 0 || viewportRect.height <= 0) return;
-      const visibleContent = sourceView.renderer.getContents().find(content => content.doc === doc);
-      if (visibleContent?.overlayer?.hitTest({ x: event.clientX, y: event.clientY }).length > 0) return;
-      const startX = start.x + frameRect.left - viewportRect.left;
-      const startY = start.y + frameRect.top - viewportRect.top;
-      const endX = event.clientX + frameRect.left - viewportRect.left;
-      const endY = event.clientY + frameRect.top - viewportRect.top;
-      const target = event.target;
-      const element = target?.nodeType === 1 ? target : target?.parentElement;
-      const interactive = !!element?.closest?.('a[href], button, input, textarea, select, label, [role="button"], [contenteditable="true"], img, svg');
-      const zone = classifyReaderTap({ startX: startX, startY: startY, endX: endX, endY: endY,
-        startTime: start.time, endTime: performance.now(), viewportWidth: viewportRect.width,
-        selected: !!doc.getSelection()?.toString(), interactive, primary: event.isPrimary !== false });
-      if (zone) emit('tap', { zone });
-    });
     doc.addEventListener('keydown', event => {
-      if (!active()) return;
-      if (['ArrowRight', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); enqueue(() => sourceView.next()); }
-      if (['ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); enqueue(() => sourceView.prev()); }
+      if (!active() || note.open || imagePreview.open) return;
+      const action = readerKeyAction({ key: event.key, enabled: settings.controls?.keyboardEnabled,
+        interactive: isReaderInputTarget(event.target) || isReaderInputTarget(doc.activeElement),
+        selected: !!doc.getSelection()?.toString(), defaultPrevented: event.defaultPrevented,
+        isComposing: event.isComposing || event.keyCode === 229,
+        ctrlKey: event.ctrlKey, altKey: event.altKey, metaKey: event.metaKey, shiftKey: event.shiftKey });
+      if (!action) return;
+      event.preventDefault();
+      // Native panels arbitrate every keyboard action, including old settings.
+      emit('tap', { zone: action });
     });
   });
 }
@@ -799,6 +1147,9 @@ function startSearch(message) {
 }
 function clearCurrent() {
   cancelSearch();
+  for (const animation of pageAnimations) { try { animation.cancel(); } catch {} }
+  pageAnimations.clear();
+  for (const copy of pageCopies) copy.dispose();
   clearSelectionTracking(true);
   try { view?.deselect(); } catch {}
   readyView = null;
@@ -961,7 +1312,7 @@ function command(message) {
       };
       if (message.error) { fail(new Error(String(message.error).slice(0, 300))); return 'accepted'; }
       if (!Number.isSafeInteger(message.offset) || !Number.isSafeInteger(message.total) ||
-        message.total <= 0 || message.total > 8 * 1024 * 1024 || message.offset !== request.offset ||
+        message.total <= 0 || message.total > MAX_FONT_BYTES || message.offset !== request.offset ||
         typeof message.data !== 'string' || message.data.length === 0 || message.data.length > 400000 ||
         !['ttf', 'otf'].includes(message.fontExtension)) {
         fail(new Error('字体分块响应无效')); return 'accepted';
@@ -1025,7 +1376,9 @@ function command(message) {
       }
       enqueue(() => {
         if (revision !== settingsRevision) return;
+        const effectsOnly = layoutSettingsKey(settings) === layoutSettingsKey(nextSettings);
         settings = nextSettings;
+        if (effectsOnly) { applyVisualEffects(); return; }
         return applySettings();
       });
       return 'accepted';
@@ -1045,8 +1398,8 @@ function command(message) {
     if (message.type === 'annotations') return acceptAnnotationBatch(message, current);
     if (message.type === 'annotationSet') return setAnnotation(message.annotation);
     if (message.type === 'annotationRemove') return removeAnnotation(message.annotationId);
-    if (message.type === 'next') enqueue(() => view.next());
-    else if (message.type === 'prev') enqueue(() => view.prev());
+    if (message.type === 'next') enqueue(() => turnPage('next'));
+    else if (message.type === 'prev') enqueue(() => turnPage('prev'));
     else if (message.type === 'fraction') {
       if (!Number.isFinite(message.fraction)) throw new Error('阅读进度无效');
       enqueue(() => view.goToFraction(Math.max(0, Math.min(1, message.fraction))));

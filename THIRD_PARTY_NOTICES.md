@@ -20,3 +20,7 @@
 SVG 图片补丁为本工程本地修改：Chromium 将 SVG 用作图片时无法继续读取嵌套 Blob 图片，现将 SVG 的 `image[href]` / `image[xlink:href]` 所指向的包内 PNG、JPEG、GIF、WebP、AVIF 按清单 MIME 编码为 data URL，保证独立 SVG 与内联 SVG 预览的位图内容能够实际绘出；外部资源仍受原有清理和离线限制。浏览器回归会对比原 PNG 与 SVG 的准确 RGBA，排除透明图片和缺图图标的假阳性。上游原文件的 SHA-256 保留不变，本地成品 SHA-256 另列于 [provenance.json](<entry/src/main/resources/rawfile/reader/vendor/provenance.json>)。
 
 [初始下载脚本](<tools/vendor-engine.mjs>)是首次取回固定版本资源时留下的工具，它会拒绝覆盖已有资源，不能用来重新生成当前分页生命周期、EPUB 搜索及图片/SVG 补丁。应以交付的源码与来源哈希为准。
+
+2026-12-30自定义CSS批次参考同一固定Anx commit的可达编辑器、开关/文本偏好和正文尾部样式语义；[五文件来源回执](<tests/custom-css-20261230/upstream/source-receipt.json>)核对Git blob与SHA-256。[本地实现](<docs/custom-css-verification.md>)由ArkTS/ArkWeb适配，增加显式草稿保存、容量和资源限制，不复用Flutter运行时；参考Dart不进入HAP，保留上述Anx MIT许可。
+
+九区点击的五种预设及选文行为研究参考上述固定Anx版本；八份原版Dart文件已按Git blob SHA复核，见`tests/controls-ui-20261230/upstream/source-receipt.json`。原版Dart仅作研究和测试证据，不进入HAP；自定义动作、原生键盘仲裁与选文书内搜索为本地适配或扩展，详见`docs/controls-ui-verification.md`。

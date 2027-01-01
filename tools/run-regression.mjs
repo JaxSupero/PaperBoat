@@ -31,7 +31,7 @@ function sources() {
 }
 const before = sources();
 const specs = [
-  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/reader-fonts.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/book-cover.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs', 'tests/book-tags.test.cjs'] },
+  { name: 'host', log: 'host-regression.log', argv: ['--test', '--test-isolation=none', 'tests/native-page.test.cjs', 'tests/reader-fonts.test.cjs', 'tests/reader-font-transfer.test.cjs', 'tests/reader-effects-model.test.cjs', 'tests/reader-effects.test.cjs', 'tests/reader-toc.test.cjs', 'tests/notes-export.test.cjs', 'tests/notes-export-encoding.test.cjs', 'tests/text-import.test.cjs', 'tests/book-dedup.test.cjs', 'tests/book-cover.test.cjs', 'tests/reader-tap.test.cjs', 'tests/notes-transfer.test.cjs', 'tests/notes-library.test.cjs', 'tests/annotation-defaults.test.cjs', 'tests/web-assets.test.cjs', 'tests/bootstrap.test.cjs', 'tests/dashboard-layout.test.cjs', 'tests/book-tags.test.cjs'] },
   { name: 'statistics', log: 'reading-stats-regression.log', argv: ['--test', '--test-isolation=none', 'tests/reading-stats.test.cjs'] },
   { name: 'commands', log: 'command-regression.log', argv: ['tests/engine-commands.mjs'] },
   { name: 'zip', log: 'zip-regression.log', argv: ['tests/engine-zip.mjs'] },

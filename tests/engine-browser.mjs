@@ -276,8 +276,8 @@ try {
   assert.equal((await probe(documentSession)).phase, 'ready');
   checks.push('Old document rejects the next session before navigation and only the new document handshakes');
   checks.push('Ready event emitted by real browser');
-  const sendEPUB = async (location, bytes = epub) => {
-    await command({ type: 'begin', bookId: 'epub-test', format: 'epub', title: 'Fixture', size: bytes.byteLength, location, settings: { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' } });
+  const sendEPUB = async (location, bytes = epub, readerSettings = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' }) => {
+    await command({ type: 'begin', bookId: 'epub-test', format: 'epub', title: 'Fixture', size: bytes.byteLength, location, settings: readerSettings });
     assert.equal(await command({ type: 'annotations', bookId: 'epub-test', reset: true, final: true, items: [] }), 'not-open', 'EPUB cannot receive annotations before transfer and opened');
     for (let offset = 0; offset < bytes.length; offset += 48 * 1024) await command({ type: 'chunk', data: Buffer.from(bytes.subarray(offset, offset + 48 * 1024)).toString('base64') });
     await command({ type: 'end' });
@@ -384,25 +384,141 @@ try {
   assert.ok(realSelection.location.startsWith('epubcfi('));
   assert.deepEqual(await evaluate(`window.__trustedPointerTrace.filter(e=>e.type==='pointerup').map(e=>e.isTrusted)`, context).then(values => values.slice(-4)), [true, true, true, true], 'Edge delivered trusted pointerup events into the actual publication document');
   await command({ type: 'clearSelection', bookId: 'epub-test' });
+  context=await getFrameContext();
+  await evaluate(`(()=>{window.__trustedPointerTrace=[];const surface=document.createElement('div');surface.id='swipe-probe-surface';surface.style.cssText='position:fixed;inset:0;z-index:2147483647;background:transparent';document.body.append(surface);for(const type of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(type,e=>__trustedPointerTrace.push({type,isTrusted:e.isTrusted,count:e.touches.length}),{capture:true})})()`,context);
   const beforeTouchSwipe = await currentLocation();
   const beforeTouchTap = await tapCount();
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   try {
-    await trustedTouchSequence({ x: frameMetrics.width * 0.8, y: frameMetrics.height * 0.55 },
-      { x: frameMetrics.width * 0.2, y: frameMetrics.height * 0.55 }, 60);
+    const liveBox=await getPublicationFrame();
+    const liveMetrics=await evaluate(`({width:innerWidth,height:innerHeight})`);
+    const localY=liveMetrics.height*.55-liveBox.y;
+    await trustedTouchSequence({ x: liveMetrics.width * .8-liveBox.x, y: localY },
+      { x: liveMetrics.width * .2-liveBox.x, y: localY }, 60);
     await new Promise(resolve => setTimeout(resolve, 220));
   } finally {
     await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
   }
-  assert.equal(await tapCount(), beforeTouchTap, 'A trusted paginated touch swipe must not emit tap');
-  assert.equal(await currentLocation(), beforeTouchSwipe, 'Paginated touch drag must not turn a page');
+  assert.equal(await tapCount(), beforeTouchTap + 1, 'A trusted paginated touch swipe emits exactly one native-arbitrated page action');
+  assert.equal((await evaluate(`__events.filter(e=>e.type==='tap').at(-1)`)).zone,'next');
+  assert.equal(await currentLocation(), beforeTouchSwipe, 'Swipe waits for native arbitration before turning a page');
+  await evaluate(`document.getElementById('swipe-probe-surface')?.remove()`,context);
   const trustedPointerTrace = await evaluate(`window.__trustedPointerTrace`, context);
   diagnostics.trustedReaderInput.samples.push({ input: 'trusted-long-press', tapCountUnchanged: true },
     { input: 'trusted-mouse-text-drag', selectedText: selectedByTrustedDrag, cfi: realSelection.location, tapCountUnchanged: true },
-    { input: 'trusted-paginated-touch-swipe', locationUnchanged: true, tapCountUnchanged: true,
+    { input: 'trusted-paginated-touch-swipe', locationUnchanged: true, emittedPageActions: 1,
       trustedPointerEvents: trustedPointerTrace.filter(e=>e.type.startsWith('pointer')).slice(-8), trustedTouchEvents: trustedPointerTrace.filter(e=>e.type.startsWith('touch')).slice(-8) });
   checks.push('Trusted Edge pointer taps emit left/center/right zones; host-forwarded left/right commands change real CFI while center does not');
-  checks.push('Trusted long press, text drag/selection and paginated touch swipe emit no tap; touch swipe does not turn a page');
+  checks.push('Trusted long press and text selection remain protected; a horizontal touch swipe emits one page action and waits for native arbitration');
+  // Keep a plain, noninteractive hit surface above fixture links/images so
+  // these trusted-input checks measure viewport policy independently of them.
+  const controlsBase = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
+  const inputEvents = () => evaluate(`__events.filter(e=>e.type==='tap'||e.type==='readerAction')`);
+  let controlsBarrierNumber = 0;
+  const inputBarrier = async () => {
+    const requestId = 'controls-barrier-' + (++controlsBarrierNumber);
+    await command({ type: 'snapshot', bookId: 'epub-test', requestId });
+    await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId===${JSON.stringify(requestId)})`);
+  };
+  const applyControls = async controls => {
+    assert.equal(await command({ type: 'settings', settings: { ...controlsBase, ...(controls ? { controls } : {}) } }), 'accepted');
+    await inputBarrier();
+    context = await getFrameContext();
+    await evaluate(`(()=>{document.getSelection()?.removeAllRanges();let surface=document.getElementById('controls-test-surface');if(!surface){surface=document.createElement('div');surface.id='controls-test-surface';surface.tabIndex=-1;surface.style.cssText='position:fixed;inset:0;z-index:2147483647;background:transparent';document.body.append(surface);}surface.focus();})()`, context);
+  };
+  const nineZones = ['prev', 'toc', 'next', 'bookmarks', 'toolbar', 'search', 'settings', 'none', 'toolbar'];
+  await applyControls({ tapZones: nineZones, keyboardEnabled: true });
+  const controlsLocation = await currentLocation();
+  diagnostics.readerControls = { location: controlsLocation, samples: [], keyboard: [] };
+  for (let index = 0; index < nineZones.length; index++) {
+    const before = (await inputEvents()).length;
+    const viewport = await evaluate(`(()=>{const r=document.getElementById('reader').firstChild.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()`);
+    const frame = await getPublicationFrame();
+    const screenPoint = { x: viewport.x + viewport.width * ((index % 3) + 0.5) / 3,
+      y: viewport.y + viewport.height * (Math.floor(index / 3) + 0.5) / 3 };
+    assert.ok(screenPoint.x >= frame.x && screenPoint.x < frame.x + frame.width &&
+      screenPoint.y >= frame.y && screenPoint.y < frame.y + frame.height, 'Nine-zone center reaches the actual publication iframe');
+    await trustedMousePoint({ x: screenPoint.x - frame.x, y: screenPoint.y - frame.y });
+    await inputBarrier();
+    const added = (await inputEvents()).slice(before);
+    const action = nineZones[index];
+    if (action === 'none') assert.deepEqual(added, [], 'A configured inactive cell emits no native action');
+    else {
+      assert.equal(added.length, 1, 'Each trusted cell tap emits exactly one scoped native action');
+      assert.deepEqual(added[0], { version: 1, type: ['prev', 'next', 'toolbar'].includes(action) ? 'tap' : 'readerAction',
+        bookId: 'epub-test', sessionId: activeSession,
+        ...(['prev', 'next', 'toolbar'].includes(action) ? { zone: action } : { action }) });
+    }
+    assert.equal(await currentLocation(), controlsLocation, 'Configured input waits for native arbitration before navigation');
+    diagnostics.readerControls.samples.push({ index, action, screenPoint, events: added });
+  }
+  checks.push('Trusted pointer centers of all nine reader viewport cells route their configured tap/panel actions under the current book/session');
+  checks.push('Inactive custom cell emits no action, and configured toolbar cells remain usable without changing the publication CFI');
+  const trustedKey = async (key, code, keyCode, modifiers = 0) => {
+    const detail = { key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers };
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...detail });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...detail });
+    await inputBarrier();
+  };
+  // DOM focus and the events themselves are real browser behavior, rather than
+  // a direct call to the exported policy helper tested by the host suite.
+  const keyboardCases = [['ArrowRight', 'ArrowRight', 39, 'next'], ['ArrowLeft', 'ArrowLeft', 37, 'prev'],
+    ['PageDown', 'PageDown', 34, 'next'], ['PageUp', 'PageUp', 33, 'prev'], [' ', 'Space', 32, 'next']];
+  for (const [key, code, keyCode, action] of keyboardCases) {
+    await evaluate(`document.getElementById('controls-test-surface').focus()`, context);
+    const before = (await inputEvents()).length;
+    await trustedKey(key, code, keyCode);
+    const added = (await inputEvents()).slice(before);
+    assert.deepEqual(added, [{ version: 1, type: 'tap', bookId: 'epub-test', sessionId: activeSession, zone: action }]);
+    diagnostics.readerControls.keyboard.push({ key, action, events: added });
+  }
+  assert.equal(await currentLocation(), controlsLocation, 'Enabled keyboard dispatches through the host and cannot bypass native panels');
+  checks.push('Trusted Arrow/Page/Space keyboard input emits scoped page actions and leaves navigation to the native host');
+  const keyboardGuardCount = (await inputEvents()).length;
+  for (const [name, markup] of [
+    ['input', '<input value="editable text"/>'], ['textarea', '<textarea>editable text</textarea>'],
+    ['select', '<select><option>One</option><option>Two</option></select>'], ['button', '<button>Fixture button</button>'],
+    ['contenteditable', '<div contenteditable="true" tabindex="0">editable text</div>'],
+    ['aria-textbox', '<div role="textbox" tabindex="0">editable text</div>'],
+  ]) {
+    const focused = await evaluate(`(()=>{const surface=document.getElementById('controls-test-surface');surface.innerHTML=${JSON.stringify(markup)};const input=surface.firstElementChild;input.focus();return document.activeElement===input})()`, context);
+    assert.equal(focused, true, 'Browser focus enters ' + name);
+    await trustedKey('ArrowRight', 'ArrowRight', 39);
+    await trustedKey(' ', 'Space', 32);
+    assert.equal((await inputEvents()).length, keyboardGuardCount, name + ' consumes keyboard input without a reader page action');
+    diagnostics.readerControls.keyboard.push({ focus: name, suppressed: true });
+  }
+  await evaluate(`(()=>{const surface=document.getElementById('controls-test-surface');surface.replaceChildren();surface.focus();document.getSelection()?.removeAllRanges()})()`, context);
+  for (const [name, modifiers] of [['Alt', 1], ['Control', 2], ['Meta', 4], ['Shift', 8]]) {
+    await trustedKey('ArrowRight', 'ArrowRight', 39, modifiers);
+    assert.equal((await inputEvents()).length, keyboardGuardCount, name + ' shortcut does not become a reader page action');
+  }
+  await evaluate(`(()=>{const target=document.getElementById('controls-test-surface');target.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,isComposing:true}));const handled=new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true});handled.preventDefault();target.dispatchEvent(handled)})()`, context);
+  await inputBarrier();
+  assert.equal((await inputEvents()).length, keyboardGuardCount, 'Composition and previously handled DOM keys do not dispatch reader actions');
+  assert.equal(await currentLocation(), controlsLocation, 'Editable focus and modifier shortcuts cannot directly move the publication');
+  checks.push('Actual publication input/textarea/select/button/contenteditable/ARIA focus and trusted modified keys suppress reader paging; composing/handled DOM events are ignored');
+  await applyControls({ tapZones: nineZones, keyboardEnabled: false });
+  const disabledCount = (await inputEvents()).length;
+  await trustedKey('ArrowRight', 'ArrowRight', 39);
+  await trustedKey(' ', 'Space', 32);
+  assert.equal((await inputEvents()).length, disabledCount, 'Disabled keyboard produces no native action');
+  assert.equal(await currentLocation(), controlsLocation, 'Disabled keyboard cannot navigate directly');
+  checks.push('Disabling keyboard input suppresses both page actions and direct navigation in the real document');
+  await evaluate(`document.getElementById('controls-test-surface')?.remove()`, context);
+  await applyControls(null);
+  const legacyKeyboardLocation = await currentLocation();
+  const legacyKeyboardCount = (await inputEvents()).length;
+  await trustedKey('ArrowRight', 'ArrowRight', 39);
+  assert.deepEqual((await inputEvents()).slice(legacyKeyboardCount), [
+    { version: 1, type: 'tap', bookId: 'epub-test', sessionId: activeSession, zone: 'next' },
+  ], 'Keyboard from an older host also routes through native panel arbitration');
+  assert.equal(await currentLocation(), legacyKeyboardLocation, 'Absent controls cannot let keyboard bypass the native host');
+  checks.push('Trusted keyboard without controls settings still emits a scoped page action and cannot navigate behind native panels');
+  await evaluate(`document.getElementById('controls-test-surface')?.remove()`, context);
+  await command({ type: 'go', target: selectedRange.location });
+  await inputBarrier();
+  context = await getFrameContext();
   const whitespaceRange = await createRangeCFI('annotation-space');
   const lineRange = await createRangeCFI('annotation-line');
   const makeAnnotation = (id, range = selectedRange, overrides = {}) => ({ id, bookId: 'epub-test', location: range.location, text: range.text, chapter: 'Chapter One', kind: 'highlight', color: '#ffd700', note: '', createdAt: 1, updatedAt: 2, progress: 0.2, ...overrides });
@@ -729,6 +845,65 @@ try {
   await cdp('Emulation.clearDeviceMetricsOverride');
   checks.push('Automatic landscape/portrait use two/one columns; manual two remains two in portrait, with actual 24/72px margins; images fill the inset page and regain their scroll-axis size in horizontal/vertical scrolling');
 
+  const cssBase = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
+  const customCssText = String.raw`
+    p { color: rgb(121, 42, 91) !important; letter-spacing: 2px !important; }
+    #note-close { color: rgb(255, 0, 0) !important; }
+    #search-target::after { content: "</style><script>parent.__customCssOwned=true</script>"; }
+    @import "https://blocked.invalid/custom-import.css";
+    @\69mport "blob:custom-import";
+    p { background-image: image-set("https://blocked.invalid/custom-image" 1x, url("data:image/png;base64,AA==") 2x); }
+    p { mask-image: u\72l("https://blocked.invalid/custom-mask"); --resource: url(blob:custom-asset); }
+  `;
+  const cssSettings = { ...cssBase, customCss: { enabled: true, text: customCssText } };
+  const cssLocationBefore = await currentLocation();
+  const cssHistoryBefore = await evaluate(`__typographyHistoryChanges`);
+  const hostButtonColor = await evaluate(`getComputedStyle(document.getElementById('note-close')).color`);
+  const cssProbe = () => evaluate(`(()=>{const c=document.getElementById('reader').firstChild.renderer.getContents()[0];const p=c.doc.querySelector('p');const s=c.doc.defaultView.getComputedStyle(p);return {index:c.index,color:s.color,letterSpacing:s.letterSpacing,background:s.backgroundImage,mask:s.maskImage,scripts:c.doc.querySelectorAll('script').length,raw:Array.from(c.doc.querySelectorAll('style')).map(s=>s.textContent).join('\\n')}})()`);
+  await command({ type: 'settings', settings: cssSettings });
+  await command({ type: 'snapshot', requestId: 'custom-css-applied' });
+  await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId==='custom-css-applied')`);
+  const cssApplied = await cssProbe();
+  assert.equal(cssApplied.color, 'rgb(121, 42, 91)');
+  assert.equal(cssApplied.letterSpacing, '2px');
+  assert.equal(cssApplied.background, 'none'); assert.equal(cssApplied.mask, 'none');
+  assert.equal(cssApplied.scripts, 0);
+  assert.ok(!cssApplied.raw.includes('blocked.invalid/custom-') && !cssApplied.raw.includes('blob:custom-') && !cssApplied.raw.includes('data:image/png;base64,AA=='));
+  assert.equal(await evaluate(`window.__customCssOwned===true`), false);
+  assert.equal(await evaluate(`getComputedStyle(document.getElementById('note-close')).color`), hostButtonColor);
+  const cssAnchor = await typographyAnchorProbe(cssLocationBefore);
+  assert.equal(cssAnchor.anchorVisible, true, 'Custom CSS reflow retains the old visible CFI start anchor');
+  assert.equal(cssAnchor.historyChanges, cssHistoryBefore, 'Custom CSS reflow does not add navigation history');
+  assert.equal(await groupCount(), 3, 'Custom CSS retains actual saved annotation overlays');
+  checks.push('Custom CSS applies after built-in styles inside publication only; escaped URLs/imports/data resources are removed and HTML-looking strings cannot execute');
+  checks.push('Custom CSS reflow preserves the visible CFI start anchor, navigation history and actual annotation overlays');
+  await command({ type: 'go', target: epubToc[1].href });
+  await command({ type: 'snapshot', requestId: 'custom-css-chapter-two' });
+  await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId==='custom-css-chapter-two'&&e.sessionId===${JSON.stringify(activeSession)}&&e.index===1)`);
+  await wait(`(()=>{const c=document.getElementById('reader').firstChild.renderer.getContents()[0];return c?.index===1&&c.doc.getElementById('anchor')?.textContent==='Chapter Two'&&!!c.doc.querySelector('p')})()`);
+  assert.equal((await cssProbe()).color, 'rgb(121, 42, 91)', 'New chapter receives the same custom styles');
+  const cssOldSession = activeSession;
+  await command({ type: 'close' });
+  await sendEPUB(cssLocationBefore, epub, cssSettings);
+  await wait(`__events.some(e=>e.type==='opened'&&e.sessionId===${JSON.stringify(activeSession)})`);
+  await command({ type: 'annotations', reset: true, final: true, items: savedAnnotations });
+  assert.equal((await cssProbe()).color, 'rgb(121, 42, 91)', 'Persisted caller settings apply when reopening');
+  assert.equal(await command({ type: 'settings', sessionId: cssOldSession, settings: cssBase }), 'stale');
+  assert.equal((await cssProbe()).color, 'rgb(121, 42, 91)', 'Stale session cannot remove current CSS');
+  await command({ type: 'settings', settings: { ...cssBase, customCss: { enabled: false, text: customCssText } } });
+  await command({ type: 'snapshot', requestId: 'custom-css-disabled' });
+  await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId==='custom-css-disabled')`);
+  assert.notEqual((await cssProbe()).color, 'rgb(121, 42, 91)', 'Disabled CSS is absent while its text remains supplied');
+  await command({ type: 'settings', settings: cssSettings });
+  await command({ type: 'settings', settings: cssBase });
+  await command({ type: 'snapshot', requestId: 'custom-css-old-client' });
+  await wait(`__events.some(e=>e.type==='snapshot'&&e.requestId==='custom-css-old-client')`);
+  assert.notEqual((await cssProbe()).color, 'rgb(121, 42, 91)', 'Old four-field clients clear previous custom CSS');
+  assert.equal(await groupCount(), 3);
+  context = await getFrameContext();
+  diagnostics.customCss = { applied: { ...cssApplied, raw: undefined }, anchor: cssAnchor, oldSession: cssOldSession, reopenedSession: activeSession, hostButtonColor, externalRequests: externalRequests.length };
+  checks.push('Custom CSS follows new chapters and caller-persisted reopen settings; stale sessions are ignored, disabling and old four-field settings remove active styles');
+
   await command({ type: 'settings', settings: { fontSize: 28, lineHeight: 2.2, theme: 'dark', flow: 'scrolled' } });
   await new Promise(resolve => setTimeout(resolve, 250));
   const styles = await evaluate(`({font:getComputedStyle(document.body).fontSize,line:getComputedStyle(document.body).lineHeight,bg:getComputedStyle(document.body).backgroundColor})`, context);
@@ -918,6 +1093,84 @@ try {
   await command({ type: 'end' });
   await wait(`__events.some(e=>e.type==='error')`);
   checks.push('Truncated EPUB produces actionable error');
+
+  // Exercise the effects against the real renderer and its publication iframe.
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await sendEPUB('');
+  await wait(`__events.some(e=>e.type==='opened'&&e.sessionId===${JSON.stringify(activeSession)})`);
+  const effectBase = { fontSize:20,lineHeight:1.8,theme:'paper',flow:'paginated' };
+  let effectDrainNumber=0;
+  const effectsDrain=async()=>{
+    const requestId='effects-drain-'+(++effectDrainNumber);
+    await command({type:'snapshot',requestId});
+    return wait(`__events.some(e=>e.type==='snapshot'&&e.requestId===${JSON.stringify(requestId)})`);
+  };
+  const effectFrameLeft=()=>evaluate(`document.getElementById('reader').firstChild.renderer.getContents()[0].doc.defaultView.frameElement.getBoundingClientRect().left`);
+  await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;window.__effectAnimations=[];const animate=v.animate.bind(v);v.animate=(frames,options)=>{__effectAnimations.push({frames,options});return animate(frames,options)}})()`);
+  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.hasAttribute('animated')`),true);
+  const effectStartX=await effectFrameLeft();
+  await command({type:'next'});
+  await new Promise(resolve=>setTimeout(resolve,85));
+  const effectMidX=await effectFrameLeft();
+  await effectsDrain();
+  const effectEndX=await effectFrameLeft();
+  assert.ok(Math.abs(effectMidX-effectStartX)>2&&Math.abs(effectMidX-effectEndX)>2,'Real publication column occupies an intermediate position during animated paging');
+  diagnostics.readerEffects={slide:{start:effectStartX,middle:effectMidX,end:effectEndX}};
+  checks.push('Default slide animation moves the actual publication column through intermediate positions');
+
+  const beforeEffectsLocation=JSON.parse(await command({type:'snapshot'})).location;
+  const beforeEffectRelocates=await evaluate(`__events.filter(e=>e.type==='relocate').length`);
+  await command({type:'settings',settings:{...effectBase,effects:{immersiveLight:true,lightIntensity:100,lightWarmth:100,pageAnimation:'slide'}}});
+  await effectsDrain();
+  assert.equal(await evaluate(`__events.filter(e=>e.type==='relocate').length`),beforeEffectRelocates,'Effect-only controls do not reflow or relocate the publication');
+  assert.equal(JSON.parse(await command({type:'snapshot'})).location,beforeEffectsLocation);
+  await wait(`Number(getComputedStyle(document.body,'::after').opacity)>.19`);
+  const glow=await evaluate(`(()=>{const s=getComputedStyle(document.body,'::after');return {opacity:s.opacity,events:s.pointerEvents,color:getComputedStyle(document.documentElement).getPropertyValue('--light-color')}})()`);
+  assert.ok(Number(glow.opacity)>.19);assert.equal(glow.events,'none');assert.equal(glow.color.trim(),'255, 201, 132');
+  const lightShot=await cdp('Page.captureScreenshot',{format:'png'});
+  await writeFile(path.join(output,'effects-warm-light.png'),Buffer.from(lightShot.data,'base64'));
+  await command({type:'settings',settings:{...effectBase,effects:{immersiveLight:false,lightIntensity:100,lightWarmth:0,pageAnimation:'none'}}});
+  await effectsDrain();
+  await new Promise(resolve=>setTimeout(resolve,220));
+  assert.equal(await evaluate(`getComputedStyle(document.body,'::after').opacity`),'0');
+  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.hasAttribute('animated')`),false);
+  diagnostics.readerEffects.glow=glow;
+  checks.push('Light strength, warmth and disable controls change host paint without reflow, CFI movement or input capture');
+
+  await command({type:'settings',settings:{...effectBase,effects:{immersiveLight:true,lightIntensity:35,lightWarmth:50,pageAnimation:'fade'}}});
+  await effectsDrain();
+  await command({type:'next'});
+  await wait(`document.getElementById('reader').firstChild.getAnimations().length>0`);
+  const fadeState=await evaluate(`(()=>{const v=document.getElementById('reader').firstChild;return {opacity:getComputedStyle(v).opacity,duration:v.getAnimations()[0].effect.getTiming().duration}})()`);
+  await effectsDrain();
+  const effectFadeTrace=await evaluate(`__effectAnimations.filter(x=>x.options.duration===90||x.options.duration===160).map(x=>x.options.duration)`);
+  assert.deepEqual(effectFadeTrace.slice(-2),[90,160]);
+  assert.equal(await evaluate(`getComputedStyle(document.getElementById('reader').firstChild).opacity`),'1');
+  diagnostics.readerEffects.fade={state:fadeState,durations:effectFadeTrace};
+  checks.push('Fade mode runs real outgoing and incoming animations and leaves the publication fully visible');
+
+  await command({type:'settings',settings:{...effectBase,effects:{immersiveLight:true,lightIntensity:35,lightWarmth:50,pageAnimation:'slide'}}});
+  await effectsDrain();
+  await evaluate(`document.getElementById('reader').firstChild.renderer.goTo({index:0,anchor:()=>1})`);
+  await command({type:'next'});
+  await effectsDrain();
+  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.getContents()[0].index`),1);
+  assert.ok((await evaluate(`__effectAnimations`)).some(x=>x.options.duration===220&&x.frames[0].transform),'Cross-chapter turns animate the new publication after it has loaded');
+  checks.push('Animated next-page navigation crosses an EPUB chapter and animates the loaded content');
+
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await new Promise(resolve=>setTimeout(resolve,80));
+  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.hasAttribute('animated')`),false);
+  const beforeReducedCount=await evaluate(`__effectAnimations.length`);
+  await command({type:'next'});await effectsDrain();
+  assert.equal(await evaluate(`__effectAnimations.length`),beforeReducedCount);
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await new Promise(resolve=>setTimeout(resolve,60));
+  await command({type:'settings',settings:{...effectBase,flow:'scrolled'}});await effectsDrain();
+  assert.equal(await evaluate(`document.getElementById('reader').firstChild.renderer.hasAttribute('animated')`),false);
+  checks.push('Reduced-motion preference and scrolled reading disable page transitions while navigation continues');
+  await command({type:'close'});
+
   assert.equal(externalRequests.length, 0);
   assert.equal(consoleErrors.length - normalConsoleErrorStart, 0, 'Normal reading/recovery must not report uncaught renderer exceptions');
   assert.equal(interceptionErrors.length, 0);
@@ -939,7 +1192,7 @@ try {
   const customFontBytes = await readFile(fontFixturePath);
   const fontFixtureExtension = path.extname(fontFixturePath).slice(1).toLowerCase();
   assert.ok(['ttf', 'otf'].includes(fontFixtureExtension), 'READER_TEST_TTF must identify a local .ttf or .otf');
-  assert.ok(customFontBytes.length > 0 && customFontBytes.length <= 8 * 1024 * 1024);
+  assert.ok(customFontBytes.length > 0 && customFontBytes.length <= 32 * 1024 * 1024);
   assert.ok(customFontBytes.readUInt32BE(0) === 0x00010000 || customFontBytes.toString('ascii', 0, 4) === 'OTTO', 'Host fixture is an actual SFNT font, not the WOFF2 EPUB fixture');
   diagnostics.customFonts = {
     source: fontFixturePath, bytes: customFontBytes.length,
@@ -1085,7 +1338,7 @@ try {
     ['negative-offset',[{offset:-1}]],
     ['fractional-total',[{total:4.5}]],
     ['empty-total',[{total:0}]],
-    ['over-8MiB-total',[{total:8*1024*1024+1}]],
+    ['over-32MiB-total',[{total:32*1024*1024+1}]],
     ['oversized-base64',[{data:'A'.repeat(400001)}]],
     ['over-256KiB-decoded',[{data:Buffer.alloc(256*1024+1).toString('base64'),total:256*1024+1}]],
     ['invalid-extension',[{fontExtension:'woff2'}]],

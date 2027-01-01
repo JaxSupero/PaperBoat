@@ -132,7 +132,7 @@ function loadArkts(filename) {
   }, module, module.exports);
   return module.exports;
 }
-const { ReaderStore } = loadArkts(path.join(project, 'entry/src/main/ets/data/ReaderStore.ets'));
+const { ReaderStore, BOOK_TRANSFER_CHUNK_BYTES } = loadArkts(path.join(project, 'entry/src/main/ets/data/ReaderStore.ets'));
 async function fixture(bytes = Buffer.from('第一章 初读\n原文字节\n第二章 保留\n末尾😀'), extension = 'txt') {
   const directory = path.join(temp, 'case-' + (++serial)); fs.mkdirSync(directory);
   const filesDir = path.join(directory, 'app'); fs.mkdirSync(filesDir);
@@ -272,6 +272,27 @@ test('EPUB flat and revision payloads are readable; replacing payload only clear
   assert.deepEqual(Buffer.from((await f.store.readBookBase64Chunk(original.id, 0, 65536)).base64, 'base64'), bytes);
   assert.equal((await f.store.getBookWithFingerprint(original.id)).fileMd5, original.fileMd5);
   await assert.rejects(f.store.getTxtManifest(original.id), /TXT/);
+});
+
+test('larger EPUB transfer chunks stay within bridge limits and reconstruct every original byte', async () => {
+  const bytes = Buffer.alloc(BOOK_TRANSFER_CHUNK_BYTES * 3 + 17);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+  bytes.set([0x50, 0x4b, 3, 4]);
+  const f = await fixture(bytes, 'epub'); const book = await f.store.importUri(f.picker);
+  const parts = []; let offset = 0;
+  while (offset < bytes.length) {
+    const chunk = await f.store.readBookBase64Chunk(book.id, offset);
+    assert.equal(chunk.offset, offset); assert.equal(chunk.total, bytes.length);
+    assert.equal(chunk.length, Math.min(BOOK_TRANSFER_CHUNK_BYTES, bytes.length - offset));
+    assert.ok(chunk.base64.length <= 300000, 'accepted by the Web command bridge');
+    parts.push(Buffer.from(chunk.base64, 'base64')); offset += chunk.length;
+    assert.equal(chunk.eof, offset === bytes.length);
+  }
+  assert.equal(parts.length, 4); assert.deepEqual(Buffer.concat(parts), bytes);
+  const capped = await f.store.readBookBase64Chunk(book.id, 0, BOOK_TRANSFER_CHUNK_BYTES * 100);
+  assert.equal(capped.length, BOOK_TRANSFER_CHUNK_BYTES);
+  const end = await f.store.readBookBase64Chunk(book.id, bytes.length);
+  assert.equal(end.length, 0); assert.equal(end.base64, ''); assert.equal(end.eof, true);
 });
 
 test('the entire TXT file read stays in the queue until completed before an old revision is reclaimed', async () => {

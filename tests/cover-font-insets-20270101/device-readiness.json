@@ -1,0 +1,15 @@
+{
+  "unlockedAtCapture": true,
+  "deviceClicks": 0,
+  "userSwitches": 0,
+  "installedBuildComparedToNewSource": false,
+  "userDataChanges": 0,
+  "newBuildInstalled": false,
+  "signingBlocker": "Project has no PaperBoat signing config; previously inspected available profile is bound to a different bundle.",
+  "matchingSigningProfileAvailable": false,
+  "currentPageCaptured": true,
+  "connected": true,
+  "connectedTargetCount": 1,
+  "checkedAt": "2027-01-01T15:17:05.3502757Z",
+  "privateScreenshotsDelivered": false
+}

@@ -77,6 +77,38 @@ export interface ReaderSettings {
   theme: ReaderTheme;
   flow: ReaderFlow;
   typography?: ReaderTypography;
+  customCss?: ReaderCustomCss;
+  controls?: ReaderControls;
+  effects?: ReaderEffects;
+}
+
+export type ReaderPageAnimation = 'slide' | 'cover' | 'fade' | 'none';
+
+export interface ReaderEffects {
+  immersiveLight: boolean;
+  lightIntensity: number;
+  lightWarmth: number;
+  pageAnimation: ReaderPageAnimation;
+}
+
+export function defaultReaderEffects(): ReaderEffects {
+  return { immersiveLight: true, lightIntensity: 35, lightWarmth: 50, pageAnimation: 'slide' };
+}
+
+export type ReaderTapAction = 'prev' | 'next' | 'toolbar' | 'toc' | 'bookmarks' | 'search' | 'settings' | 'none';
+
+export interface ReaderControls {
+  tapZones: ReaderTapAction[];
+  keyboardEnabled: boolean;
+}
+
+export function defaultReaderControls(): ReaderControls {
+  return { tapZones: ['prev', 'toolbar', 'next', 'prev', 'toolbar', 'next', 'prev', 'toolbar', 'next'], keyboardEnabled: true };
+}
+
+export interface ReaderCustomCss {
+  enabled: boolean;
+  text: string;
 }
 
 export interface ReaderTypography {

@@ -177,8 +177,8 @@ const sourceRoot = path.join(project, 'entry/src/main/ets');
 const { calculateBookMd5 } = loadArkts(path.join(sourceRoot, 'data/BookFingerprint.ets'));
 const { prepareTxtImport } = loadArkts(path.join(sourceRoot, 'workers/TxtImportWorker.ets'));
 const { TxtSegmenter, isChapterHeading } = loadArkts(path.join(sourceRoot, 'data/TxtText.ets'));
-const { defaultReaderSettings, defaultReaderTypography } = loadArkts(path.join(sourceRoot, 'model/ReaderModels.ets'));
-const { normalizeSettings, normalizeTypography } = loadArkts(path.join(sourceRoot, 'data/ReaderValidation.ets'));
+const { defaultReaderSettings, defaultReaderTypography, defaultReaderControls } = loadArkts(path.join(sourceRoot, 'model/ReaderModels.ets'));
+const { normalizeSettings, normalizeTypography, normalizeControls } = loadArkts(path.join(sourceRoot, 'data/ReaderValidation.ets'));
 const { ReaderStore } = loadArkts(path.join(sourceRoot, 'data/ReaderStore.ets'));
 const { ReaderRuntime } = loadArkts(path.join(sourceRoot, 'data/ReaderRuntime.ets'));
 const { parseAnxNotesJson, serializeAnxNotesJson } = loadArkts(path.join(sourceRoot, 'data/NoteTransfer.ets'));
@@ -416,6 +416,37 @@ test('typography defaults retain the original four reading settings and normaliz
     { fontSize: 14, lineHeight: 2.4, theme: 'paper', flow: 'paginated' }, 'old settings bounds remain unchanged');
 });
 
+test('controls validation normalizes nine whitelisted actions without changing legacy settings', () => {
+  const defaults = defaultReaderControls();
+  for (const invalid of [undefined, null, [], false, 'bad', 4]) assert.deepEqual(normalizeControls(invalid), defaults);
+  for (const tapZones of [undefined, null, [], Array(8).fill('none'), Array(10).fill('none'), 'bad']) {
+    assert.deepEqual(normalizeControls({ tapZones, keyboardEnabled: false }), { ...defaults, keyboardEnabled: false });
+  }
+  const input = { tapZones: ['prev', 'next', 'toolbar', 'toc', 'bookmarks', 'search', 'settings', 'none', 'bad'], keyboardEnabled: false };
+  const safe = normalizeControls(input);
+  assert.deepEqual(safe.tapZones, ['prev', 'next', 'toolbar', 'toc', 'bookmarks', 'search', 'settings', 'none', 'next']);
+  assert.equal(safe.keyboardEnabled, false); input.tapZones[0] = 'none'; assert.equal(safe.tapZones[0], 'prev');
+  assert.equal(normalizeControls({ ...safe, keyboardEnabled: 'false' }).keyboardEnabled, true);
+  safe.tapZones[0] = 'none'; assert.deepEqual(defaultReaderControls(), defaults);
+  for (const controls of [undefined, null, [], false, 'bad']) {
+    assert.deepEqual(normalizeSettings({ ...defaultReaderSettings(), controls }), defaultReaderSettings());
+  }
+});
+
+test('controls preferences survive real store restart together with CSS and typography', async () => {
+  const filesDir = path.join(temp, 'controls-restart-' + (++fixtureNumber)); fs.mkdirSync(filesDir);
+  let store = new ReaderStore(); await store.init({ filesDir });
+  const settings = { ...defaultReaderSettings(), theme: 'dark', typography: { ...defaultReaderTypography(), sideMargin: 12 },
+    customCss: { enabled: true, text: 'p { color: red; }' },
+    controls: { tapZones: ['toc', 'bookmarks', 'search', 'prev', 'toolbar', 'next', 'settings', 'none', 'next'], keyboardEnabled: false } };
+  await store.saveSettings(settings); await store.flush(); closeConnections();
+  store = new ReaderStore(); await store.init({ filesDir });
+  assert.deepEqual(await store.loadSettings(), settings);
+  const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
+  try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
+  finally { raw.close(); }
+});
+
 test('legacy and malformed nested typography preferences keep exactly the original four settings', async () => {
   const legacy = { fontSize: 22, lineHeight: 2, theme: 'sepia', flow: 'scrolled' };
   const malformed = ['bad', null, [], false, true, 0, 1];
@@ -550,6 +581,100 @@ test('nested typography is copied before queueing, survives restart, and leaves 
   const raw = new DatabaseSync(safePrivatePath(path.join(filesDir, 'reader.db')));
   try { assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9); }
   finally { raw.close(); }
+});
+
+test('custom CSS preferences reject malformed payloads without rewriting legacy files on load', async () => {
+  const legacy = { fontSize: 23, lineHeight: 1.9, theme: 'sepia', flow: 'scrolled' };
+  const disabled = { enabled: false, text: '' };
+  const boundary = '😀'.repeat(16384);
+  assert.equal(boundary.length, 32768, 'the CSS size limit counts UTF-16 code units');
+  const cases = [
+    ['legacy missing field', legacy, legacy],
+    ...[null, [], true, 1, 'p {}'].map((customCss, index) =>
+      ['invalid nested object ' + index, { ...legacy, customCss }, legacy]),
+    ['missing text', { ...legacy, customCss: { enabled: true } }, { ...legacy, customCss: disabled }],
+    ['non-string text', { ...legacy, customCss: { enabled: true, text: 42 } }, { ...legacy, customCss: disabled }],
+    ['NUL text', { ...legacy, customCss: { enabled: true, text: 'p { color: red; }\u0000' } }, { ...legacy, customCss: disabled }],
+    ['over limit', { ...legacy, customCss: { enabled: true, text: boundary + 'x' } }, { ...legacy, customCss: disabled }],
+    ['exact limit', { ...legacy, customCss: { enabled: true, text: boundary } },
+      { ...legacy, customCss: { enabled: true, text: boundary } }],
+    ['strict boolean and normalized newlines',
+      { ...legacy, customCss: { enabled: 'true', text: 'p {}\r\nh1 {}\rdiv {}', future: 'ignored' } },
+      { ...legacy, customCss: { enabled: false, text: 'p {}\nh1 {}\ndiv {}' } }],
+    ['numeric truthy value', { ...legacy, customCss: { enabled: 1, text: 'p {}' } },
+      { ...legacy, customCss: { enabled: false, text: 'p {}' } }]
+  ];
+  for (const [label, reading, expected] of cases) {
+    const filesDir = path.join(temp, 'custom-css-load-' + (++fixtureNumber)); fs.mkdirSync(filesDir);
+    const file = safePrivatePath(path.join(filesDir, 'reader_settings.json'));
+    fs.writeFileSync(file, JSON.stringify({ reading: JSON.stringify(reading), futurePreference: 'preserve' }));
+    const original = fs.readFileSync(file);
+    const store = new ReaderStore(); await store.init({ filesDir });
+    assert.deepEqual(await store.loadSettings(), expected, label);
+    assert.deepEqual(fs.readFileSync(file), original, 'loading preserves exact preference bytes: ' + label);
+    closeConnections();
+  }
+});
+
+test('custom CSS is captured before queueing and survives real reopen beside typography, preferences and book progress', async () => {
+  const filesDir = path.join(temp, 'custom-css-roundtrip-app'); fs.mkdirSync(filesDir);
+  const source = path.join(temp, 'custom-css-roundtrip.txt'); fs.writeFileSync(source, '第一章 样式\n保留正文与阅读进度');
+  const context = { filesDir };
+  let store = new ReaderStore(); await store.init(context);
+  const book = await store.importUri(source);
+  await store.saveProgress(book.id, 'epubcfi(/6/2!/4/2/1:7)', 0.375, '第一章');
+  const originalBook = await store.getBook(book.id);
+  const originalBytes = fs.readFileSync(book.path);
+  const reading = { fontSize: 25, lineHeight: 2, theme: 'dark', flow: 'scrolled',
+    typography: { ...defaultReaderTypography(), useBookStyles: true, paragraphSpacing: 1.25, textAlign: 'left' } };
+  const shelf = { sort: 'progress', format: 'txt', status: 'reading', group: 'all' };
+  const notes = { sortField: 'createdTime', sortDirection: 'desc' };
+  const annotations = { annotationType: 'underline', annotationColor: '#eb3bff', autoMarkSelection: true };
+  await store.saveSettings(reading); await store.saveShelfSettings(shelf);
+  await store.saveNotesViewPreferences(notes); await store.saveAnnotationPreferences(annotations); await store.flush();
+  const preferenceFile = safePrivatePath(path.join(filesDir, 'reader_settings.json'));
+  const preferencesBefore = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
+  const databaseFile = safePrivatePath(path.join(filesDir, 'reader.db'));
+  const schema = () => {
+    const raw = new DatabaseSync(databaseFile);
+    try {
+      assert.equal(raw.prepare('PRAGMA user_version').get().user_version, 9);
+      return raw.prepare('SELECT type,name,sql FROM sqlite_master ORDER BY type,name').all();
+    } finally { raw.close(); }
+  };
+  const schemaBefore = schema();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let flushCalls = 0;
+  context.beforePreferenceFlush = async () => { if (++flushCalls === 1) await gate; };
+  const blocker = store.saveSettings(reading);
+  const draft = { ...reading, customCss: { enabled: false, text: 'p { text-indent: 2em; }\r\nh1 { color: green; }\r' } };
+  const expected = { ...reading, customCss: { enabled: false, text: 'p { text-indent: 2em; }\nh1 { color: green; }\n' } };
+  const queued = store.saveSettings(draft);
+  draft.customCss.enabled = true; draft.customCss.text = 'body { display: none; }';
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(flushCalls, 1, 'the CSS write is still queued behind the first flush');
+  } finally { release(); }
+  await Promise.all([blocker, queued]);
+  assert.deepEqual(await store.loadSettings(), expected, 'disabled CSS retains the captured, normalized text');
+  const savedPreferences = JSON.parse(fs.readFileSync(preferenceFile, 'utf8'));
+  for (const key of Object.keys(preferencesBefore)) {
+    if (key !== 'reading') assert.deepEqual(savedPreferences[key], preferencesBefore[key], 'unrelated preference: ' + key);
+  }
+  assert.deepEqual(JSON.parse(savedPreferences.reading), expected, 'only the normalized CSS copy reaches disk');
+  await store.flush(); closeConnections();
+  store = new ReaderStore(); await store.init({ filesDir });
+  const reopened = await store.loadSettings();
+  assert.deepEqual(reopened, expected);
+  reopened.customCss.enabled = true; reopened.customCss.text = 'changed after loading';
+  assert.deepEqual(await store.loadSettings(), expected, 'loaded CSS objects do not alias stored preferences');
+  assert.deepEqual(await store.loadShelfSettings(), shelf);
+  assert.deepEqual(await store.loadNotesViewPreferences(), notes);
+  assert.deepEqual(await store.loadAnnotationPreferences(), annotations);
+  assert.deepEqual(await store.getBook(book.id), originalBook);
+  assert.deepEqual(fs.readFileSync(book.path), originalBytes);
+  assert.deepEqual(schema(), schemaBefore, 'CSS preferences leave the v9 database schema unchanged');
 });
 
 test('shelf preferences survive a restart independently of reading settings', async () => {

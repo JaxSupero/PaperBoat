@@ -1,0 +1,970 @@
+{
+  "recordedAt": "2027-01-01T15:46:29.235Z",
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 131,
+      "sha256": "a4617e4c3b62e14bbebff11f9b4c6b25448c09111ff55bd4c3944c81e75f4a0b"
+    },
+    {
+      "path": "build.cmd",
+      "bytes": 542,
+      "sha256": "bb945c56ac7638493ac373321e6ef2034bfdc48096d466175ea2ff6654fe0894"
+    },
+    {
+      "path": "build-profile.json5",
+      "bytes": 380,
+      "sha256": "949dc96cf7d727f46bff8c741ef748862a9e2a16193facbb935b0927d33745d6"
+    },
+    {
+      "path": "hvigorfile.ts",
+      "bytes": 107,
+      "sha256": "4d79b52c36d5ac8ef9d72b8a7207f954e78f2ae97b8b99440523398c01fd0372"
+    },
+    {
+      "path": "oh-package.json5",
+      "bytes": 171,
+      "sha256": "204a2e79de0fea0b43924726ab8e5399b2320d44bef56d2fedc4d86519412807"
+    },
+    {
+      "path": "README.md",
+      "bytes": 30947,
+      "sha256": "39c524a6c8c51f76c98cbeb4e4fe0ff3ccfe56689e4c29e5b896509da87efbc7"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 6330,
+      "sha256": "f5a7ad3ba9e8357c2f01feac28557bd3c157dd009df579499421b275088029fd"
+    },
+    {
+      "path": "entry/build-profile.json5",
+      "bytes": 126,
+      "sha256": "f2c7c93e4f7567821d74af08695c0c5c6d8917082eb35e980b5e675f306f0f86"
+    },
+    {
+      "path": "entry/hvigorfile.ts",
+      "bytes": 107,
+      "sha256": "45213e1176c852ae72d89e5330f2f1e34395f3915721c2aadf4505c7d2f26905"
+    },
+    {
+      "path": "entry/oh-package.json5",
+      "bytes": 143,
+      "sha256": "3b41baa661511f9bcd35295b17702e988bb80749adda678e6fe44ecf3fc580db"
+    },
+    {
+      "path": "AppScope/app.json5",
+      "bytes": 186,
+      "sha256": "c5b0a559bf54a293d37df267455782ef68d0652cd89e2fbc0e82e89505049d6a"
+    },
+    {
+      "path": "AppScope/resources/base/element/string.json",
+      "bytes": 68,
+      "sha256": "5384c535577247090ca751ade4a49893546acfb3d8339a78af516391edad2121"
+    },
+    {
+      "path": "AppScope/resources/base/media/app_icon.svg",
+      "bytes": 388,
+      "sha256": "d59381ef4d00668bf2cdf164ddb48bc6f7b480888f616b6e17f3ea683d0402f3"
+    },
+    {
+      "path": "AppScope/resources/en/element/string.json",
+      "bytes": 71,
+      "sha256": "3da5f3086461e0dde985489ab3321a39c98fbae91ae6c97e2d20605796887203"
+    },
+    {
+      "path": "entry/src/main/ets/components/ShelfCover.ets",
+      "bytes": 1776,
+      "sha256": "fe2b5e010d7c196621a2139cd481033677fa40a418df2a817e7ed0b2c64f9488"
+    },
+    {
+      "path": "entry/src/main/ets/data/AnnotationDefaults.ets",
+      "bytes": 1221,
+      "sha256": "79c405f2aaccebe9eb3b89571e093c1e7aa5b1cda979c08ef75bb18d5ea09e5b"
+    },
+    {
+      "path": "entry/src/main/ets/data/BookCover.ets",
+      "bytes": 4805,
+      "sha256": "d05a5902b21679c4b70ee2fae4ff4b14a965538e8b45959157e7ef1e8b86dc6e"
+    },
+    {
+      "path": "entry/src/main/ets/data/BookDetails.ets",
+      "bytes": 1108,
+      "sha256": "b348f774540e0bae72820c78c33be80ee48bc097aa22c9ef0f584785c7174adf"
+    },
+    {
+      "path": "entry/src/main/ets/data/BookFingerprint.ets",
+      "bytes": 985,
+      "sha256": "ee685128b625024e19a116382df9fb7dd5a419734b79c2c29d65208b84352745"
+    },
+    {
+      "path": "entry/src/main/ets/data/BookTags.ets",
+      "bytes": 2393,
+      "sha256": "def7c44cdba4d2e9701ac87a1563e0c41bb891e17eb18616668f6757753ab701"
+    },
+    {
+      "path": "entry/src/main/ets/data/DashboardLayout.ets",
+      "bytes": 3391,
+      "sha256": "7263a3f1527decddc71a3f20b6d4700c3b4e5c1d7016b7edf032859b66674a9e"
+    },
+    {
+      "path": "entry/src/main/ets/data/DashboardStatistics.ets",
+      "bytes": 2309,
+      "sha256": "e662d2c6d1622091fecccf90d0b382d048758e06915878bfa539496d079e1ad0"
+    },
+    {
+      "path": "entry/src/main/ets/data/GlobalNotesDataSource.ets",
+      "bytes": 1295,
+      "sha256": "c8ac47ea6b76fa2236e792e7667990a931d835f030d229be3f450e9b3203ff73"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesExport.ets",
+      "bytes": 8558,
+      "sha256": "e9a888f3ed2d371237bf2d78f37d4ba6a7ddd274318682241cdad1836e96a546"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesExportEncoding.ets",
+      "bytes": 703,
+      "sha256": "1f28210f909e29e916d4dfec1ec53586a0e484890744136f4d159624d5252371"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesImport.ets",
+      "bytes": 1820,
+      "sha256": "755370f1c1837ef2e5d986f88c95a3316f2880200ca2057923d49b30d3d36e4a"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesLibrary.ets",
+      "bytes": 7440,
+      "sha256": "cd4e3d29784f92821230e63434f426c024908f98fee8033e945bfaf0c9256a37"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesListDataSource.ets",
+      "bytes": 3052,
+      "sha256": "a8b3c0474c4f5cdd071717ee9f02998a02396dac3e7d18bfa4de65ecda63e115"
+    },
+    {
+      "path": "entry/src/main/ets/data/NotesSelection.ets",
+      "bytes": 1135,
+      "sha256": "3543612a1e40e3f6c8fb5763e16c898f17f84135f1045efbc6fa43393663de17"
+    },
+    {
+      "path": "entry/src/main/ets/data/NoteTransfer.ets",
+      "bytes": 12314,
+      "sha256": "5dc706607962b08abb0d9abfe01b60ec8416254ba015dc7996fad13182fc5223"
+    },
+    {
+      "path": "entry/src/main/ets/data/OpenTypeFont.ets",
+      "bytes": 29605,
+      "sha256": "2f56ef80bf2ae258d484c3c4a4ec9528ffabb0df3e0713214c94379a8721f7a6"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderFontLibrary.ets",
+      "bytes": 25162,
+      "sha256": "4d60af5356071e0aa6cde5df86f3202fe6d22b7bf1a984b272c4cc592576865a"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderRuntime.ets",
+      "bytes": 7437,
+      "sha256": "99d78b5ccd5858cce00e59000cc8ebff11ae23d21ee385104e718da361b26e8a"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderStore.ets",
+      "bytes": 116764,
+      "sha256": "f33e9d4c96738d971c8f4e8ccc1d0e01939f10883434b37f349ae28ae4a59a5b"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderValidation.ets",
+      "bytes": 7402,
+      "sha256": "ec659e36f00bad85c6ed64e6a2e47ffccfcfb29548d410af125ac24524bfed57"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReaderWebAssets.ets",
+      "bytes": 3207,
+      "sha256": "06a3778f4c1116791c36ab2a98f5b314fd0cc0b97d2f1c9a302a010872b0c01e"
+    },
+    {
+      "path": "entry/src/main/ets/data/ReadingStatistics.ets",
+      "bytes": 5373,
+      "sha256": "61c93ec430be867726ed4b2b37b25c375feed85626689a004440f18e23a4ac92"
+    },
+    {
+      "path": "entry/src/main/ets/data/ShelfLibrary.ets",
+      "bytes": 4955,
+      "sha256": "7385f2d14e8ec6ba49f91b7a96ab159162d5775484e2e449e67da80e607cb777"
+    },
+    {
+      "path": "entry/src/main/ets/data/TxtEncoding.ets",
+      "bytes": 2365,
+      "sha256": "23432d81dd66c67a625a9943da2c2b3775a3da919041fd53f20e9943dfd1d587"
+    },
+    {
+      "path": "entry/src/main/ets/data/TxtText.ets",
+      "bytes": 5942,
+      "sha256": "e43921762934c86d6659db04f68563e9f377b46bf64b91186711b2637b018807"
+    },
+    {
+      "path": "entry/src/main/ets/entryability/EntryAbility.ets",
+      "bytes": 813,
+      "sha256": "4720d17663956a7305394459ab335627841b3d1ac856add57436875a9cd221c5"
+    },
+    {
+      "path": "entry/src/main/ets/model/AnnotationModels.ets",
+      "bytes": 496,
+      "sha256": "fe85644edf0e4ef5c89408106268f03720c900cd476cdfec2a08f91917096af9"
+    },
+    {
+      "path": "entry/src/main/ets/model/AnnotationPreferences.ets",
+      "bytes": 212,
+      "sha256": "87a5805f8af289678196b194cb519c129e2f3e299fbe39150ba3724ac6c52ad4"
+    },
+    {
+      "path": "entry/src/main/ets/model/BookDetailModels.ets",
+      "bytes": 462,
+      "sha256": "1d53ac31c072cc5c7c7754eba513b62b77de771f8c8c2d71c9a90a90148fdfbd"
+    },
+    {
+      "path": "entry/src/main/ets/model/BookImportModels.ets",
+      "bytes": 246,
+      "sha256": "60ed8c54dc4a38bed13926952280e6365c5f8dcb7fd4b3ac17df4e5450378f52"
+    },
+    {
+      "path": "entry/src/main/ets/model/BookTagModels.ets",
+      "bytes": 166,
+      "sha256": "7abd0e50c92dc0d9746e999829f3a501d784bc41c146078a8d55a774a4076499"
+    },
+    {
+      "path": "entry/src/main/ets/model/DashboardModels.ets",
+      "bytes": 856,
+      "sha256": "ae184b9de5c86727341f3f2937e9cccd7890348534989e4151532676b5a68740"
+    },
+    {
+      "path": "entry/src/main/ets/model/GlobalNotesModels.ets",
+      "bytes": 463,
+      "sha256": "a28e2564315d3fa6dfc21f5914e0280ab2b796999cfe3a9616392a055d98ce9a"
+    },
+    {
+      "path": "entry/src/main/ets/model/HomeNavigationModels.ets",
+      "bytes": 818,
+      "sha256": "c8d498bd7ac237302d177744ead30db99e2cb7c7d33454d0abc77a07ced2fd33"
+    },
+    {
+      "path": "entry/src/main/ets/model/LibrarySearchModels.ets",
+      "bytes": 626,
+      "sha256": "6eb7453c7a9d7be36923edfbf0dc546131d18850377d1686f665f8dc810158c8"
+    },
+    {
+      "path": "entry/src/main/ets/model/NotesImportModels.ets",
+      "bytes": 458,
+      "sha256": "2251dc915bb6bcb3990c4a8a6ab46dd55f083f379adcc6130fb32f20c139bafe"
+    },
+    {
+      "path": "entry/src/main/ets/model/NotesViewModels.ets",
+      "bytes": 596,
+      "sha256": "197d016f377714bd22b1f9446f27e72328fbd5569d4f3b0d611ce81c0e09c764"
+    },
+    {
+      "path": "entry/src/main/ets/model/ReaderFontModels.ets",
+      "bytes": 642,
+      "sha256": "23f7590b023eafc5aed8f733a65c29bb99a52790318fadfd974484d1cb808e16"
+    },
+    {
+      "path": "entry/src/main/ets/model/ReaderModels.ets",
+      "bytes": 5051,
+      "sha256": "8a3b4e1249d86dfa8006492fd01f8a4ae15fe13de2ac0601b8d6fa30904c906b"
+    },
+    {
+      "path": "entry/src/main/ets/model/StatisticsModels.ets",
+      "bytes": 894,
+      "sha256": "e036fdb4abaf42875a47d2461b424416a9023fc76a8bac6e887cb3fcf71e0a48"
+    },
+    {
+      "path": "entry/src/main/ets/pages/Index.ets",
+      "bytes": 394159,
+      "sha256": "bc8ed5d9bc5b32cbb51232986a1a13c733f697a18f415c87650e941a87584d54"
+    },
+    {
+      "path": "entry/src/main/ets/workers/TxtImportWorker.ets",
+      "bytes": 2803,
+      "sha256": "965ab3a41c7bef59076dd154a292e5ecf9c546bd8e0234654e24c9c4cd56a6e4"
+    },
+    {
+      "path": "entry/src/main/module.json5",
+      "bytes": 585,
+      "sha256": "85d3caca4aa815d4257212520e2f366adfd553db778935b68973943f70502e01"
+    },
+    {
+      "path": "entry/src/main/resources/base/element/color.json",
+      "bytes": 69,
+      "sha256": "0f83de39b87e1735f70bfdefc85d1cb86d6b6815bd220bfce8f508d38a792109"
+    },
+    {
+      "path": "entry/src/main/resources/base/element/string.json",
+      "bytes": 222,
+      "sha256": "9e870ec0279101bb4301bc692c329037a372fafb4f1cd75c94f08ceefdc3a966"
+    },
+    {
+      "path": "entry/src/main/resources/base/profile/main_pages.json",
+      "bytes": 29,
+      "sha256": "5308f930c5518fda4f244086266274cf6e1f09c8a3c1200830cfef22bbd7ae74"
+    },
+    {
+      "path": "entry/src/main/resources/en/element/string.json",
+      "bytes": 226,
+      "sha256": "0aa3fc92f7965a7a4adcde6ae1e600525d83309042232a61738aa2320a137ec3"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/bootstrap.js",
+      "bytes": 1535,
+      "sha256": "390dc0281014e934f2aebfcd6d32ce388b4bba65acfab25501357a08633b2587"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/index.html",
+      "bytes": 1428,
+      "sha256": "f73682a54b2650aa2ee01b89c290396b0c32096721314ddf690316613f95f47c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/reader.css",
+      "bytes": 6438,
+      "sha256": "1f1215af2efc0b641e4e49beabf8e3311ff3b479bef3afd7b75d1fda7ae424aa"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/reader.js",
+      "bytes": 76939,
+      "sha256": "e960b187780e7fecad4dedd33a3cdd5ebe61718099ae93449fc2a2603c6fe6eb"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/search.js",
+      "bytes": 7531,
+      "sha256": "b95d506ee6868343779af2fd3b6270e66e49dbc35db6229e0cf54b717703640a"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/security.js",
+      "bytes": 10468,
+      "sha256": "e0111583e2de4bfdc2da4061f1522f7a9e53448d061b521828ae71d1b76ef72b"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/tap-policy.mjs",
+      "bytes": 4291,
+      "sha256": "e28def8ea55beca25717d2f6af6e1267ac06fa145ee9e1785d7cd1b94bd9fbff"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/text-book.js",
+      "bytes": 4614,
+      "sha256": "955c062401854a5a3a3b16ebf329fdfee07848af9dabbe787b0e9730f97d585b"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/fflate-LICENSE",
+      "bytes": 1069,
+      "sha256": "805f6cb28bb8b6d3a0badd83c93bccd9671fa01a3b4b92b7042b0743325ac243"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/fflate.js",
+      "bytes": 89198,
+      "sha256": "8cc1f687e0159e977addb6b85e274dbd11e622cf151f4fcb7b85d49622ea43e7"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epub.js",
+      "bytes": 45903,
+      "sha256": "f14455d8377479278aa8970b2e15b9ba6aa1d932eae15bb5163dc36e7571b6dc"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/epubcfi.js",
+      "bytes": 13233,
+      "sha256": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/fixed-layout.js",
+      "bytes": 11994,
+      "sha256": "dbf256a5efea5417e60b68c12623fe34b438d5fc2c11d1830fd46ae696f0e13c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/LICENSE",
+      "bytes": 1070,
+      "sha256": "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/overlayer.js",
+      "bytes": 7051,
+      "sha256": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/paginator.js",
+      "bytes": 52448,
+      "sha256": "09ade176379b6dfff77e04af4f7ffb2e88ed02ac3640c3166869ef5051c01aaf"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/progress.js",
+      "bytes": 4255,
+      "sha256": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/text-walker.js",
+      "bytes": 1531,
+      "sha256": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/foliate/view.js",
+      "bytes": 22850,
+      "sha256": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/vendor/provenance.json",
+      "bytes": 7598,
+      "sha256": "c493813fc56644c1e6a7b6e74e0e92e12379403714bc0f2fcc105a0607c8dd95"
+    },
+    {
+      "path": "entry/src/main/resources/rawfile/reader/zip-loader.js",
+      "bytes": 2383,
+      "sha256": "960ca8d847542cca9bf1438e61ab93317b5094af63ccd0ef1b2ca0abede63135"
+    },
+    {
+      "path": "hvigor/hvigor-config.json5",
+      "bytes": 174,
+      "sha256": "bb7f75a66f72256dd90ae4e3d0f109624ea7643f63d413e9903b76eaf8f96609"
+    },
+    {
+      "path": "docs/alignment.md",
+      "bytes": 6875,
+      "sha256": "f82ae32d86c5069df7f1de7a809942a327c2e057fd4e1d1cc6b0d2378da5bf4d"
+    },
+    {
+      "path": "docs/annotation-defaults-verification.md",
+      "bytes": 7542,
+      "sha256": "c78958ad7f9b5c386f87358131b48171a848b4a37687f8c8b3d80c0129af84bd"
+    },
+    {
+      "path": "docs/anx-v1.15.0-beta.3-matrix.md",
+      "bytes": 35677,
+      "sha256": "314560ca8ed83de2159e22e0fcf7e227b411239dbb8a04028a1c09aabbc581f6"
+    },
+    {
+      "path": "docs/book-details-verification.md",
+      "bytes": 5178,
+      "sha256": "401dbf63765502359278f0726ce5e3f8d0517c65348079e4ca8495bf4a01cbcf"
+    },
+    {
+      "path": "docs/bookmark-import-verification.md",
+      "bytes": 4236,
+      "sha256": "8ac2e0a24a8766ab910b569c6a424c024f886354e8e7df205c8e328a9324f81c"
+    },
+    {
+      "path": "docs/continuation-20261214.md",
+      "bytes": 2192,
+      "sha256": "d1b10be22bcb9f5af0380e6b86bca7ad47b630d809a8c20fb89fbd8789a69e3d"
+    },
+    {
+      "path": "docs/continuation-20261215.md",
+      "bytes": 7331,
+      "sha256": "6ac447f4894847f8c8d3b6b4a7a5bced989d2b03d382b50e6d9b71edf12cc54f"
+    },
+    {
+      "path": "docs/continuation-20261230.md",
+      "bytes": 2470,
+      "sha256": "80ea01a3675531dd726ecb5a968442e86d5b274a9ba52c915137b6e264b587f3"
+    },
+    {
+      "path": "docs/controls-ui-verification.md",
+      "bytes": 7957,
+      "sha256": "3e79b85828e1ef7409ad27fe302d2081f8976933def4568d6784ae017e0e0ae8"
+    },
+    {
+      "path": "docs/cover-font-insets-verification-20270101.md",
+      "bytes": 8469,
+      "sha256": "229d12f1efc5bb598bed13ff51c56193d471f33a5ea15672fc84f6ad606798fc"
+    },
+    {
+      "path": "docs/custom-css-verification.md",
+      "bytes": 5614,
+      "sha256": "320887bb5e061cd287e9a3462e07bac13868745578d1042d68a22c5f0df9ce0f"
+    },
+    {
+      "path": "docs/dashboard-verification.md",
+      "bytes": 9874,
+      "sha256": "19781cdc4153db368e966d6cc3d10d8e2cb8e58e20f0b2c79a5fcfe91d1c02d0"
+    },
+    {
+      "path": "docs/engine.md",
+      "bytes": 20228,
+      "sha256": "595975a3258dba735bfc2518fe94e1d3b2fb4ceb90e78ef8d6103a50ea146abe"
+    },
+    {
+      "path": "docs/fingerprint-verification.md",
+      "bytes": 7792,
+      "sha256": "50f477e701c2f76ece62b5966e4cee21faf30094fff267fd6dc6a2e1c39cbfe1"
+    },
+    {
+      "path": "docs/folders-verification.md",
+      "bytes": 6637,
+      "sha256": "4cce606dad4ac98e557600420d0442f6863546993d6553395c5994060a458115"
+    },
+    {
+      "path": "docs/font-custom-verification.md",
+      "bytes": 11750,
+      "sha256": "73ddbd74f4ec06020cf00a70e1a5422bef235196a50a1835bbc1a2f16991c951"
+    },
+    {
+      "path": "docs/global-search-verification.md",
+      "bytes": 6429,
+      "sha256": "c63fcbd2ab90133aadf1f4e3c440598a12488831866c049cf5f70f4cd60a479f"
+    },
+    {
+      "path": "docs/immersive-effects-verification-20270101.md",
+      "bytes": 3100,
+      "sha256": "43cc10d9dc96572c2e3bc87d2b5b3b6c95e41752edecdbdaa43d47c70cd33799"
+    },
+    {
+      "path": "docs/navigation-gesture-verification-20270101.md",
+      "bytes": 3590,
+      "sha256": "433aefbc2060dbf1b55df420cde58223437610790e0f726a604ad686d8329692"
+    },
+    {
+      "path": "docs/navigation-statistics-verification.md",
+      "bytes": 6728,
+      "sha256": "5b62269949ba8ef060084575aa8a95daf2e429322997784a3bab11543ed663b0"
+    },
+    {
+      "path": "docs/notes-selection-verification.md",
+      "bytes": 4730,
+      "sha256": "6ce442576248d7efd3b72bbaa46c7a56e802acfd8f4d34076dd1f2e48151b9be"
+    },
+    {
+      "path": "docs/notes-view-verification.md",
+      "bytes": 6618,
+      "sha256": "bed648f612d5859d8b35b49d431fd0d25dec7bfe19acdecbb8b6264ff63b2021"
+    },
+    {
+      "path": "docs/reading-style-verification.md",
+      "bytes": 8836,
+      "sha256": "c1c4865278c04edd921befc2d4d6294d626e909412aaa743550b6aebb37f93fd"
+    },
+    {
+      "path": "docs/storage.md",
+      "bytes": 31857,
+      "sha256": "aedef9b7b9f586c333c55bc09a247114e8c3076aa0b0bf33e95d4841b6f09c21"
+    },
+    {
+      "path": "docs/tags-verification.md",
+      "bytes": 10777,
+      "sha256": "105f01144cda6c00f95f61ec05eea388a7368e0ee3c3bc7e81fa9640b65d585f"
+    },
+    {
+      "path": "docs/verification.md",
+      "bytes": 7971,
+      "sha256": "b68fbb28dc896cf131cf078585bc96bdbcd6a0f6b8b3d773ba79c458068d6903"
+    },
+    {
+      "path": "tools/build-project.mjs",
+      "bytes": 4773,
+      "sha256": "e22be60bfb5d5626c7dd57609e346151dd1b3719069166bcd0a6919d4e88b49c"
+    },
+    {
+      "path": "tools/export-delivery.mjs",
+      "bytes": 7396,
+      "sha256": "54dd66ac4882aa5e06efb534f80b1040eb5a18eb2cca9c69ac8b74526f69e0ca"
+    },
+    {
+      "path": "tools/run-regression.mjs",
+      "bytes": 4329,
+      "sha256": "f2c8fbdb124d93782c814e7e2fc26ed226bf193988e89e7a9161159531a06ead"
+    },
+    {
+      "path": "tools/vendor-engine.mjs",
+      "bytes": 4014,
+      "sha256": "670bd63ef34195c411f2cfd45ef9296212d2457fd1c9927a1d6f6b3346938c52"
+    },
+    {
+      "path": "tools/vendor-reference/anx-book.js",
+      "bytes": 87481,
+      "sha256": "0e02e28d0b4b114d8fce1932268046e7ebc217f92824d5e3ce507b9480da905a"
+    },
+    {
+      "path": "tools/vendor-reference/anx-LICENSE",
+      "bytes": 1062,
+      "sha256": "e4be723ea4784612273eb4973eaf9268d5f66b187d9ac3bd21ef876d0eada2b8"
+    },
+    {
+      "path": "tools/verify-brand.mjs",
+      "bytes": 1995,
+      "sha256": "f54547ae9f3a9803d18a230477dd8e3197c74c3dc5f72f40f9f92702d82738e4"
+    },
+    {
+      "path": "tools/verify-delivery.mjs",
+      "bytes": 3528,
+      "sha256": "71a2b298eaf3659f5fe081372b53c840233c79c5eb1d405392203694e3ac8857"
+    },
+    {
+      "path": "tools/verify-hap.mjs",
+      "bytes": 5430,
+      "sha256": "0b2d58b30c9840f23f2c07e902e06a35c7acb727572476c3f48bda4511f5abcc"
+    },
+    {
+      "path": "tests/annotation-defaults.test.cjs",
+      "bytes": 6017,
+      "sha256": "9a0b1b95df9928da176d218486bdcab8ecdcb1eef41807f99f6f225f2b111b75"
+    },
+    {
+      "path": "tests/book-cover.test.cjs",
+      "bytes": 24374,
+      "sha256": "6687380f659306717546f657b363fc319102d196f9f39ed8d7aa894e40326857"
+    },
+    {
+      "path": "tests/book-dedup.test.cjs",
+      "bytes": 30139,
+      "sha256": "455434acb3cb52fa689513697ef8f5c9313bca4e99024f1a10ac939182c5b31c"
+    },
+    {
+      "path": "tests/book-tags.test.cjs",
+      "bytes": 14767,
+      "sha256": "f03b88516030e8ba24191070c618c4edb374ab321d7c5dd87350cb79444fafa2"
+    },
+    {
+      "path": "tests/bootstrap.test.cjs",
+      "bytes": 9903,
+      "sha256": "706b1395456c8224beaa001bd0284868c648758c1a83b7a7750f28831d2fbd5b"
+    },
+    {
+      "path": "tests/dashboard-layout.test.cjs",
+      "bytes": 8578,
+      "sha256": "4095f77f666364d26ea2cef847567cb25870546cb9e94f7ed1e3bfb94be58c39"
+    },
+    {
+      "path": "tests/engine-browser.mjs",
+      "bytes": 130741,
+      "sha256": "b8902070c039a4267a09507fd3b22a7638b37ed114096fa0d383fff843114d89"
+    },
+    {
+      "path": "tests/engine-commands.mjs",
+      "bytes": 67966,
+      "sha256": "28d68d885055e604a3a2c12a4e4c749623be7f4185af4259231f826c8596a26b"
+    },
+    {
+      "path": "tests/engine-zip.mjs",
+      "bytes": 2088,
+      "sha256": "15cb06cf83e99b9a69e9cd3568fea99a948b11535bae5e6f4e4bcdf4406e3f0c"
+    },
+    {
+      "path": "tests/native-page.test.cjs",
+      "bytes": 310414,
+      "sha256": "586501f2513be4aa779e9ccc0a4f7c5b13017f18cc5c66daf34bb3df1fa33058"
+    },
+    {
+      "path": "tests/notes-export-encoding.test.cjs",
+      "bytes": 3459,
+      "sha256": "8e9cf7c55d22acade1be6c2381ffa8c9cd9ed7e9e33c813e1107ae0aec60f76b"
+    },
+    {
+      "path": "tests/notes-export.test.cjs",
+      "bytes": 7349,
+      "sha256": "17c8ba45b671887f52d4667edc8733ee4d78fbd15046da7fd3c24e68f9b138be"
+    },
+    {
+      "path": "tests/notes-library.test.cjs",
+      "bytes": 12533,
+      "sha256": "4a2061eaeb9aa3460a5985367a5289cf9a8f3be83cedfc54ddfb9b4e036776ee"
+    },
+    {
+      "path": "tests/notes-transfer.test.cjs",
+      "bytes": 15716,
+      "sha256": "4af764ac496182e03adb958344735280e5935bdd9f47952899269647efd52b97"
+    },
+    {
+      "path": "tests/reader-cover-browser.mjs",
+      "bytes": 23133,
+      "sha256": "5137364a8cd05a0f0b9edaf57b01392f25472c8cb43e6f10444b20f5af950a0a"
+    },
+    {
+      "path": "tests/reader-effects-model.test.cjs",
+      "bytes": 7528,
+      "sha256": "ece08c1d65e5bae9878957865827ebd02507fcaa3b88a5e486f6f388e4e32dae"
+    },
+    {
+      "path": "tests/reader-effects-preview.mjs",
+      "bytes": 11257,
+      "sha256": "0ac4efa7d6fc2ed6416ac1a6c2b9cc283ad6ffe1c2df91701054dff5910bba12"
+    },
+    {
+      "path": "tests/reader-effects.test.cjs",
+      "bytes": 6861,
+      "sha256": "bb11ddf8207c855ca563bf11220a069d0e35839a6860db9dee6ff31b5d5b01ff"
+    },
+    {
+      "path": "tests/reader-font-transfer.test.cjs",
+      "bytes": 5807,
+      "sha256": "058c18f28aa3ae8deb5bd656b7f121c7a637a4a6bcc7033f305ea57013964cb4"
+    },
+    {
+      "path": "tests/reader-fonts.test.cjs",
+      "bytes": 37869,
+      "sha256": "ec22c6026bc5d433886d0bfe71aeb73316ef07d944102ec182d41d31c0640974"
+    },
+    {
+      "path": "tests/reader-gesture-browser.mjs",
+      "bytes": 23487,
+      "sha256": "bc193ee045ca8ab31af946a3d4399dbbe86c111153351b17cfa4c1753cc631c2"
+    },
+    {
+      "path": "tests/reader-tap.test.cjs",
+      "bytes": 12138,
+      "sha256": "e04508d70e7ddb3d4e15132956bbc1e38cebabd69f27ba84236a146c33900294"
+    },
+    {
+      "path": "tests/reader-toc.test.cjs",
+      "bytes": 4594,
+      "sha256": "2d2e07ae8bcdd2e5c0cc900253614304108843b7bced7ec19eb9c5ec0c8a6d63"
+    },
+    {
+      "path": "tests/reading-stats.test.cjs",
+      "bytes": 109727,
+      "sha256": "39cdd5527e7c01e7fd32c33bd665843426185e5003072f3805370d9be8a3caf6"
+    },
+    {
+      "path": "tests/text-import.test.cjs",
+      "bytes": 141506,
+      "sha256": "ce7cdabbd7e3aaf6cf9560c4bdd74362037a7acdef95e7001f99fe791f909154"
+    },
+    {
+      "path": "tests/web-assets.test.cjs",
+      "bytes": 16598,
+      "sha256": "ce8ab5c903a7a09290a5aa8751e2754d21ecd5c2d7d92c619907bce9ab512504"
+    },
+    {
+      "path": "tests/engine-output/lora.woff2",
+      "bytes": 21128,
+      "sha256": "eaf050a20a71fbb341dbaffea96dc4f447fc4f80ce49ce3ee1fa3bf31e1a51e3"
+    },
+    {
+      "path": "tests/engine-output/Lora-OFL.txt",
+      "bytes": 4314,
+      "sha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3"
+    },
+    {
+      "path": "tests/engine-output/fixture.epub",
+      "bytes": 26041,
+      "sha256": "4852fabc82d2cf3c2241237f12fa14e0182976964be838eb3ce5331dd80b2d46"
+    },
+    {
+      "path": "tests/engine-output/build-workspace.json",
+      "bytes": 13068,
+      "sha256": "f7686e8e93c3f68f397e3e505584fe6767669fb905fa1fb4c43f0ce194632ec0"
+    },
+    {
+      "path": "tests/engine-output/hap-verification.json",
+      "bytes": 699,
+      "sha256": "c1510acafe851932bd35fc0e63c895d23de14b5ce1fe5d183a82110aca27af74"
+    },
+    {
+      "path": "tests/engine-output/source-manifest.json",
+      "bytes": 12084,
+      "sha256": "97ea20bcbf967e316ef191fdf650943be702b4f1d67fad9a5cc9dfdea029ac2a"
+    },
+    {
+      "path": "tests/engine-output/brand-resources.json",
+      "bytes": 2030,
+      "sha256": "2f66a25026094ac32bc8bce5d2ac7bc5177157332265743bed138bca12707b5a"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/build-final.log",
+      "bytes": 33412,
+      "sha256": "6989d408d2d9888197851ca61631710e2165a77ebdd87bba02f42f1a9cf5e82d"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-build-final.log",
+      "bytes": 33410,
+      "sha256": "1a5c9e77a47387bba580559b45deeea4aa299310c59ec22a3622d9304f303611"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/build-workspace.json",
+      "bytes": 13068,
+      "sha256": "f7686e8e93c3f68f397e3e505584fe6767669fb905fa1fb4c43f0ce194632ec0"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/hap-verification.json",
+      "bytes": 699,
+      "sha256": "c1510acafe851932bd35fc0e63c895d23de14b5ce1fe5d183a82110aca27af74"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/source-manifest.json",
+      "bytes": 12084,
+      "sha256": "97ea20bcbf967e316ef191fdf650943be702b4f1d67fad9a5cc9dfdea029ac2a"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/brand-resources.json",
+      "bytes": 2030,
+      "sha256": "2f66a25026094ac32bc8bce5d2ac7bc5177157332265743bed138bca12707b5a"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/device-readiness.json",
+      "bytes": 536,
+      "sha256": "0e7432488a24a3d968c43e93006da960f0729e01427831e091f18f5c477af076"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-layout-change.json",
+      "bytes": 593,
+      "sha256": "3e5b6bd645cc3196fec402c0655f2cdde1e528b3954096d00e750df5a46dc236"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/native-edge-baseline.json",
+      "bytes": 1532,
+      "sha256": "8a20bb668b7e8f949a417ed4881d9e58db4678907c4cc453e2a0f071057e86d1"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/native-edge-baseline.md",
+      "bytes": 1184,
+      "sha256": "fd8588f9e23ff296144a0665baa61a54774375938ddb6529e78e70eb63bae288"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/hdc-targets-final.log",
+      "bytes": 26,
+      "sha256": "c15f5718e285dd21c7868066bc07df971a69f60a519590d13f9c4fe06c018705"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/final-verification.json",
+      "bytes": 6826,
+      "sha256": "f29c16d00f23049382d40d556225ce12432e2242dac519336736642905b949b4"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/browser.log",
+      "bytes": 71870,
+      "sha256": "1d3123d175a40f22c2afff2029c2ff275782a8962bb79976f1c3b93bb162ad01"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/browser-rerun.log",
+      "bytes": 46768,
+      "sha256": "335535d76fb7087821fdfbfb26ecfa8ea1948b52569dfe9667dc2b9cca1adce8"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-final-host/command-regression.log",
+      "bytes": 1479,
+      "sha256": "7c7c17cded43201001620a843898cc3f3abfede8a36c7c2314afecebc310c181"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-final-host/host-regression.log",
+      "bytes": 51686,
+      "sha256": "4087f317bc7caed45ed462a5ed80d78bbedfad104dee6f11cdaa4ff7c2660f11"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-final-host/host-runs.json",
+      "bytes": 25248,
+      "sha256": "c8afbb80627adbcd6ab9e5aeeab356733dcb7e89617a6202597c86b8d6c4001f"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-final-host/reading-stats-regression.log",
+      "bytes": 9012,
+      "sha256": "eaec9722abd077bb0a52eed4e26e36e80bb11f038228d258a37a857b3be98e10"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/dock-final-host/zip-regression.log",
+      "bytes": 348,
+      "sha256": "f3c94e545cdf1baf5df6e926f43b045100914451baacdac7e0a4dae9b487b0b1"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/browser/results.json",
+      "bytes": 45525,
+      "sha256": "cf12a655206b3e06620b6f45b2f1d5ec429b5eb2d3613ccf398cd84d103d5b44"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/browser/diagnostics.json",
+      "bytes": 357474,
+      "sha256": "0933165a33cccd21e4db620a7a25c809641df97f2b6ef525e7f830a843489c5f"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-cover-browser/paperboat-reading-chapter-two.png",
+      "bytes": 392150,
+      "sha256": "9e2f6aca89c0a82f1050728a988ebc588ef203393a8e59e1bb8d2fc738727106"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-cover-browser/paperboat-reading-plain.png",
+      "bytes": 200602,
+      "sha256": "b2612eb02da5aa063d124e30d44bfbcf242198c372ef4924ab8a4df1ce83bc5b"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-cover-browser/paperboat-reading-warm-light.png",
+      "bytes": 442284,
+      "sha256": "795874eacbf0faed387d4ec1c8b1161325797bde3ceb27f5f35809ff5d5a5cee"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-cover-browser/paperboat-swipe-midpoint.png",
+      "bytes": 408087,
+      "sha256": "02812217c27700d0406817af64c305d47214fa67e63b9bf5c8c2530bfd76b199"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-cover-browser/results.json",
+      "bytes": 11638,
+      "sha256": "35276a83a267617b6d3de1e0aaae8b9af10cc517191cbc1c3b1ba57133a11385"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-slide-browser/paperboat-reading-chapter-two.png",
+      "bytes": 392150,
+      "sha256": "9e2f6aca89c0a82f1050728a988ebc588ef203393a8e59e1bb8d2fc738727106"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-slide-browser/paperboat-reading-plain.png",
+      "bytes": 200602,
+      "sha256": "b2612eb02da5aa063d124e30d44bfbcf242198c372ef4924ab8a4df1ce83bc5b"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-slide-browser/paperboat-reading-warm-light.png",
+      "bytes": 442284,
+      "sha256": "795874eacbf0faed387d4ec1c8b1161325797bde3ceb27f5f35809ff5d5a5cee"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-slide-browser/paperboat-swipe-midpoint.png",
+      "bytes": 420949,
+      "sha256": "35069687197067b5572031dd6d14b24a1c6949ef68d776f689a176bafc98c016"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/gesture-slide-browser/results.json",
+      "bytes": 12041,
+      "sha256": "853ba7e8bfa65e4300d627d80a563156044158b5995d6beb01c45aaab914ede4"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-chapter-next-middle.png",
+      "bytes": 163858,
+      "sha256": "79d8c7724770a30ecfddb329430574bb37b9ac3272eb4c8200b7b9143bcba020"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-chapter-prev-middle.png",
+      "bytes": 163073,
+      "sha256": "358a1e545e88fe4f6df036592a69d4f1eb087472595dc6093d5242495fe97236"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-epub-local-assets-middle.png",
+      "bytes": 181324,
+      "sha256": "b4ebc1b5ad4ac6f40d73a0fc0e8195f9bd5570ca29da0801f7d93439d8634a3f"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-fixed-layout-middle.png",
+      "bytes": 207290,
+      "sha256": "24ec881bdaa5caa3abb4cf580fe934d3f4d39508e031b636bcb276fce96ab5c2"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-next-middle.png",
+      "bytes": 208055,
+      "sha256": "38c96472bd0660deeaece325e8c7dbef8ad0d5f0d3245f053427599a0a3ad161"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-prev-middle.png",
+      "bytes": 205692,
+      "sha256": "f8856bdfa8be6abffed6d03733bed24ec44e323633cfd6f2a125aa90b23cda54"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-rtl-middle.png",
+      "bytes": 275808,
+      "sha256": "29dddaabda2decf54a1f5db3ade9e021d6ed809bb8052861149153272f7d3a25"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/cover-start.png",
+      "bytes": 200602,
+      "sha256": "b2612eb02da5aa063d124e30d44bfbcf242198c372ef4924ab8a4df1ce83bc5b"
+    },
+    {
+      "path": "tests/cover-font-insets-20270101/cover-browser/results.json",
+      "bytes": 95602,
+      "sha256": "4131d95e30e3d530ad3ba8a4463800d45e3fa1cb31b5698e1c02f719ccf35a83"
+    },
+    {
+      "path": "deliverables/PaperBoat-cover-font-insets-dock-20270101-unsigned.hap",
+      "bytes": 2719398,
+      "sha256": "072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6"
+    }
+  ]
+}

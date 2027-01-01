@@ -1,6 +1,7 @@
 import {
-  ReaderSettings, ReaderTheme, ReaderFlow, ReaderTypography, ReaderTextAlign, ReaderWritingMode, ReaderFontFamily,
-  defaultReaderSettings, defaultReaderTypography
+  ReaderSettings, ReaderTheme, ReaderFlow, ReaderTypography, ReaderTextAlign, ReaderWritingMode, ReaderFontFamily, ReaderCustomCss,
+  defaultReaderSettings, defaultReaderTypography, ReaderControls, ReaderTapAction, defaultReaderControls,
+  ReaderEffects, ReaderPageAnimation, defaultReaderEffects
 } from '../model/ReaderModels';
 
 function boundedTypographyNumber(value: number, fallback: number, minimum: number, maximum: number): number {
@@ -60,6 +61,42 @@ export function normalizeTypography(value: ReaderTypography): ReaderTypography {
   };
 }
 
+export const MAX_CUSTOM_CSS_LENGTH: number = 32768;
+
+export function normalizeEffects(value: ReaderEffects): ReaderEffects {
+  const defaults: ReaderEffects = defaultReaderEffects();
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return defaults;
+  const pageAnimation: ReaderPageAnimation = value.pageAnimation === 'slide' || value.pageAnimation === 'cover' || value.pageAnimation === 'fade' ||
+    value.pageAnimation === 'none' ? value.pageAnimation : defaults.pageAnimation;
+  return {
+    immersiveLight: typeof value.immersiveLight === 'boolean' ? value.immersiveLight : defaults.immersiveLight,
+    lightIntensity: Math.round(boundedTypographyNumber(value.lightIntensity, defaults.lightIntensity, 0, 100)),
+    lightWarmth: Math.round(boundedTypographyNumber(value.lightWarmth, defaults.lightWarmth, 0, 100)),
+    pageAnimation: pageAnimation
+  };
+}
+
+export function normalizeControls(value: ReaderControls): ReaderControls {
+  const defaults: ReaderControls = defaultReaderControls();
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return defaults;
+  const actions: ReaderTapAction[] = ['prev', 'next', 'toolbar', 'toc', 'bookmarks', 'search', 'settings', 'none'];
+  const zones: ReaderTapAction[] = defaults.tapZones.slice();
+  if (Array.isArray(value.tapZones) && value.tapZones.length === 9) {
+    for (let index: number = 0; index < 9; index++) {
+      if (actions.includes(value.tapZones[index])) zones[index] = value.tapZones[index];
+    }
+  }
+  return { tapZones: zones, keyboardEnabled: value.keyboardEnabled !== false };
+}
+
+export function normalizeCustomCss(value: ReaderCustomCss): ReaderCustomCss {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) ||
+    typeof value.text !== 'string' || value.text.length > MAX_CUSTOM_CSS_LENGTH || value.text.indexOf('\u0000') >= 0) {
+    return { enabled: false, text: '' };
+  }
+  return { enabled: value.enabled === true, text: value.text.replace(/\r\n?/g, '\n') };
+}
+
 export function normalizeSettings(value: ReaderSettings): ReaderSettings {
   const defaults: ReaderSettings = defaultReaderSettings();
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return defaults;
@@ -67,15 +104,22 @@ export function normalizeSettings(value: ReaderSettings): ReaderSettings {
   const lineHeight: number = Number.isFinite(value.lineHeight) ? Math.max(1.2, Math.min(2.4, value.lineHeight)) : defaults.lineHeight;
   const theme: ReaderTheme = value.theme === 'dark' || value.theme === 'sepia' ? value.theme : 'paper';
   const flow: ReaderFlow = value.flow === 'scrolled' ? 'scrolled' : 'paginated';
+  const result: ReaderSettings = { fontSize: fontSize, lineHeight: lineHeight, theme: theme, flow: flow };
   const typography: ReaderTypography | undefined = value.typography;
   if (typography !== undefined && typography !== null && typeof typography === 'object' && !Array.isArray(typography)) {
-    return {
-      fontSize: fontSize,
-      lineHeight: lineHeight,
-      theme: theme,
-      flow: flow,
-      typography: normalizeTypography(typography)
-    };
+    result.typography = normalizeTypography(typography);
   }
-  return { fontSize: fontSize, lineHeight: lineHeight, theme: theme, flow: flow };
+  const customCss: ReaderCustomCss | undefined = value.customCss;
+  if (customCss !== undefined && customCss !== null && typeof customCss === 'object' && !Array.isArray(customCss)) {
+    result.customCss = normalizeCustomCss(customCss);
+  }
+  const controls: ReaderControls | undefined = value.controls;
+  if (controls !== undefined && controls !== null && typeof controls === 'object' && !Array.isArray(controls)) {
+    result.controls = normalizeControls(controls);
+  }
+  const effects: ReaderEffects | undefined = value.effects;
+  if (effects !== undefined && effects !== null && typeof effects === 'object' && !Array.isArray(effects)) {
+    result.effects = normalizeEffects(effects);
+  }
+  return result;
 }

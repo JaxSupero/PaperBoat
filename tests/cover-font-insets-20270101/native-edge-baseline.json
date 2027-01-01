@@ -1,0 +1,44 @@
+{
+  "batch": "cover-font-insets-20270101",
+  "stage": "before_change",
+  "status": "before_confirmed_after_pending_device",
+  "method": "existing_capture_pixel_and_tree_readonly",
+  "coordinateUnit": "physical_px",
+  "boundsConvention": "left_top_right_bottom",
+  "screenSizePx": [1260, 2720],
+  "pageBoundsPx": [0, 124, 1260, 2629],
+  "pageOriginalTopPx": 123,
+  "contentBoundsPx": [0, 124, 1260, 2629],
+  "lightBoundsPx": [0, 124, 1260, 2629],
+  "topLightBoundsPx": [0, 124, 1260, 975],
+  "bottomLightBoundsPx": [0, 1977, 1260, 2629],
+  "dockBoundsPx": [38, 2448, 1222, 2624],
+  "pixelProbe": {
+    "x": 5,
+    "whiteRgb": "#FFFFFF",
+    "firstNonWhiteY": 123,
+    "lastNonWhiteY": 2628,
+    "topWhiteBandPx": 123,
+    "bottomWhiteBandPx": 91,
+    "samples": [
+      { "y": 120, "rgb": "#FFFFFF" },
+      { "y": 123, "rgb": "#D9EBF0" },
+      { "y": 2628, "rgb": "#D9EBF0" },
+      { "y": 2629, "rgb": "#FFFFFF" }
+    ]
+  },
+  "roundingNote": "The accessibility bounds top is 124; original bounds and screenshot pixels start at 123.",
+  "afterChangeDeviceValidated": false,
+  "privacy": {
+    "bookTitlesIncluded": false,
+    "deviceIdentifiersIncluded": false,
+    "screenshotIncluded": false,
+    "rawUiTreeIncluded": false,
+    "sourcePathsIncluded": false
+  },
+  "limitations": [
+    "The pixel probe describes the existing before-change capture only.",
+    "Build and host tests do not validate after-change native rendering.",
+    "Updated system edges, Dock geometry and reader lighting require device verification."
+  ]
+}

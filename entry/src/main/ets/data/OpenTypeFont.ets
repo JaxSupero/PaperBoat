@@ -1,4 +1,4 @@
-import { ReaderFontExtension } from '../model/ReaderFontModels';
+import { ReaderFontExtension, READER_FONT_MAX_BYTES } from '../model/ReaderFontModels';
 
 export interface ParsedOpenTypeFont {
   name: string;
@@ -31,7 +31,9 @@ class FontStructure {
 
   parse(extension: ReaderFontExtension): ParsedOpenTypeFont {
     const size: number = this.bytes.byteLength;
-    if (size < 32 || size > 8 * 1024 * 1024) throw new Error('字体文件须为 32 字节至 8 MiB');
+    if (size < 32 || size > READER_FONT_MAX_BYTES) {
+      throw new Error('字体文件须为 32 字节至 ' + (READER_FONT_MAX_BYTES / (1024 * 1024)).toString() + ' MiB');
+    }
     const signature: number = this.view.getUint32(0);
     if (signature !== 0x00010000 && signature !== 0x4f54544f) {
       throw new Error('字体签名无效；仅接受 TrueType/OpenType SFNT');

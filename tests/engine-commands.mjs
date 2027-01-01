@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { sanitizeCSS, sanitizeDocument, restrictPublication, PUBLICATION_CSP } from '../entry/src/main/resources/rawfile/reader/security.js';
+import { sanitizeCSS, sanitizeCustomCSS, sanitizeDocument, restrictPublication, PUBLICATION_CSP } from '../entry/src/main/resources/rawfile/reader/security.js';
+import { classifyReaderTap, shouldStopPaginatedTouch, normalizeReaderControls, readerKeyAction, isReaderInputTarget, classifyReaderSwipe } from '../entry/src/main/resources/rawfile/reader/tap-policy.mjs';
 
 const browserSource = await readFile(new URL('./engine-browser.mjs', import.meta.url), 'utf8');
 const fixtureStart = browserSource.indexOf('  const txtChapters = ');
@@ -48,11 +49,13 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
   const element = () => new TestElement();
   const nodes = new Map(['reader', 'status', 'note', 'note-content', 'note-close', 'image-preview', 'preview-image', 'image-viewport', 'image-status', 'image-close', 'image-zoom-in', 'image-zoom-out', 'image-zoom-reset'].map(id => [id, element()]));
   const annotationDoc = () => {
-    const selection = { isCollapsed: true, rangeCount: 0, removeAllRanges() { this.isCollapsed = true; this.rangeCount = 0; } };
+    const selection = { isCollapsed: true, rangeCount: 0, removeAllRanges() { this.isCollapsed = true; this.rangeCount = 0; },
+      toString() { return this.isCollapsed ? '' : doc.selectionRange?.toString() || ''; } };
     selection.getRangeAt = () => doc.selectionRange;
     const doc = new EventTarget();
     doc.documentElement = { clientWidth: 500, clientHeight: 700 };
-    doc.defaultView = { innerWidth: 500, innerHeight: 700, getComputedStyle: () => ({ writingMode: 'horizontal-tb' }) };
+    doc.defaultView = { innerWidth: 500, innerHeight: 700, getComputedStyle: () => ({ writingMode: 'horizontal-tb' }),
+      frameElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 500, height: 700 }) } };
     doc.getSelection = () => selection;
     doc.selection = selection;
     doc.annotationRange = null;
@@ -62,6 +65,7 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
     constructor() { this.items = new Map(); this.element = { style: { setProperty(key, value) { this[key] = value; } } }; }
     add(key, range, draw, options) { this.items.set(key, { range, draw, options }); }
     remove(key) { this.items.delete(key); }
+    hitTest() { return []; }
   }
   const TestOverlayerAPI = { highlight: () => 'highlight', underline: () => 'underline' };
   class TestRange {
@@ -76,13 +80,17 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
   class TestView extends EventTarget {
     constructor() {
       super();
+      this.style = {};
       this.contents = [];
       this.goToTargets = [];
+      this.nextCalls = 0;
+      this.prevCalls = 0;
       const attributes = new Map();
       this.renderer = {
         attributes, styles: '',
         goToTargets: [],
         setAttribute(name, value) { attributes.set(name, value); },
+        removeAttribute(name) { attributes.delete(name); },
         setStyles(value) { this.styles = value; },
         async goTo(target) { this.goToTargets.push(target); },
         getContents: () => this.contents,
@@ -98,11 +106,14 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
     async init() {}
     async goTo(target) { this.goToTargets.push(target); }
     async next() {
+      this.nextCalls++;
       await navigationGate.promise;
       const event = new Event('relocate');
       Object.defineProperty(event, 'detail', { value: { cfi: 'epubcfi(/6/2!/4/2:5)', fraction: 0.25, section: { current: 0 }, range: { toString: () => 'Saved excerpt' } } });
       this.dispatchEvent(event);
     }
+    async prev() { this.prevCalls++; }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 500, height: 700 }; }
     resolveNavigation(cfi) {
       const match = typeof cfi === 'string' ? /\/6\/(\d+)/.exec(cfi) : null;
       const index = match ? Math.max(0, Number(match[1]) / 2 - 1) : 0;
@@ -130,6 +141,8 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
     },
     addEventListener: (name, listener) => listeners.set(name, listener),
     sanitizeDocument: doc => doc,
+    sanitizeCustomCSS,
+    classifyReaderTap, shouldStopPaginatedTouch, normalizeReaderControls, readerKeyAction, isReaderInputTarget, classifyReaderSwipe,
     searchDocument: search,
     makeTextBook: (manifest, request) => ({ metadata: { title: manifest.title }, sections: [{ id: 'chapter-0', createDocument: () => request(0) }], toc: [{ label: manifest.title, href: 'txt:0' }], resolveHref: () => ({ index: 0 }), destroy() {} }),
   });
@@ -188,7 +201,7 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
   host.dispatchView('relocate', { cfi: layoutRestoreCfi, fraction: 0.25, section: { current: 0 }, range: { toString: () => 'anchor' } });
   assert.deepEqual(Object.fromEntries(renderer.attributes), {
     flow: 'paginated', margin: '64px', 'top-margin': '42px', 'bottom-margin': '64px',
-    gap: '10%', 'max-inline-size': '800px', 'max-column-count': '2', zoom: 'fit-page',
+    gap: '10%', 'max-inline-size': '800px', 'max-column-count': '2', zoom: 'fit-page', animated: '',
   });
   assert.match(renderer.styles, /font-size: 24px !important/);
   assert.match(renderer.styles, /letter-spacing: 2px !important/);
@@ -199,6 +212,21 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
   assert.match(renderer.styles, /margin-block: 0\.625em !important/, 'Paragraph spacing is split between start and end margins like the pinned reader');
   assert.match(renderer.styles, /h1 \{ font-size: calc\(2em \* 1\.5\)/);
   assert.ok(!renderer.styles.includes('font-family:'), 'Follow-book font leaves publication family intact');
+
+  const effectsRestoreCount = renderer.goToTargets.length;
+  const effectsStyles = renderer.styles;
+  host.command({ type: 'settings', settings: { ...host.getSettings(),
+    effects: { immersiveLight: true, lightIntensity: 65, lightWarmth: 80, pageAnimation: 'none' } } });
+  await tick();
+  assert.equal(renderer.goToTargets.length, effectsRestoreCount, 'Effect-only updates do not restore or move the reading CFI');
+  assert.equal(renderer.styles, effectsStyles, 'Light slider changes never rewrite publication styles or trigger reflow');
+  assert.equal(renderer.attributes.has('animated'), false, 'Disabling page animation removes the real paginator animated attribute');
+  host.command({ type: 'settings', settings: { ...host.getSettings(),
+    effects: { immersiveLight: false, lightIntensity: -4, lightWarmth: 300, pageAnimation: 'slide' } } });
+  await tick();
+  assert.equal(renderer.attributes.has('animated'), true);
+  assert.equal(host.getSettings().effects.lightIntensity, 0);
+  assert.equal(host.getSettings().effects.lightWarmth, 100);
 
   host.command({ type: 'settings', settings: {
     fontSize: 999, lineHeight: 0, theme: 'paper', flow: 'paginated',
@@ -258,6 +286,38 @@ function createHost({ lateBridge = false, search = async function* () {} } = {})
 }
 {
   const host = createHost();
+  const base = { fontSize: 20, lineHeight: 1.8, theme: 'paper', flow: 'paginated' };
+  const css = 'p {\r\ncolor: rgb(121, 42, 91) !important;\r}\n';
+  host.begin('css-first', { ...base, customCss: { enabled: true, text: css } });
+  host.openGate.resolve(); await tick();
+  const readCss = () => JSON.parse(JSON.stringify(host.getSettings().customCss));
+  let renderer = host.views.at(-1).renderer;
+  assert.deepEqual(readCss(), { enabled: true, text: css.replace(/\r\n?/g, '\n') });
+  assert.ok(renderer.styles.trimEnd().endsWith(css.replace(/\r\n?/g, '\n').trimEnd()), 'Custom CSS comes after built-in rules');
+  host.command({ type: 'settings', settings: { ...base, customCss: { enabled: false, text: css } } }); await tick();
+  assert.equal(readCss().text, css.replace(/\r\n?/g, '\n'), 'Disable preserves text');
+  assert.ok(!renderer.styles.includes('rgb(121, 42, 91)'));
+  for (const value of [null, [], false, 'p{}', {}, { enabled: true, text: 2 },
+    { enabled: true, text: 'x'.repeat(32769) }, { enabled: true, text: 'p\0{}' }]) {
+    host.command({ type: 'settings', settings: { ...base, customCss: value } }); await tick();
+    assert.deepEqual(readCss(), { enabled: false, text: '' });
+  }
+  host.command({ type: 'settings', settings: { ...base, customCss: { enabled: 'true', text: css } } }); await tick();
+  assert.equal(readCss().enabled, false);
+  host.command({ type: 'settings', settings: { ...base, customCss: { enabled: true, text: 'x'.repeat(32768) } } }); await tick();
+  assert.equal(readCss().text.length, 32768, 'Limit is inclusive');
+  host.command({ type: 'settings', settings: { ...base, customCss: { enabled: true, text: css } } }); await tick();
+  assert.equal(host.rawCommand({ type: 'settings', sessionId: 'old-session', settings: base }), 'stale');
+  assert.equal(readCss().enabled, true, 'Old sessions cannot change the selected style');
+  host.begin('css-old-client', base); await tick(); await tick();
+  renderer = host.views.at(-1).renderer;
+  assert.deepEqual(readCss(), { enabled: false, text: '' }, 'Begin without custom CSS clears previous styles');
+  assert.ok(!renderer.styles.includes('rgb(121, 42, 91)'));
+  host.command({ type: 'close' });
+  console.log('CUSTOM_CSS ' + JSON.stringify({ checks: 6, passed: ['normalized final CSS', 'disable keeps text', 'malformed values fail closed', 'inclusive size limit', 'old sessions cannot change styles', 'old-client begin clears CSS'] }));
+}
+{
+  const host = createHost();
   host.begin('style-queue'); host.openGate.resolve(); await tick();
   const renderer = host.views[0].renderer;
   const initialStyles = renderer.styles;
@@ -307,6 +367,72 @@ const annotation = (id, bookId = 'annotation-book', overrides = {}) => ({
   chapter: 'Host chapter', kind: 'highlight', color: '#ffd700', note: '', createdAt: 1, updatedAt: 2, progress: 0.2,
   ...overrides,
 });
+{
+  const host = createHost();
+  const zones = ['prev', 'toc', 'next', 'bookmarks', 'toolbar', 'search', 'settings', 'none', 'toolbar'];
+  host.begin('controls-book', { controls: { tapZones: zones, keyboardEnabled: true } });
+  zones[0] = 'none';
+  assert.equal(host.getSettings().controls.tapZones[0], 'prev', 'Settings detach control arrays from caller mutations');
+  host.openGate.resolve(); host.navigationGate.resolve(); await tick();
+  const view = host.views.at(-1);
+  const content = view.contents[0];
+  host.dispatchView('load', content);
+  const target = { nodeType: 1, closest: () => null };
+  const dispatch = (type, properties = {}) => {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperties(event, Object.fromEntries(Object.entries({ target, ...properties }).map(([key, value]) => [key, { value }])));
+    content.doc.dispatchEvent(event);
+    return event;
+  };
+  for (let index = 0; index < 9; index++) {
+    const before = host.events.length;
+    const point = { clientX: (index % 3 + 0.5) * 500 / 3, clientY: (Math.floor(index / 3) + 0.5) * 700 / 3,
+      pointerId: 1, button: 0, isPrimary: true };
+    dispatch('pointerdown', point); dispatch('pointerup', point);
+    const action = host.getSettings().controls.tapZones[index];
+    if (action === 'none') assert.equal(host.events.length, before, 'Disabled regions emit no action');
+    else {
+      const expected = ['prev', 'next', 'toolbar'].includes(action) ? { type: 'tap', zone: action } : { type: 'readerAction', action };
+      assert.deepEqual(host.events.at(-1), { version: 1, bookId: 'controls-book', sessionId: 'controls-book-session', ...expected });
+    }
+  }
+  let before = host.events.length;
+  assert.equal(dispatch('keydown', { key: 'PageDown' }).defaultPrevented, true);
+  assert.equal(host.events.length, before + 1);
+  assert.equal(host.events.at(-1).zone, 'next');
+  assert.equal(view.nextCalls, 0, 'Configured keyboard waits for native panel arbitration');
+  for (const properties of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true },
+    { isComposing: true }, { keyCode: 229 }, { target: { nodeType: 1, isContentEditable: true } }]) {
+    before = host.events.length;
+    assert.equal(dispatch('keydown', { key: 'ArrowRight', ...properties }).defaultPrevented, false);
+    assert.equal(host.events.length, before, 'Editing, composition and shortcuts remain untouched');
+  }
+  content.doc.activeElement = { nodeType: 1, closest: () => ({}) };
+  before = host.events.length;
+  assert.equal(dispatch('keydown', { key: 'PageUp' }).defaultPrevented, false);
+  assert.equal(host.events.length, before, 'Active input is protected even if event target differs');
+  content.doc.activeElement = null;
+  host.command({ type: 'settings', settings: { controls: { tapZones: Array(9).fill('toolbar'), keyboardEnabled: false } } });
+  await tick(); before = host.events.length;
+  assert.equal(dispatch('keydown', { key: ' ' }).defaultPrevented, false);
+  assert.equal(host.events.length, before, 'Keyboard switch takes effect without reopening');
+  host.command({ type: 'settings', settings: {} }); await tick();
+  assert.equal(host.getSettings().controls, null, 'Old-format settings clear configured controls');
+  before = host.events.length;
+  assert.equal(dispatch('keydown', { key: 'ArrowRight' }).defaultPrevented, true);
+  await tick();
+  assert.equal(host.events.length, before + 1);
+  assert.equal(host.events.at(-1).type, 'tap');
+  assert.equal(host.events.at(-1).zone, 'next');
+  assert.equal(view.nextCalls, 0, 'Old-format keyboard settings also wait for native panel arbitration');
+  host.begin('replacement-book', {}); await tick();
+  before = host.events.length;
+  dispatch('keydown', { key: 'PageDown' });
+  dispatch('pointerdown', { clientX: 250, clientY: 350, pointerId: 1, button: 0 });
+  dispatch('pointerup', { clientX: 250, clientY: 350, pointerId: 1, button: 0 });
+  assert.equal(host.events.length, before, 'Old publication input handlers cannot act in a replacement session');
+  console.log('CONTROLS: nine regions, session-owned panel actions, keyboard arbitration/editing/switch and legacy compatibility passed');
+}
 const annotationChecks = [];
 {
   const host = createHost();
@@ -568,6 +694,18 @@ for (const failureKind of ['resource', 'rejection']) {
   assert.ok(!sanitizeCSS('@import "relative.css"; p{background:url(../missing.png)}').includes('relative.css'), 'Unresolved relative assets fail closed after the foliate rewrite');
   assert.equal(sanitizeCSS('p{content:"/* not a comment */"}'), 'p{content:"/* not a comment */"}');
   assert.equal(sanitizeCSS(safe), safe, 'CSS cleanup is idempotent');
+  const strict = sanitizeCustomCSS(hostile + String.raw`
+    @import "blob:local-css"; @import url("data:text/css,p%7Bcolor:red%7D");
+    @font-face {font-family:leak;src:local("Arial"),url("data:font/woff2;base64,AA==")}
+    p {background-image:image-set("data:image/png;base64,AA==" 1x,url(blob:local) 2x);filter:u\72l(#local)}`);
+  assert.ok(!strict.includes('blocked.invalid') && !strict.includes('blob:local') && !strict.includes('data:') && !strict.includes('#local') && !strict.includes('@import'));
+  assert.ok(!strict.includes('local("Arial")'), 'User styles cannot load local fonts through CSS');
+  assert.ok(strict.includes('content:"url(https://example.invalid/text-only)"'), 'Ordinary quoted content survives strict resource filtering');
+  assert.equal(sanitizeCustomCSS('p{--asset:"data:image/png;base64,AA==";background:image-set(var(--asset) 1x)}'),
+    'p{--asset:"data:image/png;base64,AA==";background:none}', 'Image-set cannot resolve a string custom property into a resource later');
+  assert.equal(sanitizeCustomCSS(strict), strict, 'Strict CSS cleanup is idempotent');
+  assert.equal(sanitizeCustomCSS('x'.repeat(32769)), '');
+  assert.equal(sanitizeCustomCSS('p\0{}'), '');
   const target = new EventTarget();
   const book = { transformTarget: target };
   assert.equal(restrictPublication(book), book);

@@ -1,0 +1,549 @@
+[PaperBoat] Source: F:\DSH\鸿蒙阅读工作区\anx-harmony-reader
+[PaperBoat] Build path: F:\DSH\.paperboat-build\paperboat-R5wBjA
+[PaperBoat] Verified build inputs: 80
+[32minstall completed in 0s 76ms[39m
+> hvigor [32mFinished :entry:clean... after 3 ms [39m
+> hvigor WARN: The version number of the 'entry' module does not comply with the SemVer specification.
+               This will affect the installation and publication by ohpm.
+               Make sure the value of version in the oh-package.json5 file of the module complies with the SemVer specification.
+> hvigor [32mFinished :entry:default@PreBuild... after 241 ms [39m
+> hvigor [32mFinished :entry:default@CreateModuleInfo... after 3 ms [39m
+> hvigor [32mFinished :entry:default@GenerateMetadata... after 6 ms [39m
+> hvigor [32mFinished :entry:default@ConfigureCmake... after 1 ms [39m
+> hvigor [32mFinished :entry:default@MergeProfile... after 6 ms [39m
+> hvigor [32mFinished :entry:default@CreateBuildProfile... after 6 ms [39m
+> hvigor [32mFinished :entry:default@PreCheckSyscap... after 1 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgContextInfo... after 12 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgSdkInfo... after 3 ms [39m
+> hvigor [32mFinished :entry:default@ProcessIntegratedHsp... after 1 ms [39m
+> hvigor [32mFinished :entry:default@BuildNativeWithCmake... after 1 ms [39m
+> hvigor [32mFinished :entry:default@MakePackInfo... after 5 ms [39m
+> hvigor [32mFinished :entry:default@SyscapTransform... after 3 ms [39m
+> hvigor [32mFinished :entry:default@ProcessProfile... after 429 ms [39m
+> hvigor [32mFinished :entry:default@ProcessRouterMap... after 6 ms [39m
+> hvigor [32mFinished :entry:default@ProcessShareConfig... after 4 ms [39m
+> hvigor [32mFinished :entry:default@ProcessStartupConfig... after 2 ms [39m
+> hvigor [32mFinished :entry:default@BuildNativeWithNinja... after 2 ms [39m
+> hvigor [32mFinished :entry:default@ProcessResource... after 8 ms [39m
+> hvigor [32mFinished :entry:default@GenerateLoaderJson... after 14 ms [39m
+> hvigor [32mFinished :entry:default@ProcessLibs... after 11 ms [39m
+> hvigor [32mFinished :entry:default@CompileResource... after 511 ms [39m
+> hvigor [32mFinished :entry:default@DoNativeStrip... after 5 ms [39m
+> hvigor [32mFinished :entry:default@BuildJS... after 7 ms [39m
+> hvigor [32mFinished :entry:default@CacheNativeLibs... after 11 ms [39m
+> hvigor WARN: WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/pages/Index.ets:5338:95
+ 'Function.bind' is not supported (arkts-no-func-bind)
+
+WARN: ArkTS:WARN: For details about ArkTS syntax errors, see FAQs
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:7:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:10:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:27:37
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:44:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:51:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:58:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/TxtEncoding.ets:65:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/workers/TxtImportWorker.ets:14:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/workers/TxtImportWorker.ets:35:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/workers/TxtImportWorker.ets:39:37
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/workers/TxtImportWorker.ets:53:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookFingerprint.ets:5:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookFingerprint.ets:6:15
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookFingerprint.ets:10:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookFingerprint.ets:11:43
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookFingerprint.ets:12:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:23:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:24:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:24:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:27:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:30:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:54:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:63:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:64:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:64:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/BookCover.ets:67:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:73:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:74:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:79:64
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:83:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:84:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:90:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:94:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:98:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:100:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:103:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:104:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:105:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:107:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:111:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:112:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:122:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:123:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:125:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:185:67
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:219:34
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:260:69
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:262:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:267:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:303:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:304:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:306:48
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:308:48
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:309:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:315:50
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:318:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:320:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:323:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:360:49
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:373:56
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:377:21
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:379:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:391:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:420:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:421:25
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:422:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:423:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:430:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:439:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:466:46
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:468:48
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:471:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:473:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:476:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:493:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:496:43
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:502:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:565:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:800:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:801:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1390:69
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1393:21
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1395:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1400:69
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1403:21
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1405:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1583:69
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1586:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1588:24
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1707:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1713:46
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1714:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1714:39
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1717:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:1720:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2244:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2245:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2245:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2249:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2250:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2250:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2324:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2324:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2328:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderStore.ets:2328:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:223:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:224:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:225:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:225:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:225:98
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:226:13
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:248:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:249:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:250:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:250:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:256:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:257:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:257:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:261:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:262:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:262:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:287:15
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:293:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:300:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:301:41
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:310:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:317:52
+ The system capacity of this api 'createMd' is not supported on all devices
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:317:52
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:318:14
+ The system capacity of this api 'update' is not supported on all devices
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:318:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:319:55
+ The system capacity of this api 'digest' is not supported on all devices
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:319:55
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:327:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:330:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:335:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:336:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:336:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:338:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:339:16
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:339:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:340:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:342:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:345:46
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:347:43
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:348:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:351:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:361:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:361:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:362:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:365:38
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:368:44
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:372:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:405:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:406:47
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:414:40
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:417:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:419:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:422:32
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:429:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:445:36
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:452:42
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:453:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:453:46
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:456:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/data/ReaderFontLibrary.ets:456:46
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: F:/DSH/.paperboat-build/paperboat-R5wBjA/entry/src/main/ets/pages/Index.ets:3198:53
+ Function may throw exceptions. Special handling is required.
+
+
+> hvigor [32mFinished :entry:default@CompileArkTS... after 23 s 638 ms [39m
+> hvigor [32mFinished :entry:default@GeneratePkgModuleJson... after 8 ms [39m
+> hvigor [32mFinished :entry:default@ProcessCompiledResources... after 2 ms [39m
+> hvigor [32mFinished :entry:default@PackageHap... after 1 s 295 ms [39m
+> hvigor [32mFinished :entry:default@PackingCheck... after 9 ms [39m
+> hvigor WARN: No signingConfig found for product default
+> hvigor [32mFinished :entry:default@SignHap... after 2 ms [39m
+> hvigor [32mFinished :entry:default@CollectDebugSymbol... after 3 ms [39m
+> hvigor [32mFinished :entry:assembleHap... after 1 ms [39m
+> hvigor [32mBUILD SUCCESSFUL in 37 s 742 ms [39m
+
+34 tasks in total: 34 executed, 0 up-to-date
+[PaperBoat] Source hashes rechecked; HAP: 2719398 bytes, SHA-256 072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6

@@ -13,3 +13,9 @@ local.properties
 tests/.tmp*/
 *.hap
 *.zip
+.ohos/
+tests/**/profile/
+**/browser-profile*/
+node_modules/
+*.key
+*.pem

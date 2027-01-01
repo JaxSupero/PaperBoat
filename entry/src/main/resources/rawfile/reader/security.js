@@ -78,7 +78,7 @@ const cssURLValue = text => {
   }
   return value;
 };
-export function sanitizeCSS(text) {
+export function sanitizeCSS(text, allowLocalAssets = true) {
   // foliate has already rewritten packaged resources to blobs. Tokenize URL
   // functions/imports so escapes, comments and quoted parentheses cannot hide
   // a remote request. Keep string content unrelated to resource loading intact.
@@ -89,7 +89,8 @@ export function sanitizeCSS(text) {
       if (source.startsWith('/*', i)) { i = cssSkipSpace(source, i); output += ' '; continue; }
       if (source[i] === '"' || source[i] === "'") {
         const token = cssString(source, i);
-        if (imageStrings) output += token.closed && cssLocalAsset(token.value) ? cssQuote(token.value) : 'url("")';
+        if (imageStrings) output += allowLocalAssets ?
+          (token.closed && cssLocalAsset(token.value) ? cssQuote(token.value) : 'url("")') : 'none';
         else output += source.slice(i, token.end);
         i = token.end; continue;
       }
@@ -110,18 +111,22 @@ export function sanitizeCSS(text) {
             value = cssURLValue(source.slice(open + 1, close)); resourceEnd = Math.min(source.length, close + 1);
           }
         }
-        if (cssLocalAsset(value) && resourceEnd <= end) output += `@import ${cssQuote(value)}${clean(source.slice(resourceEnd, end), depth + 1)};`;
+        if (allowLocalAssets && cssLocalAsset(value) && resourceEnd <= end) output += `@import ${cssQuote(value)}${clean(source.slice(resourceEnd, end), depth + 1)};`;
         i = source[end] === ';' ? end + 1 : end; continue;
       }
       const open = cssSkipSpace(source, name.end);
       if (!isAtRule && name.end > i && source[open] === '(') {
         const end = cssRuleEnd(source, open + 1, true);
         const body = source.slice(open + 1, end);
-        if (name.value === 'url' || name.value === 'src') {
+        const image = ['image-set', '-webkit-image-set', 'image'].includes(name.value);
+        if (!allowLocalAssets && image) {
+          // image-set(var(--string-url)) resolves its resource after tokenization.
+          // Removing the resource-producing function also covers that indirection.
+          output += 'none';
+        } else if (name.value === 'url' || name.value === 'src' || (!allowLocalAssets && name.value === 'local')) {
           const value = cssURLValue(body);
-          output += `url(${cssQuote(cssLocalAsset(value) ? value : '')})`;
+          output += allowLocalAssets ? `url(${cssQuote(cssLocalAsset(value) ? value : '')})` : 'none';
         } else {
-          const image = ['image-set', '-webkit-image-set', 'image'].includes(name.value);
           output += `${source.slice(i, name.end)}(${clean(body, depth + 1, image)})`;
         }
         i = Math.min(source.length, end + 1); continue;
@@ -132,6 +137,12 @@ export function sanitizeCSS(text) {
     return output;
   };
   return clean(String(text));
+}
+// User styles have no publication resource namespace. Keep them as CSS text;
+// imports and even local/blob/data URL references cannot load new resources.
+export function sanitizeCustomCSS(text) {
+  if (typeof text !== 'string' || text.length > 32768 || text.includes('\u0000')) return '';
+  return sanitizeCSS(text.replace(/\r\n?/g, '\n'), false);
 }
 export function sanitizeDocument(doc) {
   // Remove processing instructions before any browser document is constructed.

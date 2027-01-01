@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const ts = require('D:/DevEcoStudio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
+const ts = require(process.env.READER_TYPESCRIPT || 'D:/APP/DevEco Studio/tools/hvigor/hvigor/node_modules/typescript/lib/typescript.js');
 const sourceRoot = path.resolve(__dirname, '../entry/src/main/ets');
 const modules = new Map();
 function loadArkts(relative) {

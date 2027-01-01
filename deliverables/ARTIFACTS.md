@@ -4,7 +4,7 @@
 
 - [未签名 HAP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-unsigned.hap)
 - [完整冻结源码 ZIP](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-source.zip)
-- [验证记录](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-%E9%AA%8C%E8%AF%81%E8%AE%B0%E5%BD%95.md)
+- [验证记录](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/PaperBoat-cover-font-insets-dock-20270101-verification.md)
 - [SHA-256 校验值](https://github.com/JaxSupero/PaperBoat/releases/download/v0.1.0-reader.20270101/SHA256SUMS.txt)
 
 HAP 为 2,719,398 字节，SHA-256 为 `072b2a5614c37a5221cdd6b3b36fb6d5674070b13bcba68d7c1423ad966979b6`。未签名、未安装；手机新布局和 ArkWeb 行为待匹配签名后的真机验收。
